@@ -3253,10 +3253,19 @@ building anything, and don't reopen a rule without him.
         - A manager behind in the order who claimed the same stock waits while the claim
           ahead of them waits for a price, so a missing price never changes who gets the
           stock (the Planner's reading of his 2026-11-23 words on the order).
+          - Told to him since, as a note and not a question (the Orchestrator, about 5:24
+            PM the same day, read by the Planner in its transcript): "if someone ahead of
+            you in the order claimed the same stock and their claim is waiting for a
+            price, yours waits behind it. That way a missing price never changes who gets
+            the stock." No answer when this was written. Told, not approved.
         - How "can't tell" is judged: at the waiting stock's last saved price, 10% either
           way, and a stock with no saved price counts as "can't tell" (the Planner's).
         - A backup that waits behind its owner's first choice reserves nothing: another
           manager's claim or a live buy can take its stock meanwhile (the Planner's).
+          - Told to him in the same message, the same way: "while your backup waits on
+            your first choice, someone else can still get that backup stock." With both:
+            "If either sounds wrong, tell me now, because the part that uses them isn't
+            written yet." No answer when this was written. Told, not approved.
         - A claim on a stock that stops trading for good ends as failed at the first pass
           after the stock leaves the league's list (no ruling; the simplest reading).
       - Told to him once, at about 3:05 PM, and in none of the later wordings: a claim that
@@ -3265,6 +3274,55 @@ building anything, and don't reopen a rule without him.
       - A go to build, not a go to ship. Every merge, `db push` and deploy is his. It is
         not the switch to the longer hours, and it is no word on any price supplier (his
         "No" of the same afternoon stands).
+    - **What a waiting claim shows, its push, and the report's day: settled by the Design
+      Lead from his rulings. Not his picks** (2026-12-25, about 5:24 PM Pacific; the
+      Design Lead's message to the Orchestrator, read by the Planner in the Orchestrator's
+      transcript; `0cc94b7a` on `design/lean-last-1212`, local, not for main). These were
+      the claims plan's three items for the Design Lead. No new words are written. The
+      Design Lead checked drawings and code; nothing was run in the app.
+      - **The push for a claim that fills later.** "$187.20", or "$187.20 · paid by
+        selling KO". The title stays "IX is yours". "at the open" is said only when the
+        fill is recorded as made at the open; anything else, a missing mark included,
+        gets the shorter line.
+        - For the build: on the longer hours a first run that happens 10 minutes or more
+          after the opening fills at that minute's price, so it is recorded as late and
+          its push does not say "at the open". On the regular hours the first run always
+          fills at the opening price, however late it runs.
+      - **The claim's own row.** The grey line "Selling KO · fills by Mon 6:30 AM PT" (the
+        row he called good on 2026-12-09) left the row with his "yes" of 2026-12-12
+        (`#call-lean-stocks`): the time is said once, in the row labelled "Fills". So the
+        change goes there:
+        - Before claims run: "Mon 6:30 AM PT", as built.
+        - On the longer hours, from the evening opening to the regular open: "by Mon 6:30
+          AM PT". "by" is his approved word of 2026-12-09.
+        - From the regular open on, under either set of hours: the "Fills" row goes and
+          nothing replaces it. The claim stays listed. From his 2026-12-18 words: never
+          "Once it has a price", and "Why do we have to show?"
+      - **Top movers and Watching** follow the same time: "Claimed · fills by Mon 6:30 AM
+        PT", then "Claimed" alone, so neither names a time that has passed. VoiceOver
+        reads the same text.
+      - **Every waiting claim looks the same, whatever it waits for.** Showing a claim
+        that waits behind another manager's differently would tell its owner that someone
+        else claimed the stock. Claims are blind (2026-11-23). The app does not read the
+        reason.
+      - **The Claims report lists each claim under the Eastern date it filled.** From his
+        2026-12-05 pick ("under the day it happened") and the 2026-12-07 reading on
+        Eastern time. A claim that fills Sunday evening is under Sunday; one that waits
+        and fills Monday morning is under Monday. The day label looks as it does now.
+        - It needs a server change to how the report groups claims, the same result on
+          the regular hours, proved by a test. Needed only before the switch; its own
+          small pull request, not part of the claims build.
+        - Accepted by the Design Lead: on the longer hours one Monday can hold Monday
+          morning's late fills and Monday evening's run, so two managers can each read
+          "Priority: 1st". Each is true for its own run.
+      - The Design Lead's board `#call-claims-late` (2026-12-18) is archived. He never
+        answered its two open questions; the Design Lead settled them as the report's
+        cards staying as built, and the push above, and withdrew its own earlier pick
+        because it added one more small line.
+      - Told to him by the Orchestrator the same evening, as news and not a question: "a
+        claim still waiting after the open stays listed, with no time shown", and "if it
+        fills later, the message gives the price without saying "at the open"." No answer
+        when this was written.
     - His yes was to the words. Two things the board drew and explained without asking,
       which are the Design Lead's rulings and not his picks:
       - A claim is the palette's rust brown (the Retail category's colour). His

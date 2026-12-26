@@ -372,7 +372,7 @@ rule".
 | | What happens | Standing |
 |---|---|---|
 | The day it belongs to | `run_date`, its trading day, does not change while it waits. The window is one piece from 9:00 PM to 8:00 PM, so "due", the lock, the hold and the late check all use that one day. The "is yours" push is sent for a fill on or before `run_date`'s Eastern date (`draft-order-notify/plan.ts`), which covers Sunday 9:05 PM and Monday 9:46 AM alike | built |
-| Cancel and reorder | Locked from the window's opening instant until the claim is resolved or carried (`cancel_claim`, `set_claim_order`). A waiting claim cannot be cancelled for up to 23 hours. This is the row he approved ("Selling KO · fills by Mon 6:30 AM PT", no Cancel). Changing it needs his word and a drawing (price spec section 6, point 5). Not proposed. After a carry both work again until the next opening, one hour later on a weeknight | built; his row |
+| Cancel and reorder | Locked from the window's opening instant until the claim is resolved or carried (`cancel_claim`, `set_claim_order`). A waiting claim cannot be cancelled for up to 23 hours. The row he approved on 2026-12-09 had no Cancel ("Selling KO · fills by Mon 6:30 AM PT"; that grey line itself left the row on 2026-12-12, section 11). Changing it needs his word and a drawing (price spec section 6, point 5). Not proposed. After a carry both work again until the next opening, one hour later on a weeknight | built; his row |
 | The late-run check | A league is late when its window has been open 15 minutes with a due claim and no `claims_runs` row. The open pass writes that row even when every claim waits, so a waiting league is never late. The stale arm (section 6) watches the wait passes | section 6 |
 | The window's close (8:00 PM; Friday's ends the week) | `claims_move_unrun` carries every pending claim to the next trading day and returns it to `stage = 'queued'`. On a weeknight that window opens one hour later; on a Friday, Sunday 9:00 PM. It is an ordinary claim there: the waiver order at that run decides | section 3 |
 | The weekly order reset | It can land inside an open window: it is called on every scoring run, and a week scored late (a Monday heal) resets the order on Monday. Rule: the order as it stands at the pass that fills the claim decides ("The waiver order used is the order at the run that finally happens", the plan he approved on 2026-11-23). The commit's compare-and-swap on the waiver order answers `order_changed` and the pass plans again. Nothing new is built; one test pins it | the Planner's reading |
@@ -393,6 +393,23 @@ from 4:00 to 8:00 PM, when the free data has no live price for any stock.
   `'claim_ahead'`, `'own_claim'`). CHECKs: `stage = 'waiting'` only while `status =
   'pending'`; `wait_reason is not null` exactly when `stage = 'waiting'`. The reason is an
   explicit column, so nothing reads a NULL as a kind (CLAUDE.md, "Overloaded NULLs").
+- **No manager's session can read `wait_reason`** (the Planner's finding, 2026-12-25, made
+  while recording the Design Lead's "the app does not read that column"). `authenticated`
+  holds SELECT on the whole `claims` table (`20261211000000:185`) under the policy
+  `claims_select_own`, so a column added to it is readable by the claim's owner through
+  the API, whatever the app selects. `'claim_ahead'` on one's own claim says that a
+  manager ahead claimed the same stock, which is what blind claims forbid (2026-11-23; and
+  "I don't want people to be able to scrape anything", 2026-10-08). An app that does not
+  ask for a column is not a boundary. So migration A revokes SELECT on `claims` from
+  `authenticated` and grants it back by column: every column the table has today, plus
+  `stage` and `waiting_since`, and not `wait_reason`. The app's one read of the table
+  names four columns (`claimsApi.ts:26`; `git log -S` finds no other form in any build),
+  so no shipped build loses a read. A later column is then closed until someone opens it.
+  The requirement is fixed; the mechanism is for the builder and the security reviewer to
+  confirm (the other route is a side table no manager can read).
+  - What no grant hides: a manager whose only claim sells nothing, on a stock that visibly
+    trades, and which stays pending, can work out that someone ahead claimed it. That
+    follows from the rule itself (section 2.4, "A manager behind"), not from any column.
 - The trigger `claims_before_update` (`20261212300000:159-169`) gains: when `new.status <>
   'pending'`, set `stage = 'queued'`, `waiting_since = null`, `wait_reason = null`. Every
   writer that ends a claim then satisfies the CHECKs without knowing about stages.
@@ -435,7 +452,8 @@ rollout) and the outcome status `'wait'` with its `why`.
 - `served` continues (`row.claims_won + n` in a wait pass), so the Claims report lists a
   late fill after the open's.
 - Every won outcome records `fill: 'open'|'late'` from the PASS (the commit's knowledge,
-  not the plan's word), `waited_since`, and the price's own facts: `price_source`
+  not the plan's word): `'late'` from a wait pass, and from an open pass under `extended`
+  that commits 10 minutes or more after the window's opening (section 6), `waited_since`, and the price's own facts: `price_source`
   (`bar_open`, `last_trade`, `midpoint`, `quote_mid`, `sip_trade`) and `priced_at` (the
   bar's, trade's or quote's own time), so any fill can be checked against the supplier's
   history afterwards.
@@ -451,8 +469,8 @@ rollout) and the outcome status `'wait'` with its `why`.
 | `claims_move_unrun` | At the close it carries waiting claims as it carries any unrun claim (`20261224000000:149`) and in the SAME statement returns them to `stage = 'queued'` with no reason. It writes a new `repair_log` kind, `claims_carried_no_price`, with the claims, the stocks and the row's counters in `detail`. `worked` is false only when we stopped looking, or our reads were bad, for more than 5 minutes at a stretch: `wait_longest_gap` or `wait_longest_bad` above 5 minutes, each counted up to the window's close (the time from the last pass to the close is a gap; a run of bad passes still open at the close is counted to the close). So a job dead from 10:00 to 3:50 reads false although its last pass was fresh, and one failed read among hundreds of passes reads true |
 | `claims_run_check` | The late arm is unchanged (the row exists, so the league is not late). New stale arm, section 6 |
 | `cancel_claim`, `set_claim_order` | Locked on the day (the opening has passed). After a carry the run date moves, so both work again until the next opening |
-| The app's Claims list | The row stays (pending). The app selects `stage`; the row's words are the Design Lead's (section 11) |
-| Claims report | Unchanged SQL; late fills sort after the open's by `served` |
+| The app's Claims list | The row stays (pending). What it shows is settled in section 11: the card's "Fills" row changes with the time, the claim's own row does not. The app never reads `wait_reason` |
+| Claims report | Unchanged SQL in this build; late fills sort after the open's by `served`. Before the switch its grouping changes to the Eastern date of each fill, in its own pull request (section 11) |
 | `onMissedDay` (`plan.ts:189`) | A guard nothing reaches: the run's read moves the league's claims first (`20261224000000`). A claim left on an old date by a failed move is treated as due, never ended |
 
 ## 4. No live buy ahead of a claim that waits for a price
@@ -586,12 +604,22 @@ compare-and-swap. `record_swap` and the league lock (`20261226000000:177-185`,
   but is still bad does not settle it.
 - **`fill` is the pass's**: `'open'` from the open pass, `'late'` from a wait pass. `late`
   (`run.ts:162`) is computed for the open pass only.
+  - **One exception, under `extended`** (the Design Lead's finding, 2026-12-25, taken by
+    the Orchestrator): an open pass that commits 10 minutes or more after the window's
+    opening records `'late'`. Under `extended` the open pass fills at that minute's price
+    (section 2.2), so "at the open" would be false for it. Under `regular` the open pass
+    always fills at the opening print, however late it runs, so it is always `'open'`.
+    The 10 minutes are the hold's (`HOLD_MS`, the `late` of `run.ts:162`). The commit
+    decides it, from its own clock and the window's opening instant, like the rest of
+    `fill`.
 
 **The push.** `decideClaimWon` (`draft-order-notify/plan.ts:296-326`) accepts a late fill.
 `claimWonMessage` says "`$X` at the open" (`:280`), which is false for one. `run.ts:172-176`
 adds `outcome` to the select, and a late fill's push is today's words without "at the
-open": "$187.20", or "$187.20 · paid by selling KO". No new word is written. The Design
-Lead confirms or replaces it before pull request 3 deploys. This change deploys BEFORE
+open": "$187.20", or "$187.20 · paid by selling KO". No new word is written. Confirmed by
+the Design Lead on 2026-12-25 (section 11): the title stays "IX is yours", and "at the
+open" is said only when `outcome.fill` is exactly `'open'`; anything else, a missing value
+included, gets the shorter line. This change deploys BEFORE
 `claims-run` (section 8), so no late fill is ever pushed as "at the open". The
 service-role SELECT on `claims` it needs landed in #754 (`20261228000000`).
 
@@ -611,7 +639,9 @@ main moves first.**
   authenticated, service_role`; then `commit_claims_run`, `claims_run_day`,
   `claims_run_state`, `claims_trade_hold` granted to `service_role` only; the `_` helpers
   and `claims_run_check` to no role. `claims_hold_active` is not re-created and its grant
-  is not touched.
+  is not touched. **The table's read grant changes** (section 3): `revoke select on
+  public.claims from authenticated`, then `grant select (...)` on the column list without
+  `wait_reason`. `service_role`'s table grant (`20261228000000`) is untouched.
 - `20270103000001_schedule_claims_run_waiting.sql`: unschedule and schedule `claims_run`,
   the same vault key read, `timeout_milliseconds := 180000`, the guard `due` OR `waiting`.
 - `docs/security/2027-01-03-claims-wait-checks.sql`: proacl EXPECT lines, the cron
@@ -637,8 +667,10 @@ proname IN ('commit_claims_run','claims_run_day','claims_run_state','claims_trad
 'claims_before_update');` EXPECT `{postgres=X/postgres,service_role=X/postgres}` for the
 FIVE service functions (the first five named, `claims_hold_active` among them),
 `{postgres=X/postgres}` for the rest, and no `anon=`, `authenticated=` or `=X`. Table
-privileges unchanged: `has_table_privilege('authenticated','public.claims','SELECT')` t,
-`...('authenticated','public.claims','UPDATE')` f,
+privileges: `has_table_privilege('authenticated','public.claims','SELECT')` f (the read is
+by column now), `has_column_privilege('authenticated','public.claims','symbol','SELECT')`
+t, the same for `stage`, and `...('authenticated','public.claims','wait_reason','SELECT')`
+f; `...('authenticated','public.claims','UPDATE')` f,
 `...('service_role','public.claims_runs','SELECT')` f, `...('anon','public.claims','SELECT')` f.
 
 **Tests, each named for the defect it pins.**
@@ -737,6 +769,10 @@ PGlite on the full chain (new `supabase/tests/claims_wait.pglite.test.ts`):
 37. The scored week (section 2.5): `a stock sold by a claim seconds after the week opens gets its starting row and its gain; the bought stock is a mid-week purchase`.
 38. Existing suites stay green: `claims*.pglite.test.ts`, `commit_claims_run_lock_order.test.ts` (the lock list is unchanged),
     `migration_cli_split.test.ts`, `cron_timeouts.pglite.test.ts`.
+40. `wait_reason` is closed to managers, by effect: as an `authenticated` owner of a waiting claim, `select wait_reason from
+    claims` is refused (42501), `select *` is refused, and the app's own read (`symbol, sell_symbol, run_date, claim_order`,
+    filtered on `league_id` and `status`, ordered by `claim_order`) and a read of `stage` still answer with the owner's rows
+    only. The checks SQL repeats it against prod in its effect block.
 39. The league simulator and the rubric (the Test Lead's branch; lands with pull request 3, never before it): a season under
     `extended` with claims at the evening opening on busy and on quiet stocks. Rubric C8 ("each fill at that stock's first price
     of the session") is reworded: true for the open pass, and a claim that waited fills at each stock's price in the pass that
@@ -912,17 +948,45 @@ were told to him on 2026-12-07 and 2026-12-18. It was never put to him as a ques
   minutes at a stretch.
 - `missed_run` is not a question (section 9).
 
-**For the Design Lead** (words and rows):
+**Settled by the Design Lead, 2026-12-25** (its readings of his rulings, not his picks;
+PRODUCT_RULES, Trading, "What a waiting claim shows, its push, and the report's day";
+`0cc94b7a` on `design/lean-last-1212`, local, not for main). These were this plan's three
+items for the Design Lead. No new words.
 
-- The row of a claim still waiting after the regular open, under either schedule. The
-  approved row covers the night: "Selling KO · fills by Mon 6:30 AM PT". Never "Once it
-  has a price" (2026-12-18). It holds only pull request 4.
-- The push for a fill that waited: today's words without "at the open" (section 6). To
-  confirm or replace before pull request 3 deploys.
-- The Claims report. Its day label is the earliest fill of its `run_date`
-  (`20261221500000`), so a claim that fills on Monday morning is listed under a report
-  labelled Sunday. His ruling: "The Claims report lists a claim under the day it
-  happened".
+- **The push** for a fill that waited: confirmed as section 6 has it. One fix to this
+  plan came with it: `fill` under `extended` (section 6).
+- **A claim still waiting, under either schedule.** Revision 9 quoted the row "Selling KO
+  · fills by Mon 6:30 AM PT". That grey line left the claim's row on 2026-12-12
+  (`#call-lean-stocks`); the time is said once, in the card's "Fills" row. So:
+  - "Fills", before claims run: "Mon 6:30 AM PT", as built.
+  - "Fills", under `extended`, from the evening opening to the regular open: "by Mon 6:30
+    AM PT".
+  - From the regular open on, either schedule: the "Fills" row goes and nothing replaces
+    it. The claim stays listed. Never "Once it has a price" (2026-12-18).
+  - Top movers and Watching: "Claimed · fills by Mon 6:30 AM PT", then "Claimed".
+    VoiceOver reads the same text.
+  - Every waiting claim looks the same whatever its `wait_reason`. The app does not
+    select that column: a `claim_ahead` shown differently would say that someone else
+    claimed the stock, and claims are blind. `claims_run_state` still returns it, for
+    the run and for our own checks.
+  - The times come from what the app already reads: the calendar's window and regular
+    open for each day (the Design Lead's reading of the code, not checked by the
+    Planner).
+  - It holds only pull request 4. Pictures for the builder are in the Design Lead's
+    capture folder, `local/design-review/claims-wait-1225/`.
+- **The Claims report: each claim under the Eastern date it filled.** His ruling: "The
+  Claims report lists a claim under the day it happened". Today the report groups by
+  `run_date` and labels the day by the earliest fill (`20261221500000`), so a claim that
+  fills on Monday morning sits in a report labelled Sunday. A label change is not enough;
+  the grouping changes on the server, in `get_claims_report_days` and `get_claims_report`.
+  - A route the Design Lead offers for the server reviewer to check, not designed here:
+    the app sends back whatever `run_date` the server listed, so the first function could
+    return the Eastern fill date in that column and the second could filter on it,
+    ordered by the real run date and then `served`. That may need no app change.
+  - Under `regular` the result must be identical, proved by a test.
+  - **Not in this build.** Needed only before the switch; its own small pull request.
+  - Accepted by the Design Lead: under `extended` one Monday can hold Monday morning's
+    late fills and Monday evening's run, so two managers can each read "Priority: 1st".
 
 **To measure before `price_ready`** (his saved key, read-only, the existing scripts; they
 join the price spec's section 9 list when this is built):
