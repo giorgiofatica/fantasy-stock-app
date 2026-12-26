@@ -100,6 +100,13 @@ export class World {
   rpcCalls: Array<{ fn: string; at: number; user: string; req: Record<string, unknown>; res?: unknown }> = [];
   /** Every answer a manager's own client was given (its first 4,000 characters). */
   replies: Array<{ at: number; user: string; what: string; body: string }> = [];
+  /** Stocks that have left the list of those that can be bought, and when. */
+  readonly offList = new Map<string, number>();
+  /** As the nightly refresh of the stock list would: this stock no longer qualifies. */
+  async leaveList(symbol: string) {
+    await this.sqlOwner.query(`update symbols set is_draftable = false where symbol = $1`, [symbol]);
+    this.offList.set(symbol, clock.now());
+  }
   /** Leagues a scenario sets up so that their draft cannot start, and why (D1). */
   cannotStart = new Map<string, string>();
   /** Database requests of the server's own that fail for a while (prices have theirs: `prices.faults`). */

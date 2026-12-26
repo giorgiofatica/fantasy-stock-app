@@ -166,17 +166,18 @@ Deno.test('C6: a claim given up as "no price" while its stock did trade that day
 });
 Deno.test('C6: a price of zero is no price, for the stock claimed and for the stock sold', () => {
   for (const [zero, buy, sell] of [['Y', 'Y', 'C'], ['C', 'Y', 'C']]) {
-    const c = good(), x = claim('c9', 'u3', buy, sell, 1);
+    const t = MON + 3 * MIN, c = good(t), x = claim('c9', 'u3', buy, sell, 1);
     c.tape = tapeWith({ firstPrice: (s, d) => ({ at: openOn(d), price: s === zero ? 0.004 : PRICE[s] }) });
     c.book.events = c.book.events.filter((e) => 'line' in e || (e.was?.id ?? e.claim?.id) !== 'c3');
     c.calls.pop();
-    c.book.events.splice(3, 0, { at: SUN + 40_000, claim: x, was: null }, { at: RUN, claim: ends(x, 'failed', 'no_price'), was: x });
+    c.book.events.splice(3, 0, { at: SUN + 40_000, claim: x, was: null }, { at: t, claim: ends(x, 'failed', 'no_price'), was: x });
     assertEquals(found(c), [`C6: waiting: ${zero} has no price yet | failed: no_price`]);
   }
 });
 /** u2's first claim, which would have won, fails instead; their second and u1's then win. */
-const failsFirst = (reason: string) => {
+const failsFirst = (reason: string, offList?: Map<string, number>) => {
   const c = good(), t = RUN;
+  c.book.offList = offList;
   endAs(c, 'c2', ends(c2, 'failed', reason));
   endAs(c, 'c3', ends(c3, 'won', null, { buy: 'buyY', sale: 'sellB' }));
   endAs(c, 'c1', ends(c1, 'won', null, { buy: 'buyX', sale: 'sellA' }));
@@ -190,7 +191,25 @@ const failsFirst = (reason: string) => {
 Deno.test('C6: a reason this check cannot verify is not judged, and the claims after it are', () => {
   const whole = new Rubric(), g = good();
   checkClaims(whole, g.book, g.calls, g.tape);
-  for (const why of ['not_draftable', 'draft_not_completed', 'season_completed']) assertEquals(failsFirst(why), { broke: [], notes: 1, c6: whole.counts.get('C6')! - 1 });
+  for (const why of ['draft_not_completed', 'season_completed']) assertEquals(failsFirst(why), { broke: [], notes: 1, c6: whole.counts.get('C6')! - 1 });
+});
+Deno.test('C6: a claim fails as not_draftable only once its stock has left the list, and then it has to', () => {
+  const said = ['C6: won: first in line who could have it | failed: not_draftable'];
+  assertEquals(failsFirst('not_draftable').broke, said);
+  assertEquals(failsFirst('not_draftable', new Map([['Y', SUN]])).broke, said, 'another stock left');
+  assertEquals(failsFirst('not_draftable', new Map([['X', RUN + MIN]])).broke, said, 'it left after the run');
+  const gone = new Map([['X', SUN]]);
+  // both claims on X have to end so; u1 has it though it left
+  assertEquals(failsFirst('not_draftable', gone).broke, ["C6: failed: X has left the league's list | won"]);
+  assertEquals(failsFirst('over_budget', gone).broke[0], "C6: failed: X has left the league's list | failed: over_budget");
+  // with no price as well: it does not wait for one
+  const c = good(MON + 3 * MIN);
+  c.tape = lateX(9999); c.runs = everyMinute(); c.calls = []; c.book.offList = gone; c.book.end = MON + 20 * MIN;
+  c.book.ledger.rows = c.book.ledger.rows.slice(0, 3);
+  c.book.events = [c.book.events[0], { at: SUN, claim: c1, was: null }];
+  assertEquals(found(c), [`C6: failed at ${new Date(MON + 3 * MIN).toISOString()}: X has left the league's list | still waiting`]);
+  c.book.events.push({ at: MON + 3 * MIN, claim: ends(c1, 'failed', 'not_draftable'), was: c1 });
+  assertEquals(found(c), []);
 });
 Deno.test('C6: a claim that should have won is a fault when the app names a reason nobody knows', () => {
   assertEquals(failsFirst('a_new_reason').broke, ['C6: won: first in line who could have it | failed: a_new_reason']);
@@ -299,6 +318,45 @@ Deno.test('C2 and C8: a claim that waited fills in the first run that has its pr
   assertEquals(rulesOf(play(at + MIN)), ['C2'], 'a minute late');
   assertEquals(rulesOf(play(at - MIN)), ['C8'], 'before there was a price');
   assertEquals(rulesOf(play(at, 60.5)), ['C8'], 'at another price');
+});
+Deno.test('C2: the 9:30 opening settles nobody while a claimed stock has no price yet, for three minutes', () => {
+  // u1's Y has its opening price at 9:31; u2's X first trades at 9:31, so its price is there at 9:32
+  const play = (yAt: number, xAt: number, from = 1, end = xAt) => {
+    const c = good(), y = claim('e1', 'u1', 'Y', 'A', 1), one = yAt === xAt;
+    c.tape = lateX(from); c.runs = everyMinute(); c.calls = []; c.book.end = MON + end * MIN + 1;
+    c.book.events = [c.book.events[0], { at: SUN, claim: y, was: null }, { at: SUN + 1000, claim: c2, was: null }];
+    c.book.ledger.rows = c.book.ledger.rows.slice(0, 3);
+    const row = (t: number, k: Claim, symbol: string, kind: 'sell' | 'buy') => ({ id: `${kind}${k.id}`, t, user: k.user, symbol, kind, qty: 1, price: PRICE[symbol], total: PRICE[symbol], slot: null, claim: true });
+    const fill = (k: Claim, m: number) => {
+      c.book.events.push({ at: MON + m * MIN, claim: ends(k, 'won', null, { buy: `buy${k.id}`, sale: `sell${k.id}` }), was: k });
+      c.book.ledger.rows.push(row(MON + m * MIN, k, k.sell!, 'sell'), row(MON + m * MIN, k, k.symbol, 'buy'));
+    };
+    if (one) { fill(c2, xAt); fill(y, yAt); c.book.events.push({ at: MON + yAt * MIN, line: ['u3', 'u2', 'u1'] }); }
+    else { fill(y, yAt); c.book.events.push({ at: MON + yAt * MIN, line: ['u3', 'u2', 'u1'] }); fill(c2, xAt); c.book.events.push({ at: MON + xAt * MIN, line: ['u3', 'u1', 'u2'] }); }
+    return found(c);
+  };
+  assertEquals(play(2, 2), []);
+  assertEquals(play(1, 2), [`C2: nothing before ${new Date(MON + 3 * MIN).toISOString()}: X has no price yet | 1 claims ended`]);
+  assertEquals(play(3, 30, 30), [], 'after the three minutes the others are settled');
+  assertEquals(rulesOf(play(2, 30, 30)), ['C2']);
+});
+Deno.test('C2: ... and for ten when a price could not be read, unless the app had it from somewhere', () => {
+  const play = (t: number, over: Partial<ClaimTape>) => { const c = good(t); c.tape = tapeWith(over); return found(c); };
+  const down = (s: string): Partial<ClaimTape> => ({ readBroken: (x, a) => x === s && a < MON + 20 * MIN });
+  // Y is u2's second choice, and only it could not be read
+  assertEquals(play(MON + 9 * MIN, down('Y')).slice(0, 1), [`C2: nothing before ${new Date(MON + 10 * MIN).toISOString()}: Y could not be read | 3 claims ended`]);
+  assertEquals(rulesOf(play(MON + 10 * MIN, down('Y'))).filter((x) => x === 'C2'), []);
+  assertEquals(play(MON + 9 * MIN, down('X')), [], 'X was filled, so it was read');
+});
+Deno.test('C8: an opening that runs late takes no price from after 9:40, and the next run takes the price of its minute', () => {
+  const first = (m: number, over: Partial<ClaimTape> = {}) => lateX(m, { lastTradeAt: (s, t) => ({ at: Math.max(MON + (s === 'X' ? m : 0) * MIN, t - (t % MIN)), price: PRICE[s] }), ...over });
+  const block = [{ from: MON, to: MON + 20 * MIN }]; // nothing can be saved until 9:50
+  const play = (t: number, tape: ClaimTape) => { const c = good(t); c.runs = everyMinute(block); c.tape = tape; return rulesOf(found(c)); };
+  assertEquals(play(MON + 20 * MIN, first(0)), [], 'the opening price of 9:30');
+  assertEquals(play(MON + 20 * MIN, first(10)), [], 'and one of 9:40 still is one');
+  assertEquals(play(MON + 20 * MIN, first(13)), ['C8'], 'its first trade was at 9:43');
+  assertEquals(play(MON + 21 * MIN, first(13)), [], 'so it waits for the next run');
+  assertEquals(play(MON + 20 * MIN, lateX(300, { middle: () => 60 })), ['C8'], 'and so does a quote of 9:50');
 });
 Deno.test('C8: a claim that waited takes a tight quote from 9:32, then a minute on all exchanges from 9:47, and never yesterday\'s price', () => {
   const quiet = (over: Partial<ClaimTape>) => lateX(300, over);
@@ -439,6 +497,28 @@ Deno.test('C9: nobody buys a stock a claim waits on for its price, and its manag
   // the league's hold, until its claims are settled
   assertEquals(play({ reason: 'claims_processing' }, undefined, MON + 2 * MIN), []);
   assertEquals(play({ reason: 'claims_processing' }, undefined, MON + 11 * MIN), ['O4: an answer about this trade | refused: claims_processing']);
+  // and only in a league that has claims to process that day, with the market open
+  const none = ['O4: an answer about this trade | refused: claims_processing'];
+  assertEquals(play({ reason: 'claims_processing' }, undefined, MON - MIN), none, 'before the opening');
+  c.book.events.push({ at: MON - 60 * MIN, claim: ends(c1, 'cancelled'), was: c1 });
+  assertEquals(play({ reason: 'claims_processing' }, undefined, MON + 2 * MIN), none, 'the only claim was cancelled');
+  c.book.events.splice(1);
+  assertEquals(play({ reason: 'claims_processing' }, undefined, MON + 2 * MIN), none, 'no claim at all');
+});
+Deno.test('C9 counts as tried only where a claim stood in the way, and gave the answer', () => {
+  const c = good();
+  c.tape = lateX(9999); c.runs = everyMinute(); c.calls = []; c.book.end = MON + 60 * MIN;
+  c.book.ledger.rows = c.book.ledger.rows.slice(0, 3);
+  const tried = (claims: Claim[], call: Partial<TradeCall>, row: Partial<LedgerRow> = {}) => {
+    c.book.events = [c.book.events[0], ...claims.map((x) => ({ at: SUN, claim: x, was: null }))];
+    const r = new Rubric(), t = MON + 30 * MIN;
+    checkBlocks(r, { ...c.book.ledger, rows: [...c.book.ledger.rows, { id: 'z', t, user: 'u3', symbol: 'Y', kind: 'buy', qty: 1, price: 125, slot: null, ...row }] }, [{ at: t, user: 'u3', action: 'buy', symbol: 'X', status: 200, ok: false, ...call }], checkClaims(new Rubric(), c.book, [], c.tape, c.runs), c.tape);
+    return r.counts.get('C9') ?? 0;
+  };
+  assertEquals(tried([], { reason: 'no_price' }), 0, 'no claim waits');
+  assertEquals(tried([c1], { reason: 'no_price' }), 1);
+  assertEquals(tried([c1], { reason: 'roster_full' }), 0, 'another rule answered');
+  assertEquals(tried([c1], { reason: 'no_price' }, { symbol: 'X' }), 2, 'and a buy that went through');
 });
 Deno.test('C9: a claim that waits only behind its own manager\'s earlier claim blocks no buy, but keeps its sale', () => {
   const { c } = two({ sell: 'C' });

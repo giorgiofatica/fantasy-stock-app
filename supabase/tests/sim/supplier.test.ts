@@ -234,8 +234,13 @@ Deno.test('one name the supplier does not take spoils a shared request, and only
   assertEquals([x.w.readBroken('SAA', T, T), x.w.readBroken('SBB', T, T)], [true, false]);
   // an opening read never asks for one stock alone; any other run has to, unless its 30 requests for one stock are spent
   assertEquals([x.w.leftUnread('SBB', T, true), x.w.leftUnread('SBB', T, false)], [true, false]);
-  for (let i = 0; i < 30; i++) await x.ask(`trades/latest?symbols=${NAMES[i + 30]}&feed=iex`);
+  for (const s of NAMES.filter((n) => !['SAA', 'SBB', 'SCC'].includes(n)).slice(0, 30)) await x.ask(`trades/latest?symbols=${s}&feed=iex`);
   assertEquals([x.w.leftUnread('SCC', T, false), x.w.leftUnread('SDD', T, false)], [true, false]);
+  // SBB's trade was asked for alone, and it has traded today: that is its price, so no cap left it out
+  assertEquals(x.w.leftUnread('SBB', T, false), false);
+  // another league's opening had SBB in a request that worked
+  await x.ask(`bars?symbols=SBB,SBC&timeframe=1Min&feed=iex&start=${iso(OPEN)}&end=${iso(T)}`);
+  assertEquals(x.w.leftUnread('SBB', T, true), false);
   // the app's own reading: a price for the others, and a failed read for this one
   x.go(T + MIN);
   const g = await readCurrentPrices({ symbols: ['SAA', 'SBB', 'SBC'], rule: 'today', sessionOpenMs: OPEN, budget: newReadBudget() }, 'k', 's', () => T + MIN, x.fetcher);
@@ -244,10 +249,14 @@ Deno.test('one name the supplier does not take spoils a shared request, and only
 
 Deno.test('a run may look up 20 stocks in the history, and may leave a stock out for two runs, not for three', async () => {
   const x = supplier('regular');
+  // 25 and 27 do not trade; 27 has a tight quote. 26 trades as ever: it needs no history, so no cap excuses it
+  x.go(OPEN - MIN);
+  x.w.quiet({ symbols: [NAMES[25]], from: OPEN, to: OPEN + 60 * MIN, quote: 'wide', elsewhere: false });
+  x.w.quiet({ symbols: [NAMES[27]], from: OPEN, to: OPEN + 60 * MIN, quote: 'narrow', elsewhere: false });
   for (let k = 0; k < 4; k++) {
     x.go(OPEN + (20 + k) * MIN);
     for (let i = 0; i < 20; i++) await x.ask(`${NAMES[i]}/bars?feed=sip&timeframe=1Min&start=${iso(OPEN)}&end=${iso(OPEN + 2 * MIN)}&sort=desc&limit=1`);
-    assertEquals([x.w.leftUnread(NAMES[0], OPEN + (20 + k) * MIN, false), x.w.leftUnread(NAMES[25], OPEN + (20 + k) * MIN, false)], [false, k < 2]);
+    assertEquals([0, 25, 26, 27].map((i) => x.w.leftUnread(NAMES[i], OPEN + (20 + k) * MIN, false)), [false, k < 2, false, false]);
   }
   x.go(OPEN + 40 * MIN);
   await x.ask(`${NAMES[0]}/bars?feed=sip&timeframe=1Min&start=${iso(OPEN)}&end=${iso(OPEN + 2 * MIN)}`);

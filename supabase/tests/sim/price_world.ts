@@ -97,20 +97,25 @@ export class PriceWorld {
   readBroken(sym: string, from: number, to: number): boolean {
     return this.broken.some((b) => b.at >= from && b.at <= to && (!b.symbols.length || b.symbols.includes(sym.toUpperCase())));
   }
-  private readonly asked = new Map<number, Array<{ named: string[]; path: string; sip: boolean; bad: boolean }>>();
+  private readonly asked = new Map<number, Array<{ named: string[]; path: string; /** One-minute bars of `iex`: what an opening reads. */ opening: boolean; sip: boolean; bad: boolean; failed: boolean }>>();
   /**
    * Did the claims run at `at` leave this stock without a price of its own accord? Either one bad name spoiled the request
-   * it shared, and it was not asked for alone (`opening`: that read never asks alone); or a cap was spent: 30 one-stock
-   * requests a run, 20 of them for the all-exchange history. A stock left out goes first in the next run, so the third
-   * run in a row that leaves it out is not a cap's doing.
+   * it shared, and it was not asked for alone (`opening`: that read never asks alone, and another league's may have had
+   * it); or a cap was spent before a request
+   * THIS stock still needed: 30 one-stock requests a run, 20 for the all-exchange history. One that has traded today needs
+   * no quote, and one with either needs no history. A stock left out goes first in the next run, so the third run in a row
+   * that leaves it out is not a cap's doing.
    */
   leftUnread(sym: string, at: number, opening: boolean): boolean {
     const out = (t: number) => {
       const all = this.asked.get(t) ?? [], S = sym.toUpperCase(), alone = all.filter((r) => r.named.length === 1 && r.named[0] === S);
       const singles = all.filter((r) => r.named.length === 1 && !r.sip).length, history = all.filter((r) => r.sip).length;
-      const spoiled = all.some((r) => r.bad && r.named.length > 1 && r.named.includes(S)) && !['trades', 'quotes'].every((k) => alone.some((r) => r.path.includes(k)));
-      if (spoiled && t === at && opening) return true;
-      return (spoiled && singles >= 30) || (history >= 20 && !alone.some((r) => r.sip));
+      const { open } = this.regular(etDate(t)), traded = (this.lastTradeAt(S, t)?.at ?? -Infinity) >= open;
+      const needs = traded ? ['trades'] : ['trades', 'quotes'];
+      const shared = all.some((r) => r.bad && r.named.length > 1 && r.named.includes(S));
+      if (shared && t === at && opening) return !all.some((r) => r.opening && !r.failed && r.named.includes(S));
+      const spoiled = shared && !needs.every((k) => alone.some((r) => r.path.includes(k)));
+      return (spoiled && singles >= 30) || (history >= 20 && !alone.some((r) => r.sip) && !traded && this.middle(S, t) === null);
     };
     return out(at) && !(out(at - MIN) && out(at - 2 * MIN));
   }
@@ -344,7 +349,8 @@ export class PriceWorld {
     const now = this.now();
     this.requests.push({ at: now, url: url.href });
     const fault = this.faultFor(url);
-    this.asked.set(now, [...(this.asked.get(now) ?? []), { named: namedIn(url), path: url.pathname, sip: url.searchParams.get('feed') === 'sip' && url.searchParams.get('timeframe') === '1Min', bad: fault?.kind === 'bad' }]);
+    const minutes = url.searchParams.get('timeframe') === '1Min', sip = url.searchParams.get('feed') === 'sip';
+    this.asked.set(now, [...(this.asked.get(now) ?? []), { named: namedIn(url), path: url.pathname, opening: minutes && !sip, sip: minutes && sip, bad: fault?.kind === 'bad', failed: failed(fault) }]);
     if (fault) {
       this.broken.push({ at: now, symbols: namedIn(url).filter((s) => fault.kind === 'bad' ? fault.symbols!.includes(s) : fault.kind !== 'left_out' || this.leftOut(s, now)) });
     }

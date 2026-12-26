@@ -55,6 +55,9 @@ const DOWN = {
   ahead: 'a claim first in line whose read alone fails, with someone behind who could have the stock',
   capped: 'more quiet stocks than one run may look up in the history, so some wait for the next run',
   alone: 'a league beside it, settled on time although one name spoils the shared request',
+  firstLate: 'a stock that first trades at 9:31, filled at that opening price while others have none',
+  inTime: 'a stock that first trades just as the history requests run out, and is filled at once',
+  unsaved: 'an opening that cannot be saved until 9:51, with a stock that first trades at 9:43',
 } as const;
 
 export async function playWaits(w: World, outage = false): Promise<ClaimFacts> {
@@ -403,6 +406,18 @@ export async function playWaits(w: World, outage = false): Promise<ClaimFacts> {
   await until(opens(TUE) + 10_000);
   if (locked) await sell(E, locked[0], locked[1], 'refused', 'sell what pays');
   await until(opens(TUE) + 5 * MIN + 10_000);
+  if (two) {
+    // the one ahead waits for a price, the one behind for them: neither can read why, and all they can read is the same
+    const [a, z, , , s] = two;
+    const read = async (u: string) => {
+      const own = async (cols: string) => { const r = await w.as(u).from('claims').select(cols).eq('league_id', B.id).eq('symbol', s).eq('user_id', u); return r.error ? 'refused' : JSON.stringify(r.data); };
+      return new Map([['their own claim that waits', await own('status, stage, waiting_since, reason, run_date')], ['why it waits', await own('wait_reason')]]);
+    };
+    const first = await read(a);
+    if (!first.get('their own claim that waits')!.includes('"waiting"')) throw new Error(`the claim of ${name(a)} on ${s} should be one that waits: ${first.get('their own claim that waits')}`);
+    first.set('why it waits', 'refused');
+    for (const u of [a, z]) facts.looks.push({ at: clock.now(), league: B.id, reader: u, did: u === a ? 'a claim began to wait' : 'a manager ahead claimed the same stock and waits for its price', before: first, after: await read(u) });
+  }
   await tryIt(true);
   if (after) await swap(T, after.v, after.s, after.dv, 'ok');
   if (fallback && buyer) await swap(E, buyer.v, fallback.r, buyer.d!, 'ok');
@@ -555,7 +570,7 @@ export async function playWaits(w: World, outage = false): Promise<ClaimFacts> {
   await nearMiss([t4, b4, e4]);
   await until(opens(THU) + 10 * MIN + 10_000);
   // as the nightly refresh of the stock list would: this stock no longer qualifies
-  if (leaves) { gone.add(leaves.q); await w.sqlOwner.query(`update symbols set is_draftable = false where symbol = $1`, [leaves.q]); say(`${leaves.q} leaves the list of stocks that can be drafted`); }
+  if (leaves) { gone.add(leaves.q); await w.leaveList(leaves.q); say(`${leaves.q} leaves the list of stocks that can be drafted`); }
   await until(reg(THU) + 100 * MIN);
   await settled(THU);
 
@@ -589,13 +604,22 @@ export async function playWaits(w: World, outage = false): Promise<ClaimFacts> {
     // ── a quiet Tuesday: over twenty claimed stocks do not trade on our feed ──────────────────────────────
     await evening('2027-01-12');
     let n = 0;
-    for (const l of leagues) {
-      const c = await cast(l);
+    const casts = [await cast(E), await cast(B), await cast(T)];
+    for (const [what, minutes, within] of [[DOWN.inTime, 17, [17, 17]], [DOWN.firstLate, 1, [3, 3]]] as Array<[string, number, [number, number]]>) {
+      const c = casts.find((x) => one(x, canBeQuiet));
+      if (!c) { skip(what, E); continue; }
+      const [u, d, s] = one(c, canBeQuiet)!;
+      take(c, [u], [s]); isBusy(d); hush(s, minutes);
+      await claim(c.l, u, s, d); // their first choice
+      plan(what, { l: c.l, uid: u, symbol: s, is: ['won'], within });
+    }
+    for (const c of casts) {
+      const l = c.l;
       for (const u of c.order) {
         const d = c.held(u).find(canBeBusy);
         if (!d) continue;
         isBusy(d);
-        for (const [k, s] of c.free().filter((x) => (canBeQuiet(x) || quiet.has(x)) && c.fits(u, x, d)).sort((a, b) => Number(quiet.has(a)) - Number(quiet.has(b))).slice(0, 5).entries()) {
+        for (const [k, s] of c.free().filter((x) => (canBeQuiet(x) || quiet.has(x)) && c.fits(u, x, d)).sort((a, b) => Number(quiet.has(a)) - Number(quiet.has(b))).slice(0, c.used.has(u) ? 4 : 5).entries()) {
           c.claimed.add(s);
           if (!quiet.has(s)) { hush(s, 60, { quote: 'wide', elsewhere: l !== E && k === 0 }); n++; } // most of them trade nowhere: asking for those again and again must not keep the others waiting
           await claim(l, u, s, d);
@@ -606,6 +630,29 @@ export async function playWaits(w: World, outage = false): Promise<ClaimFacts> {
     const over = Array.from({ length: 10 }, (_, i) => reg(day) + (15 + i) * MIN).filter((t) => [...quiet].some((s) => w.prices.leftUnread(s, t, false)));
     say(`${n} quiet stocks claimed; the runs that left some unread: ${over.map((t) => new Date(t).toISOString().slice(11, 16)).join(', ') || 'none'}`);
     if (over.length) came.add(DOWN.capped);
+    await settled(day);
+
+    // ── Wednesday: no run can save anything until 9:51. (Not 9:50: claims_run_check calls the job as well every five
+    // minutes while a league is late, and two runs in one simulated minute are judged as one) ──────────────────────────────────
+    await evening('2027-01-13');
+    const e = await cast(E), t = await cast(T);
+    const on = one(e, canBeBusy);
+    if (on) { take(e, [on[0]], [on[2]]); isBusy(on[1]); isBusy(on[2]); await claim(E, on[0], on[2], on[1]); }
+    const late = one(e, canBeQuiet);
+    if (late) { take(e, [late[0]], [late[2]]); isBusy(late[1]); hush(late[2], 13); await claim(E, late[0], late[2], late[1]); }
+    if (on && late) plan(DOWN.unsaved, { l: E, uid: on[0], symbol: on[2], is: ['won'], within: [21, 21] }, { l: E, uid: late[0], symbol: late[2], is: ['won'], within: [22, 22] });
+    else skip(DOWN.unsaved, E);
+    w.dbFaults.push({ from: reg(day), to: reg(day) + 21 * MIN, method: 'POST', match: /\/rpc\/commit_claims_run/, hits: 0 });
+    say(`no claims run can save anything for the first 21 minutes of ${day}`);
+    // the hold is for the league with claims, and for ten minutes; a league with none trades from the open
+    const inE = one(e, canBeBusy), inT = one(t, canBeBusy);
+    await until(reg(day) + 5 * MIN + 10_000);
+    if (inE) await swap(E, inE[0], inE[2], inE[1], 'refused', 'swap in the hold');
+    if (inT) await swap(T, inT[0], inT[2], inT[1], 'ok');
+    await until(reg(day) + 12 * MIN + 10_000);
+    if (inE) await swap(E, inE[0], inE[2], inE[1], 'ok');
+    await until(reg(day) + 30 * MIN);
+    await settled(day);
   }
 
   const wanted: string[] = outage ? Object.values(DOWN) : [...Object.values(NEEDED) as string[], ...(extended ? [NIGHT_ONLY] : [])];

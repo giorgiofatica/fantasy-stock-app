@@ -51,16 +51,20 @@ const QUOTE_FROM = 2 * MIN;
 const HISTORY_FROM = 17 * MIN;
 /** The 9:30 opening waits this long for a stock's opening price before it settles the claims that have theirs. */
 export const OPENING_WAIT = 3 * MIN;
+/** It waits this long for a read that failed, and no price from after it is an opening price, however late the run. */
+export const HOLD = 10 * MIN;
 
 export interface Found { at: number; price: number }
 const real = (p: Found | null) => (p && cents(p.price) > 0 ? p : null);
 /** The price a run at `t` finds for a stock (C8), or null: then its claim waits. */
 export function runPrice(tape: ClaimTape, sym: string, t: number, day: { date: string; open: number }, opening: boolean): Found | null {
   const reg = tape.regular(day.date);
+  /** The 9:30 opening takes nothing from after 9:40. */
+  const until = opening && !tape.evening ? reg.open + HOLD : Infinity;
   if (opening && !tape.evening) {
     // the 9:30 opening: the stock's opening price that day, once its minute is whole
     const first = real(tape.firstPrice(sym, day.date));
-    if (first && first.at + MIN <= t) return first;
+    if (first && first.at <= until && first.at + MIN <= t) return first;
   }
   if (t < reg.open || t >= reg.close) {
     const q = tape.liveQuote(sym, t);
@@ -68,8 +72,9 @@ export function runPrice(tape: ClaimTape, sym: string, t: number, day: { date: s
   }
   if (opening && !tape.evening && t < reg.open + QUOTE_FROM) return null;
   const last = real(tape.lastTradeAt(sym, t));
-  if (last && last.at >= reg.open) return last;
-  const mid = t >= reg.open + QUOTE_FROM ? tape.middle(sym, t) : null;
+  if (last && last.at >= reg.open && last.at <= until) return last;
+  // (a quote is of the minute it is read in)
+  const mid = t >= reg.open + QUOTE_FROM && Math.floor(t / MIN) * MIN <= until ? tape.middle(sym, t) : null;
   if (mid !== null) return real({ at: t, price: mid });
   return !opening && t >= reg.open + HISTORY_FROM ? real(tape.minuteClose(sym, reg.open, t - HISTORY_FROM)) : null;
 }
@@ -146,6 +151,7 @@ export function heldByOwn(L: Ledger, c: Claim, earlier: Claim[], before: Positio
 export function workOut(
   L: Ledger, claims: Claim[], line: string[], t: number, price: (s: string) => number | null,
   unknown: (c: Claim) => boolean = () => false, saved: (s: string) => number | null = () => null,
+  /** Has the stock left the list of those that can be bought? */ offList: (s: string) => boolean = () => false,
 ): { verdicts: Verdict[]; line: string[] } {
   const st = replay(L, t);
   const queue = [...line, ...[...new Set(claims.map((c) => c.user))].filter((u) => !line.includes(u)).sort()];
@@ -166,6 +172,7 @@ export function workOut(
     // every refusal that is known to be true of this buy, not only the first: the app may name any of them
     const no = new Map<string, string>();
     if (st.ownerOf(c.symbol)) no.set('symbol_owned', `${c.symbol} already has an owner`);
+    if (offList(c.symbol)) no.set('not_draftable', `${c.symbol} has left the league's list`);
     const drop = c.sell ? mine.get(c.sell) : undefined;
     if (c.sell && !drop) no.set('not_owned', `they no longer hold ${c.sell}`);
     const left = new Map(mine);
@@ -190,7 +197,7 @@ export function workOut(
     const failed = () => end('failed', [...new Set(no.values())].join(', and '), [...no.keys()]);
     const earlier = waits().filter((v) => v.claim.user === me).map((v) => v.claim);
     // no price could change these, so the claim does not wait for one
-    if (no.has('symbol_owned') || no.has('not_owned')) { failed(); continue; }
+    if (['symbol_owned', 'not_draftable', 'not_owned'].some((x) => no.has(x))) { failed(); continue; }
     if (!earlier.length && (no.has('no_eligible_slot') || (!c.sell && (no.has('roster_full') || no.has('no_proceeds'))))) { failed(); continue; }
     const after = { held: new Map(left).set(c.symbol, { qty, slot }), spent: spent - brings + qty * (p ?? 0), sales: !c.sell && L.mode === 'fixed_notional' ? freed.slice(1) : freed };
     if (earlier.length) {
