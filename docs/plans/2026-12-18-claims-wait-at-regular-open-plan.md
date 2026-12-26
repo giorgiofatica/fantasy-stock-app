@@ -1,6 +1,6 @@
 # Claims wait for a price, at both openings: implementation plan
 
-Status: PLAN, **approved to build 2026-12-25**, not built. Docs only. **Revision 9
+Status: PLAN, **approved to build 2026-12-25**, not built. Docs only. **Revision 10
 (2026-12-25, the Planner).** Base:
 `origin/main` @ `d5e525ed`. One design for the regular 9:30 opening and the evening opening
 under `extended`.
@@ -25,6 +25,17 @@ slot, or the money. Revision 8 waited on the same sale only and accepted the oth
 rare. Sections 2.4, 7, 10 and 11 change; section 2.2 gains a note on how early a price can
 be found. The claims code it reads (`claims-run/`, `record-trade/commit.ts`,
 `_shared/draft-validation.ts`) is unchanged from `d5e525ed` to `efe26524`.
+
+**Revision 10 (2026-12-25, the same evening)** answers a fresh reviewer's reading of
+revision 9, run on the real `decideTrade` and `planLeague` (section 12, third table). The
+rule is unchanged: the first choice comes first. The TEST for it is replaced. Revision 9
+replayed the earlier claims at a guessed price, 10% either way, and the review found prices
+between its three points where it answered wrong. Revision 10 guesses no price: a later
+claim runs only when it leaves its manager's slots, cash and holdings no worse for the
+claims that still wait (section 2.4). It also sets the order of endings and reasons, ends a
+claim on a stock that left the list without waiting for a price, and takes in the Design
+Lead's three items (section 11) and one finding of the Planner's on who can read
+`wait_reason` (section 3). Sections 2.4, 3, 5, 6, 7, 10, 11 and 12 change.
 
 **Approved to build (2026-12-25, about 5:20 PM Pacific).** His words, typed in the
 Orchestrator's chat: "yes start building claims" (section 0; PRODUCT_RULES, Trading, "Go to
@@ -288,7 +299,7 @@ A claim waits for one of three reasons. The commit stores the reason on the clai
 |---|---|---|
 | `price` | One of its two stocks has no price under the rule in force | refused until the claim is resolved (section 4) |
 | `claim_ahead` | A manager ahead in the order claimed the same stock, and that claim waits for a `price` | already refused, by the claim ahead |
-| `own_claim` | An earlier claim of the same manager still waits, and filling this one now would take something that claim needs: the same sale, the slot, or the money (the test below) | NOT refused |
+| `own_claim` | An earlier claim of the same manager still waits, and this one cannot be shown to leave that claim everything it may need: the same sale, a slot, cash or proceeds (the test below). Also a later claim that has no price yet, or would be refused at this moment | NOT refused |
 
 - **One reason is stored, tested in this order: `own_claim`, then `claim_ahead`, then
   `price`.** A fallback whose own stocks also have no price is `own_claim`, and blocks
@@ -299,37 +310,81 @@ A claim waits for one of three reasons. The commit stores the reason on the clai
   manager waits while an earlier one waits, if filling it now would stop the earlier one
   from filling. A later claim that takes nothing the earlier one needs fills on its own,
   as soon as it has a price. Holding every later claim back would keep a claim on a busy
-  stock until the next morning because the manager's first choice is a quiet one.
-- **The test, in one function:** `claims-run/own-claims.ts`
-  `onOwnEarlierClaimsWaiting(later, earlierWaiting, ledger, prices, saved) -> 'run' |
-  'wait'`. Pure, no reads. `plan.ts` calls it when the walk reaches a claim whose manager
-  has an earlier claim marked waiting in this pass.
-  1. **The same sale: wait.** No price is needed to know it. His own example.
-  2. **Otherwise ask the buy path.** Would the earlier waiting claims still fill if this
-     one filled first? Each claim is tried with the code that decides every fill
-     (`decideTrade`, on the pass's simulated ledger), so the test cannot disagree with the
-     fill about a slot, a category, the roster's size or the budget.
-     - Replay the manager's earlier waiting claims, in their own order, on the ledger as
-       it stands. Note which of them fill.
-     - Replay them again on the ledger with this claim filled first.
-     - A claim that fills in the first replay and not in the second: this one would take
-       what it needs. **Wait.** None: **run.**
-  3. **The waiting claim has no price, so a stand-in is used.** For a stock this pass
-     priced, that price. For a stock it did not, the saved price the app keeps for every
-     stock (`symbols.last_price`, up to about two trading days old), read with the
-     `is_draftable` facts the run already reads (seam 3, `deps.ts`). The stand-in decides
-     wait or run only. It never fills a claim and is never shown.
-  4. **Too close to tell: wait.** The real price will differ from the saved one, and a
-     slot's price range or the budget can turn on that. So step 2 is run three times: the
-     saved prices 10% lower, 10% higher, and with buys 10% higher and sales 10% lower.
-     Wait if any of the three says wait.
-  5. **No saved price for a stock the test needs: wait.**
-- **What that costs, both ways.** The 10% is the Planner's number, the same margin the
-  draft's first search uses. A stock that opens more than 10% from its saved price can
-  still be misjudged. Judged "both fit" wrongly, the first choice fails at its fill with
-  the buy path's own reason (rubric C6). Judged "compete" wrongly, the later claim waits
-  until the first one is resolved, which for a quiet first choice at night can be the
-  morning. The second is the safer mistake, and the test leans to it.
+  stock until the next morning because the manager's first choice is a quiet one. Where
+  we cannot tell whether it takes something the earlier one needs, it waits.
+- **The test: is the manager's own position the same or better for the claims that still
+  wait?** No price of a waiting stock is needed, and none is guessed.
+  `claims-run/own-claims.ts` `onOwnEarlierClaimsWaiting(later, earlierWaiting, before,
+  after) -> 'run' | 'wait'`. Pure, no reads. `plan.ts` calls it when the walk reaches a
+  claim whose manager has an earlier claim, in their own order, marked waiting in this
+  pass, whatever that claim waits for: its stock's price, its sale's price, a claim ahead,
+  or a claim of their own.
+  1. **The later claim is tried first, on the ledger as it stands, at this pass's
+     prices**, by the code that fills (`simulateClaim`, below).
+     - One of its stocks has no price: **wait.**
+     - It would be refused at this moment (no slot at that price, over budget, no
+       proceeds, roster full): **wait, not failed.** It may fill once the earlier claims
+       are settled: it can need the cash or the slot an earlier claim's sale frees. It is
+       judged again at every pass. When no earlier claim of its manager waits any more it
+       is an ordinary claim, and ends as the buy path says.
+  2. **It would fill: compare the manager's position before it and after it.** Run only
+     if all five hold. Otherwise **wait.**
+     1. It does not sell a stock an earlier waiting claim sells. His own example.
+     2. The manager holds no more stocks than before (`userNetHoldings`).
+     3. Every slot holds as many of the manager's stocks as before, and every other stock
+        they hold sits in the slot it sat in (`userSlotOccupancy`, the function the buy
+        uses).
+     4. In a budget league, the manager has spent no more than before (`userCashSpent`).
+     5. In an Equal stakes league, the manager's unspent sale proceeds and unfilled slots
+        are exactly as before (`fixedNotionalFunding`).
+  3. **What that comes to.**
+     - A later claim with no sale always waits. It takes an open slot, and cash or
+       proceeds, and without the first choice's price nothing can say they are spare.
+     - A later swap runs when the stock it buys goes into the slot its sale leaves and,
+       in a budget league, costs no more than its sale brings in.
+     - In an Equal stakes league a swap spends exactly its own sale's proceeds, so it
+       runs unless it shares the sale. That is his IX and TCOM example and nothing more.
+- **Why not a guess at the waiting stock's price.** Revision 9 replayed the earlier claims
+  at a saved price, 10% lower and 10% higher. The review ran that on the real code and
+  found prices between the points where it said "run" wrongly (section 12, third table).
+  Whether the slot or the cash a later claim uses is the one the first choice will need
+  turns on a price we do not have. He was told "If we can't tell, it waits"; this is that
+  line taken at its word. It waits more often than revision 9, in exactly the cases
+  revision 9 guessed. No saved price is read, so the 10% is gone.
+- **Why it is safe.** Every refusal the buy path can give an earlier claim turns only on
+  what the five hold fixed or improve: the sale stock is still held, the roster is no
+  larger, each slot has the same room, no less budget, the same proceeds. So at whatever
+  price an earlier claim later fills, if it would have filled without the later claim it
+  fills with it. One case is not "the same": in a budget league a swap can leave MORE
+  cash, an earlier claim that would not have fit then fills, and a claim after it may no
+  longer fit. The manager's higher choice won, which is the rule. **The bar is a property
+  test over any prices at all** (section 7, test 5).
+- **`simulateClaim(claim, trades, prices) -> { ok: true, steps, trades } | { ok: false,
+  reason, detail }`**: the sale step, then the buy step, as `plan.ts:298-355` does them
+  today, extracted so that the fill and the test are one piece of code. The stand-in sale
+  row keeps the `ref:N` id the walk already gives it, which no real trade has. `before` is
+  the ledger the walk holds; `after` is `simulateClaim`'s `trades`.
+- **Endings come before reasons.** For each claim the walk reaches, in this order:
+  1. the league's refusal; a forced ending;
+  2. void: an earlier claim of theirs filled with the same sale;
+  3. lost: the stock was won, in this pass or earlier that day. A fallback whose stock
+     went to someone else ends `lost` now. It does not wait;
+  4. **the endings no price can change.** The claim is tried with `simulateClaim`, with
+     $1.00 standing in for any leg that has no price, and the answer is taken ONLY when
+     it is `not_owned` (the sale), `not_draftable` or `symbol_owned` (the buy). Any other
+     answer at a stand-in price is ignored. Today `plan.ts:293` tests the price first, so
+     a claim on a stock that left the league's list with no price would wait for ever;
+  5. then the three reasons: `own_claim`, `claim_ahead`, `price`.
+
+  The $1.00 is never written to a step, an outcome or a fill.
+- **"Ahead" is the order as the walk has it at that moment.** If A's first claim waits
+  and A's second fills, A goes to the back in that pass. B, who was behind A, is then not
+  behind A: B's claim on the stock A's first choice waits for is no longer `claim_ahead`.
+  This is "Not protected: the manager's place in the order", below.
+- **A later claim that waits behind its owner's first choice holds nothing,** whether it
+  waits because it competes or because we cannot tell. Its stock can go to another
+  manager's claim or to a live buy. He was told both halves on 2026-12-25 ("If we can't
+  tell, it waits"; a backup is not reserved while it waits). There is no fourth reason.
 - **It reads only the manager's own claims and roster.** Whether another manager claimed
   the same stock plays no part, so a wait tells the manager nothing about anyone else
   (claims are blind, 2026-11-23).
@@ -354,10 +409,9 @@ A claim waits for one of three reasons. The commit stores the reason on the clai
   they are locked into, and each needs a different quiet stock they hold. Kept: otherwise a
   lower place in the order, or a live buyer with no place at all, takes the stock.
 - A later claim no longer takes the slot or the money a waiting first choice needs: it
-  waits (the test above). Two things still can. A stock that moved more than the test's
-  10%. And the manager's own live buy during the day, which is their own act: it is not
-  refused, and the first choice then fails at its fill with the buy path's own reason
-  (rubric C6).
+  waits (the test above). One thing still can: the manager's own live buy during the day,
+  which is their own act. It is not refused, and the first choice then fails at its fill
+  with the buy path's own reason (rubric C6).
 
 ### 2.5 The long wait under `extended`
 
@@ -571,8 +625,10 @@ compare-and-swap. `record_swap` and the league lock (`20261226000000:177-185`,
   at 9:01 PM.
 - **New private files in `claims-run/`:** `price-rule.ts` (which rule a pass uses, from
   `claims_run_day`'s reply), `current-price.ts` (the read for a pass: the night quotes,
-  today's price, the stock-by-stock retry, the unread-first order), and `sip-last-trade.ts` (source
-  3). `open-price.ts` is not edited. Every RPC result in `deps.ts` stays
+  today's price, the stock-by-stock retry, the unread-first order), `sip-last-trade.ts` (source
+  3), and `own-claims.ts` (the first-choice test, section 2.4; pure). `simulateClaim` is
+  extracted inside `plan.ts`. No saved price is read: `deps.ts` gains no read for the
+  test. `open-price.ts` is not edited. Every RPC result in `deps.ts` stays
   destructured with `error` checked.
 
 ## 6. What is recorded, and the push
@@ -654,7 +710,7 @@ edited):
 |---|---|---|
 | `record-trade` | `claims-hold.ts`, `index.ts` (call site) | none new |
 | `draft-order-notify` | `plan.ts` (`claimWonMessage`), `run.ts` (select) | none new |
-| `claims-run` | `plan.ts`, `run.ts`, `deps.ts`; new `price-rule.ts`, `current-price.ts`, `sip-last-trade.ts` | `_shared/week-price.ts`, `_shared/price-state.ts`, `_shared/week-edge-price.ts`, `record-trade/commit.ts`, `gate.ts`. `claims-run` is then in the deploy set of any later change to `price-state.ts` |
+| `claims-run` | `plan.ts`, `run.ts`, `deps.ts`; new `price-rule.ts`, `current-price.ts`, `sip-last-trade.ts`, `own-claims.ts` | `_shared/week-price.ts`, `_shared/price-state.ts`, `_shared/week-edge-price.ts`, `record-trade/commit.ts`, `gate.ts`. `claims-run` is then in the deploy set of any later change to `price-state.ts` |
 | the app | `recordTradeOutcome.ts:41-42` and its test (any time); `claimsApi.ts` select and the row's line (after the Design Lead's row) | n/a |
 
 Then `node scripts/gen-architecture.mjs`, and refresh `docs/architecture/db-snapshot.json`
@@ -683,19 +739,36 @@ Hermetic Deno (`claims-run/plan.test.ts`, `run.test.ts`, `open-price.test.ts`, n
 2. `one claim fills and one waits in the same league`; only the winner moves back.
 3. `two waiting claims, one gets a price`: that one fills, the other still waits.
 4. `two managers waiting on one stock: the one ahead when the price appears wins, the other loses waiver_order`.
-5. `own claims: a later claim that takes nothing the first needs runs while the first waits` (a different sale and room for both);
-   `one with the same sale waits as own_claim`;
-   `one open slot, two cash claims: the second waits as own_claim` (the 2026-12-25 case);
-   `money for only one: the second waits`; `two open slots and money for both: the second runs`;
-   `the first could not fill even alone (its stock is owned): the second runs`;
-   `the second's sale frees the slot the first needs: the second runs`;
-   `the saved price sits within 10% of a slot's edge: the second waits`; `no saved price for the waiting stock: the second waits`;
-   `three claims, two slots: the third waits behind two waiting first choices`;
-   `the stand-in price is never written to a fill, an outcome or a step`;
-   `a fallback whose sale stock has no price is stored own_claim, not price` (the order of the three reasons);
-   `it becomes price at the pass after its first choice fails`;
+5. Own claims (`own-claims.ts`, hermetic).
+   **The property:** `over generated ledgers (Equal stakes, budget, price tiers, category slots), claim lists, and ANY positive
+   prices for the waiting stocks: whenever the test says run, each earlier claim that fills without the later claim also fills
+   with it, or a claim earlier still in that manager's order fills where it did not before`. In Equal stakes and tier leagues
+   the earlier claims' fills are identical, quantity and slot included.
+   **The cases, each by name:**
+   `a swap with a different sale into the slot its sale left: runs while the first waits`;
+   `the same sale: waits as own_claim`;
+   `a claim with no sale waits behind a waiting first choice: one open slot; two open slots; budget for one; budget for ten`;
+   `budget, $100 left, first choice last seen at $100, a later swap that nets -$5: waits` (review 1);
+   `budget, a swap that costs no more than its sale brings in: runs`;
+   `price tiers $0-95, $95.01-105, $105.01-200: a swap whose buy lands in another slot than its sale left: waits` (review 1);
+   `category slots: a swap whose buy takes the flex slot and leaves a category slot: waits`;
+   `IX $50 selling K waits, TCOM $290 selling K, AMD $80 cash: AMD waits` (review 2);
+   `$50 left, IX $32 selling K at $300 waits, TCOM $200 cash: TCOM waits, and fills in the pass after IX fills` (review 4);
+   `a swap that fits only the slot the first choice's sale frees: waits, then fills`;
+   `Equal stakes, one unspent sale, two cash claims: the second waits`;
+   `Equal stakes, unspent sales of $1,200 (older) and $800, two cash claims: the second waits; the first is funded by the $1,200` (review A);
+   `the first choice waits only for its sale's price: the same answers`; `the first choice waits as claim_ahead: the same answers`;
+   `a later claim with no price is stored own_claim, not price` (the order of the three reasons);
+   `it becomes price at the pass after its first choice ends`;
    `when the first fills, the same-sale claim is void`; `when the first fails, it runs`;
-   `a manager behind does not wait behind a fallback`.
+   `a later claim refused at this moment waits; once no earlier claim waits it ends with the buy path's reason`;
+   `a manager behind does not wait behind a fallback`;
+   `a first choice whose stock left the list, with no price, ends not_draftable at the next pass, and the later claim then runs` (review 3);
+   `a stand-in answer of over_budget, no_eligible_slot or roster_full ends nothing`;
+   `a fallback whose stock was won earlier in the pass ends lost, not waiting` (review 6);
+   `A's first claim waits, A's second fills: B is no longer claim_ahead behind A` (review 7);
+   `the $1.00 stand-in is never written to a step, an outcome or a fill`;
+   `simulateClaim gives the walk the same steps as before the extraction` (the existing plan tests, unchanged).
 6. `a cash claim behind a claim waiting on its sale price waits as claim_ahead; it runs once the claim ahead fails`.
 7. `a claim left on an earlier day by a failed move is due, never missed`.
 8. `a carried claim is an ordinary claim at the next opening`: the waiver order at that run decides, either way round.
@@ -884,12 +957,13 @@ it was not: such a row is a reading, his to overrule, and his go does not approv
 | No price all day | is carried to the next opening as an ordinary claim | 2026-12-18. Shown 2026-12-25 |
 | It sells the same stock as an earlier claim of theirs that still waits | waits | 2026-11-23, his fallback example; 2026-12-25 |
 | An earlier claim of theirs waits, and only one of the two can go through: one open slot, or money for one | waits | 2026-12-25. Shown ("the drop, the slot or the cash your first choice needs"), and his yes was to building it so |
-| An earlier claim of theirs waits, and it is too close to tell whether both fit, or the waiting stock has no saved price | waits | Shown 2026-12-25 as "If we can't tell, it waits". **Not shown:** how "can't tell" is judged (the saved price, 10% either way; section 2.4), the Planner's reading |
+| An earlier claim of theirs waits, and this one would use an open slot, cash or unspent proceeds (every later claim with no sale; a swap whose buy takes another slot, or costs more than its sale brings in) | waits | Shown 2026-12-25 as "the slot or the cash your first choice needs. If we can't tell, it waits". Revision 10 takes that at its word: with no price for the first choice we cannot tell, so it waits. **Not shown:** that this is every later claim with no sale |
+| An earlier claim of theirs waits, and this one would be refused at this moment | waits, and is judged again each pass; it ends as the buy path says once no earlier claim of theirs waits | the review of revision 9, finding 4; the Planner's reading. **Not shown 2026-12-25** |
 | A manager ahead claimed the same stock and that claim waits for a price | waits | the Planner's reading of 2026-11-23. **Not shown 2026-12-25** |
-| An earlier claim of theirs waits, and both can go through | runs now, and its manager goes to the back of the order | "Runs now": shown 2026-12-25 ("Claims that don't compete fill as soon as each has a price"). **The back of the order:** told to him once, at about 3:05 PM, not spoken to, and not in the lines he said yes to |
+| An earlier claim of theirs waits, and this one is a swap that leaves their slots, cash and proceeds as they were | runs now, and its manager goes to the back of the order | "Runs now": shown 2026-12-25 ("Claims that don't compete fill as soon as each has a price"). **The back of the order:** told to him once, at about 3:05 PM, not spoken to, and not in the lines he said yes to |
 | A manager ahead got the stock | lost | 2026-10-08 |
 | An earlier claim of theirs filled with the same sale | void | 2026-11-23 |
-| The buy itself would be refused at that moment: no free slot at that price, over budget, the sale stock no longer held, the stock already owned, the stock not in the league's list | failed | 2026-11-23; rubric C6 |
+| No earlier claim of theirs waits, and the buy itself would be refused at that moment: no free slot at that price, over budget, the sale stock no longer held, the stock already owned, the stock not in the league's list. The last three end the claim even with no price and even behind a waiting claim | failed | 2026-11-23; rubric C6 |
 | The season is over, or the league's gate refuses | failed | 2026-11-18 |
 | The manager cancelled it before its opening | cancelled | built |
 
@@ -898,8 +972,9 @@ for any line but a fill (2026-11-23).
 
 One line has no ruling, was not shown to him on 2026-12-25, and is settled by the simplest
 reading: a stock that stops trading for good while a claim waits on it. The claim fails `not_draftable` at the first pass
-after the stock leaves the list. Until then it waits and is carried at each close, and
-each carry shows in the repair log.
+after the stock leaves the list, with or without a price (section 2.4, "Endings come
+before reasons"). Until then it waits and is carried at each close, and each carry shows
+in the repair log.
 
 ## 11. Open questions
 
@@ -940,8 +1015,14 @@ were told to him on 2026-12-07 and 2026-12-18. It was never put to him as a ques
 - A claim takes a trade only from today's regular session, with no shorter age limit.
 - The all-exchange trade is the last source, for a stock IEX never sees.
 - A fallback holds nothing: no block, and nobody waits behind it.
-- "Could both go through" is judged at the waiting stock's saved price, 10% either way,
-  and when that cannot tell, the later claim waits (section 2.4).
+- "Could both go through" is judged with no price for the waiting stock: a later claim
+  runs only when it leaves its manager's slots, cash, proceeds and holdings no worse, and
+  otherwise waits (section 2.4). Revision 9's saved price and 10% are gone. This waits
+  more often than "a backup waits only when it competes", the words he said yes to: a
+  later claim with no sale waits even when there is room for both, because without the
+  first choice's price nothing can say so. Told to the Orchestrator.
+- A later claim that would be refused at this moment waits while an earlier claim of its
+  manager waits, and is not failed.
 - The weekly reset landing while a claim waits; cancel while waiting stays locked, as his
   approved row shows.
 - A carry is a fault only when we stopped looking, or our reads were bad, for more than 5
@@ -1032,3 +1113,25 @@ finding was about.
 | 4 | `worked` misled both ways, and the stall's settling was not stated | **Fixed.** The longest gap and the longest bad stretch decide, at 5 minutes; a stall settles only on a clean pass (sections 3 and 6; tests 31, 32) |
 | 5 | `window_closed` would have been a failed league | **Fixed.** Its own quiet result in `run.ts` (section 5; test 20) |
 | 6 | The all-exchange read should ship with pull request 3 | **Taken.** Pull request 3b is gone (sections 2.2 and 8) |
+
+**The reading of revision 9** (2026-12-25; a fresh reviewer the Orchestrator started, who
+ran section 2.4's test as written on the real `decideTrade` and `planLeague`; findings 1,
+2, 4 and 5 reproduced). Verdict: the rule can be built, the test had to change first.
+
+| | The finding | Answer |
+|---|---|---|
+| 1 | The three replays miss prices between their points. Budget: $100 left, IX saved at $100, a later claim of $5; IX opens at $98 and both no longer fit. Price tiers: the middle slot is never tried | **The replays are gone.** No price is guessed. A later claim that spends net cash, or lands in another slot than its sale left, waits (section 2.4; test 5) |
+| 2 | A fallback ranked above the later claim is not protected: IX $50 selling K waits, TCOM $290 selling K, AMD $80 cash; AMD runs, IX is lost, TCOM cannot be paid for | **Fixed by the same rule.** AMD has no sale, so it waits. A swap that passes the five leaves every earlier claim's cash, slots and proceeds as they were, whichever of them end up filling |
+| 3 | A dead first choice waits for ever: `plan.ts:293` tests the price before `decideTrade` | **Fixed.** The endings no price can change are tried first, at a stand-in price (section 2.4, "Endings come before reasons"; test 5) |
+| 4 | A later claim that NEEDS the first one fails for good: $50 left, IX $32 selling K at $300 waits, TCOM $200 cash ends `over_budget` | **Fixed, more simply than suggested.** A later claim that would be refused now waits while an earlier claim of its manager waits. No second replay asks whether it "would fill after" |
+| 5 | Saved prices are not already read: `fetchDraftableAmong` selects only `symbol` and `is_draftable`, and lives in `record-trade/preview-gate.ts` | **Moot.** No saved price is read |
+| 6 | Endings come before reasons; a fallback whose stock was won earlier in the pass ends `lost` now | **Written** (section 2.4) |
+| 7 | "Ahead" means the live queue at that moment | **Written** (section 2.4) |
+| A | Equal stakes, unspent sales of $1,200 and $800, two cash claims: the later would take the $1,200 | **Waits.** A claim with no sale always waits, and condition 5 holds the proceeds fixed for a swap. The Orchestrator's view, taken |
+| B | A later claim that waits only because we cannot tell holds nothing | **Stands, no fourth reason** (section 2.4). He was told both halves on 2026-12-25 |
+| Wording | `own-claims.ts` missing from the file lists | **Added** (sections 5 and 7) |
+
+The reviewer's missing tests are in test 5. One of them, "a sale stock with no saved
+price", has nothing left to test. Found sound and unchanged: `decideTrade` is pure and can
+be replayed; no loops; the order of the reasons against the live-buy block; the database
+part.
