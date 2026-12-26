@@ -167,7 +167,8 @@ League lifecycle, "League size").
     price is, in order: the stock's own trade that day on the exchange the app reads
     live; a tight live quote there; and last the close of the newest minute on all
     exchanges, read 16 minutes late. Not a single last trade from that data, which can
-    be a cancelled or specially priced print.
+    be a specially priced print. A stock that trades only in odd lots has no such minute
+    and waits.
   - **C9.** New. Without it a live buy of a busy stock, made while a claim on it waits
     for its sale's price, breaks no rule: the stock has a live price. The refusal that
     buyer gets must name no claim and no manager (C3): it is `no_price` on the regular
@@ -177,8 +178,10 @@ League lifecycle, "League size").
     would tell a manager the stock is claimed. The third sentence is a reading told to
     Giorgio on 2026-12-25 and not answered: a backup is not reserved. A claim that no
     price could save does not block; it ends failed in the run that reaches it (C6),
-    unless an earlier claim of that manager waits. Three kinds: its stock has a price
+    unless an earlier claim of that manager waits. The kinds: its stock has a price
     and fits none of its manager's slots even with the sale made (`no_eligible_slot`);
+    its stock has no price yet and its category fits none of the manager's free slots,
+    counting the one the sale frees (the same answer);
     it sells nothing and the manager's roster is already full (`roster_full`); it sells
     nothing and, in an Equal stakes league, the manager has no unspent proceeds and no
     never-filled slot (`no_proceeds`).
