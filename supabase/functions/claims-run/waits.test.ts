@@ -30,6 +30,7 @@ class League {
   notDraftable = new Set<string>();
   eligibility = new Map<string, Set<string>>();
   last!: CommitPlan;
+  saved: Record<string, number> = {};
   private n = 0;
   constructor(public league: LeagueRow, public slots: SlotRow[] = [], order: Who[] = ['A', 'B', 'C']) {
     this.order = order.map((user_id, i) => ({ user_id, position: i + 1 }));
@@ -52,6 +53,11 @@ class League {
     });
     return this;
   }
+  /** symbols.last_price. */
+  lastSeen(prices: Record<string, number>) {
+    this.saved = prices;
+    return this;
+  }
   claim(user: Who, symbol: string, sell: string | null = null) {
     const claim_order = this.claims.filter((c) => c.user_id === user).length + 1;
     this.claims.push({
@@ -70,7 +76,7 @@ class League {
   }
   /** One pass, committed. What became of each claim, in claim order: 'A:IX' -> 'won' | 'wait price' | 'failed over_budget' | ... */
   pass(prices: Record<string, number>, over: Partial<PlanInput> = {}): Record<string, string> {
-    const r = planLeague(this.input(prices, over));
+    const r = planLeague(this.input(prices, { savedPrices: new Map(Object.entries(this.saved)), ...over }));
     assert(r.kind === 'plan', JSON.stringify(r));
     this.last = r.plan;
     assertEquals(r.plan.outcomes.map((o) => o.claim_id).sort(), r.plan.claim_ids, 'one outcome for every claim');
@@ -231,6 +237,112 @@ Deno.test('Equal stakes, unspent sales of $1,200 (older) and $800, two cash clai
   assertEquals(later(l, { TCOM: 70 }), 'wait own_claim');
   assertEquals(l.pass({ IX: 100, TCOM: 100 }), { 'A:IX': 'won', 'A:TCOM': 'won' });
   assertEquals(l.last.steps.map((s) => [s.total_value, s.funded_by]), [[1200, 't0'], [800, 't1']]);
+});
+
+// "Clearly room for all of them."
+
+Deno.test("clearly room, budget: two open places and cash for twice the first choice's saved price after the later claim: runs", () => {
+  const l = (amount: number, saved: Record<string, number>) => later(new League(budget(amount, 2)).claim('A', 'IX').claim('A', 'TCOM').lastSeen(saved), { TCOM: 70 });
+  assertEquals(l(134, { IX: 32 }), 'won');
+  assertEquals(l(133.99, { IX: 32 }), 'wait own_claim', 'a cent short of twice');
+});
+
+Deno.test('budget: cash for 1.9 times the saved price: waits', () => {
+  assertEquals(later(new League(budget(70 + 190)).claim('A', 'IX').claim('A', 'TCOM').lastSeen({ IX: 100 }), { TCOM: 70 }), 'wait own_claim');
+});
+
+Deno.test('budget: no saved price for the first choice: waits', () => {
+  for (const saved of [{}, { TCOM: 70 }, { IX: 0 }] as Array<Record<string, number>>) {
+    assertEquals(later(new League(budget(10_000)).claim('A', 'IX').claim('A', 'TCOM').lastSeen(saved), { TCOM: 70 }), 'wait own_claim');
+  }
+});
+
+Deno.test('budget: two earlier waiting claims: the saved prices are added, and no money is counted from their sales', () => {
+  // $50 is spent on K; after TCOM at $70 the cash left is the budget less $120.
+  const l = (left: number) => later(new League(budget(120 + left)).holds('A', 'K', 50).claim('A', 'IX', 'K').claim('A', 'AMD').claim('A', 'TCOM').lastSeen({ IX: 30, AMD: 40 }), { K: 5_000, TCOM: 70 });
+  assertEquals([l(140), l(139.99)], ['won', 'wait own_claim']);
+});
+
+Deno.test('clearly room, but not a place for every earlier claim with no sale: waits', () => {
+  const l = (rounds: number) => later(new League(budget(10_000, rounds)).claim('A', 'IX').claim('A', 'AMD').claim('A', 'TCOM').lastSeen({ IX: 30, AMD: 40 }), { TCOM: 70 });
+  assertEquals([l(3), l(2)], ['won', 'wait own_claim']);
+});
+
+Deno.test('clearly room, slots: two open any-price slots, two claims with no sale: the second runs', () => {
+  const l = (slots: SlotRow[]) => later(new League(equalStakes(2), slots).skipped('A').skipped('A').claim('A', 'IX').claim('A', 'TCOM'), { TCOM: 70 });
+  assertEquals(l([slot(0, null), slot(1, null)]), 'won');
+});
+
+Deno.test('an any-slot with capacity two counts as two', () => {
+  const l = (count: number, rounds: number) => {
+    const x = new League(equalStakes(rounds), [slot(0, null, null, count)]);
+    for (let i = 0; i < 3; i++) x.skipped('A');
+    return later(x.claim('A', 'IX').claim('A', 'AMD').claim('A', 'TCOM'), { TCOM: 70 });
+  };
+  assertEquals([l(3, 3), l(2, 3)], ['won', 'wait own_claim']);
+});
+
+Deno.test('slots: the open slot left for the first choice has a price range: waits', () => {
+  for (const range of [slot(1, [0, 10_000]), { ...slot(1, null), price_min: 1 }, { ...slot(1, null), price_max: 10_000 }]) {
+    assertEquals(later(new League(equalStakes(2), [slot(0, null), range]).skipped('A').skipped('A').claim('A', 'IX').claim('A', 'TCOM'), { TCOM: 70 }), 'wait own_claim');
+  }
+});
+
+Deno.test('price tiers: never runs by step 3', () => {
+  const l = new League(tiers(6), [slot(0, [0, 100], null, 3), slot(1, [100.01, 500], null, 3)]).claim('A', 'IX').claim('A', 'TCOM').lastSeen({ IX: 32 });
+  assertEquals(later(l, { TCOM: 70 }), 'wait own_claim');
+  assertEquals(later(new League(tiers(6), [slot(0, null, null, 6)]).claim('A', 'IX').claim('A', 'TCOM').lastSeen({ IX: 32 }), { TCOM: 70 }), 'wait own_claim', 'nor when no slot has a range');
+});
+
+Deno.test('category slots: an open slot of another category does not count', () => {
+  const l = new League(equalStakes(2), [slot(0, null), slot(1, null, 'energy')]).skipped('A').skipped('A').claim('A', 'IX').claim('A', 'TCOM');
+  assertEquals(later(l, { TCOM: 70 }), 'wait own_claim');
+});
+
+Deno.test('slots: the first choice is a swap out of an any-price, any-category slot: it needs no open slot', () => {
+  const l = (own: SlotRow) => later(new League(equalStakes(2), [own, slot(1, null)]).holds('A', 'K', 50, 's0').skipped('A').claim('A', 'IX', 'K').claim('A', 'TCOM'), { TCOM: 70 });
+  assertEquals([l(slot(0, null)), l(slot(0, null, 'tech'))], ['won', 'wait own_claim']);
+});
+
+Deno.test('slots Health (0), any (1), Tech (2, holding X); first choice sells X for a Tech stock, second choice a Health stock with no sale; a later Health claim with no sale: WAITS', () => {
+  const l = new League(equalStakes(3), [slot(0, null, 'health'), slot(1, null), slot(2, null, 'tech')]).holds('A', 'X', 50, 's2').skipped('A').skipped('A').claim('A', 'T1', 'X').claim('A', 'H1').claim('A', 'H2');
+  l.eligibility = new Map([['T1', new Set(['tech'])], ['H1', new Set(['health'])], ['H2', new Set(['health'])], ['X', new Set(['tech'])]]);
+  assertEquals(l.pass({ H2: 70 }), { 'A:T1': 'wait price', 'A:H1': 'wait own_claim', 'A:H2': 'wait own_claim' });
+  // Why: the first choice's stock lands in the any-slot (1), and Health (0) is the only one left for the second.
+  assertEquals(l.pass({ T1: 40, X: 60, H1: 50, H2: 70 }), { 'A:T1': 'won', 'A:H1': 'won', 'A:H2': 'failed no_eligible_slot' });
+});
+
+Deno.test('a held stock whose slot is derived, not recorded: step 3 waits', () => {
+  const l = (recorded: string | null) => later(new League(equalStakes(3), [slot(0, null, null, 3)]).holds('A', 'Y', 50, recorded).skipped('A').skipped('A').claim('A', 'IX').claim('A', 'TCOM'), { TCOM: 70 });
+  assertEquals([l('s0'), l(null)], ['won', 'wait own_claim']);
+});
+
+Deno.test('Equal stakes: two never-filled slots, two claims with no sale: the second runs and each is given one stake', () => {
+  const l = new League(equalStakes()).skipped('A').skipped('A').claim('A', 'IX').claim('A', 'TCOM');
+  assertEquals(l.pass({ TCOM: 100 }), { 'A:IX': 'wait price', 'A:TCOM': 'won' });
+  assertEquals(l.last.steps[0].total_value, 1000);
+  l.pass({ IX: 50 });
+  assertEquals(l.last.steps[0].total_value, 1000);
+  assertEquals(later(new League(equalStakes()).skipped('A').claim('A', 'IX').claim('A', 'TCOM'), { TCOM: 100 }), 'wait own_claim', 'one stake for two claims');
+});
+
+Deno.test('Equal stakes, two unspent sales of the same amount, two cash claims: the second runs', () => {
+  const l = new League(equalStakes()).holds('A', 'O1', 100).holds('A', 'O2', 100).trade('A', 'sell', 'O1', 120, 10).trade('A', 'sell', 'O2', 120, 10).claim('A', 'IX').claim('A', 'TCOM');
+  assertEquals(later(l, { TCOM: 70 }), 'won');
+  const mixed = new League(equalStakes()).holds('A', 'O1', 100).skipped('A').trade('A', 'sell', 'O1', 120, 10).claim('A', 'IX').claim('A', 'TCOM');
+  assertEquals(later(mixed, { TCOM: 70 }), 'wait own_claim', 'a $1,200 sale, then a $1,000 stake');
+});
+
+Deno.test('the same sale never runs, however much room', () => {
+  const l = new League(budget(1e6)).holds('A', 'K', 50).claim('A', 'IX', 'K').claim('A', 'TCOM', 'K').lastSeen({ IX: 1, TCOM: 1 });
+  assertEquals(later(l, { TCOM: 70, K: 50 }), 'wait own_claim');
+});
+
+Deno.test('the saved price is never written to a step, an outcome or a fill', () => {
+  const l = new League(budget(10_000)).claim('A', 'IX').claim('A', 'TCOM').lastSeen({ IX: 31.4159, TCOM: 27.1828 });
+  l.pass({ TCOM: 70 });
+  assertEquals(l.last.steps.map((s) => s.price), [70]);
+  assert(!/31\.4|27\.1/.test(JSON.stringify(l.last)));
 });
 
 Deno.test("the first choice waits only for its sale's price: the same answers", () => {

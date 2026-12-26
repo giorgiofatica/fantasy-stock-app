@@ -141,6 +141,8 @@ export interface PlanInput {
   facts?: Map<string, PriceFact>;
   /** Symbols whose price REQUEST failed (not "no price"): they wait longer (onMissingPrice). */
   fetchFailed?: Set<string>;
+  /** symbols.last_price of the claimed stocks, in a budget league: own-claims.ts's one margin. Never a fill's price. */
+  savedPrices?: ReadonlyMap<string, number>;
   /** symbols.is_draftable for every claimed symbol (absent or false = not draftable). */
   draftable: Set<string>;
   /** Category eligibility per claimed symbol (category-slot leagues; else empty). */
@@ -407,7 +409,7 @@ export function planLeague(input: PlanInput): PlanResult {
     const earlier = waiting.filter((w) => w.claim.user_id === c.user_id).map((w) => w.claim);
     if (earlier.length > 0) {
       const after = sim.ok && unpriced.length === 0 ? { ...simCtx, trades: sim.trades } : null;
-      if (onOwnEarlierClaimsWaiting(c, earlier, { ...simCtx, trades }, after) === 'wait') {
+      if (onOwnEarlierClaimsWaiting(c, earlier, { ...simCtx, trades }, after, input.savedPrices ?? new Map()) === 'wait') {
         wait(c, 'own_claim');
         continue;
       }

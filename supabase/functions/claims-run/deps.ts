@@ -41,6 +41,24 @@ export function readClaimDraftability(
   return fetchDraftableAmong(admin, symbols);
 }
 
+/**
+ * symbols.last_price of these stocks, for own-claims.ts's one margin ("clearly room"); never a price of a
+ * fill, and never shown. A failed read is an unknown price, which waits: it must not cost the league its run.
+ */
+export async function readSavedPrices(
+  // deno-lint-ignore no-explicit-any
+  admin: any,
+  symbols: string[],
+): Promise<Map<string, number>> {
+  const { data, error } = await admin.from('symbols').select('symbol, last_price').in('symbol', symbols);
+  if (error) {
+    console.warn('claims-run: saved price read failed', errText(error));
+    return new Map();
+  }
+  const rows = (data ?? []) as Array<{ symbol: unknown; last_price: unknown }>;
+  return new Map(rows.filter((r) => Number(r.last_price) > 0).map((r) => [String(r.symbol), Number(r.last_price)]));
+}
+
 const errText = (e: unknown) => {
   const x = e as { code?: string; message?: string } | null;
   return x?.code ?? x?.message ?? String(e);
@@ -153,6 +171,7 @@ export function makeRunDeps(
           draftable: dr.draftable,
           eligibility,
           heldEligibility,
+          savedPrices: (league as LeagueRow).stake_mode === 'budget_cap' ? await readSavedPrices(admin, claimed) : undefined,
         },
       };
     },

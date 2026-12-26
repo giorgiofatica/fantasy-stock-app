@@ -63,6 +63,8 @@ export interface Ledger {
   draftable: Set<string>;
   eligibility: Map<string, Set<string>>;
   heldEligibility?: Map<string, Set<string>>;
+  /** Budget leagues: PlanInput.savedPrices. Empty when the read failed (then nothing is known to have room). */
+  savedPrices?: Map<string, number>;
 }
 
 export interface Prices {
@@ -147,6 +149,7 @@ export async function runLeague(deps: RunDeps, leagueId: string, day: { date: st
       draftable: ld.value.draftable,
       eligibility: ld.value.eligibility,
       heldEligibility: ld.value.heldEligibility,
+      savedPrices: ld.value.savedPrices,
       forced,
       forcedLeague,
     });

@@ -35,6 +35,50 @@ const uid = (n: number) => `${String(n).padStart(8, '0')}-0000-4000-8000-0000000
 const STOCKS = Array.from({ length: 40 }, (_, i) => `S${String(i).padStart(2, '0')}`);
 const CATEGORIES = ['tech', 'energy', 'health'];
 
+/**
+ * One manager with room to spare, and category slots in every order beside slots that take anything: the
+ * leagues where "clearly room" is a close call (own-claims.ts). Swaps and claims with no sale, mixed.
+ */
+export function roomyLeague(seed: number): RandomLeague {
+  const r = rng(seed ^ 0x2545f491);
+  const pick = <T>(xs: readonly T[]): T => xs[Math.floor(r() * xs.length)];
+  const mode = pick(['fixed_notional', 'budget_cap'] as const);
+  const user_id = uid(1);
+  const slots: SlotRow[] = Array.from({ length: 3 + Math.floor(r() * 3) }, (_, i) => ({
+    id: `slot-${i}`, slot_index: i, slot_count: r() < 0.15 ? 2 : 1, price_min: null, price_max: r() < 0.05 ? 100 : null, category_id: r() < 0.6 ? pick(CATEGORIES) : null,
+  }));
+  const num_rounds = slots.reduce((n, s) => n + s.slot_count, 0);
+  const eligibility = new Map(STOCKS.map((s) => [s, new Set(r() < 0.85 ? [pick(CATEGORIES)] : [])]));
+  const picks: DraftRow[] = [];
+  for (let i = 0; i < num_rounds; i++) {
+    const p = Math.round((5 + r() * 90) * 100) / 100;
+    // In ANY free slot that takes it, not the first: a sale since then can have emptied an earlier one.
+    const fits = slots.filter((s) => picks.filter((x) => x.slot_id === s.id).length < s.slot_count && assignSlot(slotsFromRows([s]), [], p, eligibility.get(STOCKS[i])!));
+    const slot = r() < 0.4 && fits.length ? pick(fits) : null;
+    picks.push({
+      id: `d${i}`, user_id, pick_number: i + 1, symbol: slot ? STOCKS[i] : 'SKIP', entry_price: slot ? p : 0,
+      quantity: !slot ? 0 : mode === 'budget_cap' ? 1 : Math.round((1000 / p) * 1e6) / 1e6, slot_id: slot && r() >= 0.04 ? slot.id : null,
+    });
+  }
+  const held = picks.filter((p) => p.symbol !== 'SKIP').map((p) => p.symbol);
+  const claims: ClaimRow[] = Array.from({ length: 2 + Math.floor(r() * 4) }, (_, i) => {
+    const sell_symbol = held.length && r() < 0.5 ? pick(held) : null;
+    return {
+      id: `00000000-0000-4000-8000-${String(i + 1).padStart(12, '0')}`, user_id, symbol: STOCKS[20 + i], sell_symbol, funded_by: sell_symbol ? 'sale' : 'cash',
+      run_date: DAY, placed_at: new Date(OPEN - 1e7 + i * 1000).toISOString(), claim_order: i + 1,
+    };
+  });
+  const claimed = [...new Set(claims.flatMap((c) => (c.sell_symbol ? [c.symbol, c.sell_symbol] : [c.symbol])))].sort();
+  return {
+    mode, slotKind: 'categories', claimed,
+    input: {
+      runDate: DAY, sessionOpenMs: OPEN, nowMs: OPEN + 60_000, seasonEnd: null, picks, trades: [], slots, claims, order: [{ user_id, position: 1 }],
+      league: { draft_status: 'completed', season_status: 'active', stake_mode: mode, budget_amount: mode === 'budget_cap' ? 500 + Math.floor(r() * 1500) : null, notional_per_slot: mode === 'fixed_notional' ? 1000 : null, num_rounds, allow_undraftable: false },
+      prices: new Map(claimed.map((s) => [s, Math.round((5 + r() * 215) * 100) / 100])), draftable: new Set(STOCKS), eligibility, heldEligibility: eligibility,
+    },
+  };
+}
+
 export function randomLeague(seed: number, opts: { managers?: number; claims?: [number, number] } = {}): RandomLeague {
   const r = rng(seed);
   const int = (lo: number, hi: number) => lo + Math.floor(r() * (hi - lo + 1));
