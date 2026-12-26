@@ -326,6 +326,17 @@ Deno.test('Equal stakes: two never-filled slots, two claims with no sale: the se
   assertEquals(later(new League(equalStakes()).skipped('A').claim('A', 'IX').claim('A', 'TCOM'), { TCOM: 100 }), 'wait own_claim', 'one stake for two claims');
 });
 
+Deno.test("Equal stakes: a later swap takes no money from the line, so one stake is enough for the first choice; whichever slot its sale is in", () => {
+  for (const own of ['s0', 's1']) {
+    const l = new League(equalStakes(2), [slot(0, null), slot(1, null)]).holds('A', 'KO', 50, own).skipped('A').claim('A', 'IX').claim('A', 'TCOM', 'KO');
+    assertEquals(l.pass({ TCOM: 70, KO: 60 }), { 'A:IX': 'wait price', 'A:TCOM': 'won' }, own);
+    assertEquals([l.pass({ IX: 40 }), l.last.steps[0].total_value], [{ 'A:IX': 'won' }, 1000], own);
+  }
+  // Two first choices with no sale and one stake: still not clear.
+  const two = new League(equalStakes(3), [slot(0, null), slot(1, null), slot(2, null)]).holds('A', 'KO', 50, 's1').skipped('A').claim('A', 'IX').claim('A', 'ARM').claim('A', 'TCOM', 'KO');
+  assertEquals(two.pass({ TCOM: 70, KO: 60 })['A:TCOM'], 'wait own_claim');
+});
+
 Deno.test('Equal stakes, two unspent sales of the same amount, two cash claims: the second runs', () => {
   const l = new League(equalStakes()).holds('A', 'O1', 100).holds('A', 'O2', 100).trade('A', 'sell', 'O1', 120, 10).trade('A', 'sell', 'O2', 120, 10).claim('A', 'IX').claim('A', 'TCOM');
   assertEquals(later(l, { TCOM: 70 }), 'won');

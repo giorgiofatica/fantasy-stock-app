@@ -33,7 +33,7 @@ export function onOwnEarlierClaimsWaiting(
   if (after === null) return 'wait';
   if (earlierWaiting.some((e) => e.sell_symbol !== null && e.sell_symbol === later.sell_symbol)) return 'wait';
   if (slotsMayShift(later.user_id, before)) return 'wait';
-  return leavesTheSame(later, before, after) || clearRoomForAll(earlierWaiting, before, after, saved) ? 'run' : 'wait';
+  return leavesTheSame(later, before, after) || clearRoomForAll(later, earlierWaiting, before, after, saved) ? 'run' : 'wait';
 }
 
 /**
@@ -74,7 +74,7 @@ const CLEAR_CASH = 2;
  * whichever of them fill and in whatever order? Judged on the ledger after it, leaning to no. Never in a
  * price-tier league: which slot a stock may take there turns on a price nobody knows yet.
  */
-function clearRoomForAll(earlier: ClaimRow[], before: Ledger, after: Ledger, saved: ReadonlyMap<string, number>): boolean {
+function clearRoomForAll(later: ClaimRow, earlier: ClaimRow[], before: Ledger, after: Ledger, saved: ReadonlyMap<string, number>): boolean {
   const user = earlier[0].user_id;
   const rules = rulesFromLeague(after.league);
   if (rules.stakeMode !== 'budget_cap' && rules.stakeMode !== 'fixed_notional') return false;
@@ -102,9 +102,11 @@ function clearRoomForAll(earlier: ClaimRow[], before: Ledger, after: Ledger, sav
     return prices.every((p) => p > 0) && left + NOISE >= CLEAR_CASH * prices.reduce((a, b) => a + b, 0);
   }
   if (cashOnly === 0) return true;
-  // Equal stakes: a buy with no sale takes the next money in line. With the next cashOnly + 1 all the same
-  // amount, each claim gets what it would have got.
+  // Equal stakes: a buy with no sale takes the next money in line; a swap is paid by its own sale and takes
+  // nothing from it. With as many sources as there are such buys (`later` counted, if it is one), all the
+  // same amount, each claim gets what it would have got.
   const { open, unfilledSlots } = fixedNotionalFunding(user, before.picks, before.trades);
-  const line = [...open.map((o) => o.amount), ...Array.from({ length: unfilledSlots }, () => Number(rules.notionalPerSlot))].slice(0, cashOnly + 1);
-  return line.length === cashOnly + 1 && line.every((amount) => amount === line[0]);
+  const buys = cashOnly + (later.sell_symbol === null ? 1 : 0);
+  const line = [...open.map((o) => o.amount), ...Array.from({ length: unfilledSlots }, () => Number(rules.notionalPerSlot))].slice(0, buys);
+  return line.length === buys && line.every((amount) => amount === line[0]);
 }
