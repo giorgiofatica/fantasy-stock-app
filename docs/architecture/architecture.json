@@ -2,13 +2,13 @@
   "_comment": "GENERATED — do not hand-edit. Run node scripts/gen-architecture.mjs.",
   "schemaVersion": 1,
   "generated": {
-    "commit": "542e60340f07ad0e6a93c0ae5f66e607d714146c",
-    "commitShort": "542e6034",
+    "commit": "cb50357cf92005fadebfb2a38f8f2da38cc10ad9",
+    "commitShort": "cb50357c",
     "commitMeaning": "The source state this map describes. The map is committed on top of it, so this is the PARENT of the commit containing this file.",
-    "branch": "feat/standard-crest-navy-app",
+    "branch": "fix/week-open-instant",
     "dirty": false,
     "dirtyPaths": [],
-    "timestamp": "2026-12-26T05:05:47Z",
+    "timestamp": "2026-12-26T07:34:32Z",
     "sourceHash": "sha256:2d71949302b14be4abba229fdf20c37072b1e2e3c26557bc97217363c2230a5d",
     "command": "node scripts/gen-architecture.mjs",
     "generatorVersion": 1
@@ -16,8 +16,8 @@
   "dbSnapshot": {
     "present": true,
     "capturedAt": "2026-12-26T01:14:47Z",
-    "ageHours": 3.9,
-    "ageDays": 0.2,
+    "ageHours": 6.3,
+    "ageDays": 0.3,
     "staleAfterDays": 14,
     "stale": false,
     "hash": "sha256:37480bcbfb6586d6d1a47bc8ebb1d03402e7592ce3f88532289900c90ccedb16",
@@ -35200,7 +35200,7 @@
           "detail": "Pure coverage gate (hermetic tests in close.test.ts). Per-participant completeness replaced the old existence-only alreadyProcessed skip, so a partial week-end write is healed on retry instead of read as done. Deliberately NOT symmetrical with week-start/plan.ts: week-end has two write paths (close an existing Monday row; insert a mid-week buy), so \"missing\" has two kinds.",
           "files": [
             "supabase/functions/snapshot-week-end/index.ts:4",
-            "supabase/functions/snapshot-week-end/close.ts:131"
+            "supabase/functions/snapshot-week-end/close.ts:132"
           ]
         },
         {
@@ -35216,8 +35216,8 @@
           "edge": "e.fn.snapshot-week-end->tbl.week_snapshots#upsert",
           "detail": "Mid-week purchases: positions with no week-start row get one here, carrying a real weighted-average entry price and entered_mid_week = true, upserted on the (league, user, week, symbol) key. This insert had NEVER succeeded before 2026-07-27 — it wrote week_start_price: null against a NOT NULL column, so every mid-week position was silently dropped from scoring. The flag is what stops the row being double-counted as a Monday holding.",
           "files": [
-            "supabase/functions/snapshot-week-end/close.ts:107",
-            "supabase/functions/snapshot-week-end/close.ts:165",
+            "supabase/functions/snapshot-week-end/close.ts:108",
+            "supabase/functions/snapshot-week-end/close.ts:166",
             "supabase/functions/snapshot-week-end/index.ts:701"
           ]
         },
