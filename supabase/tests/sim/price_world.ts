@@ -28,6 +28,8 @@ import { closeEt, isSession } from './market_days.ts';
 const MIN = 60_000;
 const DAY = 86_400_000;
 const JSON_H = { 'content-type': 'application/json' };
+/** One stock with no bar in the range is answered `bars: null`, never an empty list. */
+const orNull = <T>(rows: T[]): T[] | null => (rows.length ? rows : null);
 /** Every feed the supplier has; it refuses any other name. */
 const FEEDS = ['iex', 'overnight', 'sip', 'boats', 'delayed_sip'];
 const ET = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit' });
@@ -427,7 +429,7 @@ export class PriceWorld {
       };
       return multi
         ? ok({ bars: Object.fromEntries(syms.map((s) => [s, per(s)] as const).filter(([, b]) => b.length)), next_page_token: null }) // a stock with none is left out
-        : ok({ symbol: syms[0], bars: per(syms[0]), next_page_token: null });
+        : ok({ symbol: syms[0], bars: orNull(per(syms[0])), next_page_token: null });
     }
     return new Response(JSON.stringify({ message: `price world: no such endpoint ${p}` }), { status: 404, headers: JSON_H });
   };

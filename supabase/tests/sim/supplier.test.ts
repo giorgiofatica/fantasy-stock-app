@@ -68,6 +68,7 @@ for (const hours of BOTH) {
     assertEquals((await x.ask('SAA/quotes/latest?feed=iex')).body.quote.t, iso(CLOSE_BEFORE));
     assertEquals((await x.ask(`bars?symbols=SAA,SBB&timeframe=1Min&start=${iso(OPEN)}&end=${iso(OPEN + 5 * MIN)}&feed=iex`)).body.bars.SAA, undefined);
     assertEquals((await x.ask('SAA/snapshot?feed=iex')).body.dailyBar, null);
+    for (const feed of ['iex', 'sip']) assertEquals((await x.ask(`SAA/bars?timeframe=1Min&start=${iso(OPEN)}&feed=${feed}`)).body.bars, null, feed);
     assertEquals((await x.ask(`SAA/trades?feed=iex&start=${iso(OPEN)}`)).body.trades, []);
     // a live buy gets that old trade: the app takes any price in the regular session, and the simulator says the same
     const g = globalThis.fetch;
@@ -128,7 +129,7 @@ for (const hours of BOTH) {
     // a stock nobody trades has neither: nothing of the day before stands in
     const y = supplier(hours, { to: OPEN + 60 * MIN, elsewhere: false });
     y.go(T);
-    for (const kind of ['trades?', 'bars?timeframe=1Min&']) assertEquals((await y.ask(`SAA/${kind}feed=sip&start=${iso(OPEN)}&end=${iso(T - 17 * MIN)}`)).body[kind.split('?')[0]], []);
+    for (const [kind, none] of [['trades?', []], ['bars?timeframe=1Min&', null]] as const) assertEquals((await y.ask(`SAA/${kind}feed=sip&start=${iso(OPEN)}&end=${iso(T - 17 * MIN)}`)).body[kind.split('?')[0]], none);
   });
 }
 

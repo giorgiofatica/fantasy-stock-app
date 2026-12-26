@@ -287,7 +287,7 @@ export class AddedHours {
       else for (let at = first; at <= last && out.length < limit; at += MIN) add(at);
       return out.slice(0, limit);
     };
-    if (h[1]) { const s = decodeURIComponent(h[1]).toUpperCase(); return send({ symbol: s, [h[2]]: rows(s), next_page_token: null }); }
+    if (h[1]) { const s = decodeURIComponent(h[1]).toUpperCase(); const r = rows(s); return send({ symbol: s, [h[2]]: h[2] === 'bars' && !r.length ? null : r, next_page_token: null }); }
     // many stocks: sorted by name, and a stock with nothing in the range is left out
     const all = names().map((s) => [s, rows(s)] as const);
     return send({ [h[2]]: Object.fromEntries(all.filter(([, r]) => r.length)), next_page_token: null });
