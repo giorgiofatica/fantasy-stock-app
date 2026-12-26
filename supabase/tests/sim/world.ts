@@ -198,7 +198,7 @@ export class World {
         return { status: res.status, body: b, faulted: w.faultHits > hits };
       },
       onRun: (r) => w.log.job(r),
-      after: async (r) => { for (const f of w.afterJob) await f(r); },
+      after: async (r) => { await w.savePrices(); for (const f of w.afterJob) await f(r); },
     });
     return w;
   }
@@ -250,6 +250,22 @@ export class World {
                values ($1, $2, 'NASDAQ', false, true, true, $3, now(), now(), $4) on conflict (symbol) do nothing`,
         [s, `Sim ${s} Inc`, this.prices.priceAt(s, clock.now()), marketCap(this.opts.seed, s)]);
     }
+    this.pricesSaved = this.prices.lastClosedDay(clock.now());
+  }
+  /** The trading day whose close the saved prices are, or are newer than. */
+  private pricesSaved: string | null = null;
+  /**
+   * The saved prices (`symbols.last_price`), once each trading day: the last `iex` trade, at the first job after the
+   * regular close. It stands in for enrich-symbols, which the simulator does not run: that job goes round all the
+   * stocks in about two trading days and, like this, writes the price without stamping `last_price_at`.
+   */
+  async savePrices() {
+    const now = clock.now(), day = this.prices.lastClosedDay(now);
+    if (this.pricesSaved === null || day <= this.pricesSaved) return;
+    this.pricesSaved = day;
+    const known = SYMBOLS.filter((s) => this.prices.hasPrice(s, now)); // one without a price keeps its last one
+    await this.sqlOwner.query(`update symbols s set last_price = x.p, enriched_at = now() from unnest($1::text[], $2::numeric[]) x(s, p) where s.symbol = x.s`,
+      [known, known.map((s) => this.prices.lastTrade(s, now).p)]);
   }
 
   /** Create a signed-up manager (auth.users + profile), as sign-up leaves them. */
