@@ -80,20 +80,17 @@ export function useClaimMode(leagueId: string | null, stakeMode: string | null |
   return claimMode(stakeMode, useSlotRules(leagueId) ?? null);
 }
 
-/** The league's waiver order: undefined until first read, null when the read failed. `key` re-reads it. */
+/** The league's waiver order: undefined until first read, null when no read has worked. `key` re-reads it. */
 export function useWaiverOrder(leagueId: string | null, key: number): WaiverRow[] | null | undefined {
   const [read, setRead] = useState<{ leagueId: string; order: WaiverRow[] | null } | null>(null);
   useEffect(() => {
     if (!leagueId) return;
     let live = true;
-    void readWaiverOrder(leagueId).then(
-      ({ data, error }) => {
-        if (live) setRead({ leagueId, order: error ? null : parseWaiverOrder(data) });
-      },
-      () => {
-        if (live) setRead({ leagueId, order: null });
-      },
-    );
+    // A re-read that fails keeps the order that is showing.
+    const got = (order: WaiverRow[] | null) => {
+      if (live) setRead((was) => (order === null && was?.leagueId === leagueId ? was : { leagueId, order }));
+    };
+    void readWaiverOrder(leagueId).then(({ data, error }) => got(error ? null : parseWaiverOrder(data)), () => got(null));
     return () => {
       live = false;
     };

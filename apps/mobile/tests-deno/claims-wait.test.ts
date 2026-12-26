@@ -222,8 +222,10 @@ Deno.test('wiring: the timers, the server\'s symbol, the per-row time and the mo
   assert(hook.includes('now: seasonNow,') && hook.includes('claimMarket, zone, seasonNow)'));
   const screen = source('components/stocks/StocksScreen.tsx');
   assert(screen.includes('claimRows.claims.state.claims.some((c) => claimLocked(c, marketCalendar, claimRows.now, claimRows.market))'));
-  assert(screen.includes('useFocusEffect(useCallback(() => rereadWhileWaiting(waiting, AppState, reloadClaims), [waiting, reloadClaims]));'));
-  assert(/onForeground\(AppState, \(\) => \{\s*reloadClaims\(\);\s*setClaimsReads\(\(n\) => n \+ 1\);/.test(screen));
+  assert(screen.includes('useFocusEffect(useCallback(() => rereadWhileWaiting(waiting, AppState, rereadClaims), [waiting, rereadClaims]));'));
+  assert(/const rereadClaims = useCallback\(\(\) => \{\s*reloadClaims\(\);\s*setClaimsReads\(\(n\) => n \+ 1\);/.test(screen), 'the list and the waiver order');
+  assert(screen.includes('onForeground(AppState, rereadClaims)'));
+  assert(source('lib/claims/useClaims.ts').includes('order === null && was?.leagueId === leagueId ? was'), 'a failed re-read keeps the order');
   const list = source('components/stocks/ClaimsList.tsx');
   assert(list.includes('claimLocked(c, marketCalendar, rows.now, rows.market)'));
   assert(list.includes('whenFor={(c) => rowRunTime(times, c.runDate, whenOf)}') && list.includes('when={whenFor(c)}'));
