@@ -90,8 +90,9 @@
 // CLAIMS HOLD (Stocks tab part 3, workstream 6; claims-hold.ts): while a league's
 //   claims are being processed at the open, a buy or a sell answers 200
 //   {ok:false, reason:'claims_processing'}. Lifts by itself 10 minutes after the open.
-//   While a claim waits for a price, a buy of its stock answers 200 no_live_price and a
-//   sale of the caller's claimed-for-sale stock answers claim_locked.
+//   While a claim waits for a price, a sale of the caller's claimed-for-sale stock answers
+//   claim_locked. A buy of its stock is refused only when everything else has passed, right
+//   before the write, as a stock with no price (`regular`: no_price; else no_live_price).
 //
 // CONCURRENCY (2026-10-05): validation runs here in TS, but the INSERT is
 //   record_trade_atomic — a league-wide lock + compare-and-swap of every
@@ -128,7 +129,7 @@ import {
   readPriceContext,
   regularInForce,
 } from '../_shared/price-state.ts';
-import { fillAtState } from './live-price.ts';
+import { fillAtState, PriceRefused } from './live-price.ts';
 import { fetchEligibleCategoryIds, fetchEligibleCategoryIdsBatch } from '../_shared/category-eligibility.ts';
 import { seasonEndFromMatchups, type SeasonMatchupRow, tradeRefusalReason } from './gate.ts';
 import {
@@ -156,7 +157,7 @@ import {
 } from './commit.ts';
 import { fetchDraftableAmong, fetchIsDraftable, paceCategoryPreview, previewRefusal } from './preview-gate.ts';
 import { paceSaleFitPreview, saleFitPacingUnits } from './sale-fit-pacing.ts';
-import { claimsHoldRefusal } from './claims-hold.ts';
+import { claimedBuyReply, readClaimsHold } from './claims-hold.ts';
 import { parsePreviewRows, type PreviewRowAnswer, type PreviewRowRequest, previewRows } from './preview-list.ts';
 import { saleFit, type SaleFitEntry } from './sale-fit.ts';
 import { budgetFit } from './budget-fit.ts';
@@ -486,13 +487,15 @@ Deno.serve(async (req: Request) => {
 
     // ---- The claims hold (claims-hold.ts) ------------------------------------
     // A buy, a sell or a swap waits while this league's claims are processed at the open
-    // (200 claims_processing; lifts by itself at open + 10 minutes), and is refused while a
-    // claim that waits for a price is ahead of it (no_live_price for its stock, claim_locked for
-    // the caller's own sale of it; claims-hold.ts). Fail-open on a read error. The preview is
-    // never held.
+    // (200 claims_processing; lifts by itself at open + 10 minutes), and the caller's own sale of
+    // a waiting claim's stock is refused (claim_locked). A buy of a stock whose claim waits for a
+    // price is NOT refused here, only right before its write (claims-hold.ts says why). Fail-open
+    // on a read error. The preview is never held.
+    let buyWaits = false;
     if (action === 'buy' || action === 'sell' || action === 'swap') {
-      const held = await claimsHoldRefusal(admin, { leagueId, userId: user.id, action, symbol, sellSymbol: swap?.sellSymbol });
-      if (held) return json(held);
+      const held = await readClaimsHold(admin, { leagueId, userId: user.id, action, symbol, sellSymbol: swap?.sellSymbol });
+      if (held.refusal) return json(held.refusal);
+      buyWaits = held.buyWaits;
     }
 
     // ---- Preview gate: the buy's own not_draftable refusal ------------------
@@ -634,6 +637,8 @@ Deno.serve(async (req: Request) => {
     const readPrice = (s: string): Promise<PriceRead> => fetchPriceState(s, priceCtx, new Date(), priceGet);
     const priceLog = (msg: string, detail?: unknown) => console.warn('record-trade:', msg, detail === undefined ? '' : JSON.stringify(detail));
     const reread = needsRecheck(priceCtx) ? readPrice : null;
+    // Thrown by the write itself, so nothing else's refusal can differ for a claimed stock.
+    const claimedBuy: Reply | null = buyWaits ? claimedBuyReply(symbol, reread !== null) : null;
 
     // Market hours, re-decided right before each write (why: "Validate + record" below).
     const marketRecheck = (): Reply | null => {
@@ -655,6 +660,7 @@ Deno.serve(async (req: Request) => {
             : { price: null, error: r.error };
         },
         reread,
+        claimedBuy,
         readDraftable: () => fetchIsDraftable(admin, swap.symbol),
         marketRecheck,
         commit: (args) => admin.rpc('record_swap', args),
@@ -736,8 +742,9 @@ Deno.serve(async (req: Request) => {
         readState: () => readLedger(admin, leagueId, symbol, user.id, action === 'buy', null),
         decide: priced.decide,
         marketRecheck,
-        commit: priced.commit((plan: TradePlan, expect: Expectation, fills) =>
-          admin.rpc('record_trade_atomic', {
+        commit: priced.commit((plan: TradePlan, expect: Expectation, fills) => {
+          if (claimedBuy) throw new PriceRefused(claimedBuy);
+          return admin.rpc('record_trade_atomic', {
             p_league_id: leagueId,
             p_user_id: user.id, // auth identity, never client-supplied
             p_symbol: symbol,
@@ -751,7 +758,8 @@ Deno.serve(async (req: Request) => {
             p_rules: expect.rules,
             p_slots: expect.slots,
             p_slot_id: plan.slotId, // slotted-league buy: the slot it takes (null otherwise)
-          })),
+          });
+        }),
         log: (msg, detail) => console.warn('record-trade:', msg, detail === undefined ? '' : JSON.stringify(detail)),
       }, { firstState: first.value });
 

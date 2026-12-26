@@ -12,9 +12,14 @@
 // block behind it, as {hold, waiting: 'buy' | 'sale' | null}:
 //   - hold: the league hold above -> claims_processing. It answers first: hold true holds
 //     whatever `waiting` says, malformed included;
-//   - waiting 'buy': the stock to buy is claimed and that claim waits for a price -> the reply a
-//     stock with no live price gets (live-price.ts), so it says nothing about any claim.
-//     last_trade_at is null: no price is read here;
+//   - waiting 'buy': the stock to buy is claimed and that claim waits for a price. NOT answered
+//     here: it is carried to the last moment before the write (index.ts, swap.ts), after ownership,
+//     draftable, price, slot, budget, roster, the re-read and the market re-check have all passed.
+//     Answered early it would tell anyone, for free (a swap of a stock they do not hold, a buy with
+//     a full roster), whether a stock is claimed; so every other refusal is the unclaimed stock's
+//     own. The reply is the one the price rule in force gives for a stock with no price
+//     (claimedBuyReply). What a caller can still learn: a buy that would otherwise have gone through
+//     is refused;
 //   - waiting 'sale': the stock to sell is the sale of the caller's own waiting claim ->
 //     claim_locked, the reason cancel_claim gives for that claim.
 // A swap is asked about both legs in the one call.
@@ -28,14 +33,28 @@
 // claims that trade made impossible.
 // The preview is never held (it writes nothing).
 
+import type { Reply } from './commit.ts';
+
 export const CLAIMS_PROCESSING = { ok: false, reason: 'claims_processing' } as const;
 
 export const CLAIM_LOCKED = { ok: false, reason: 'claim_locked' } as const;
 
-export type HoldRefusal =
-  | typeof CLAIMS_PROCESSING
-  | typeof CLAIM_LOCKED
-  | { ok: false; reason: 'no_live_price'; symbol: string; last_trade_at: null };
+export interface ClaimsHold {
+  /** Answer this now, before anything else is read. */
+  refusal: typeof CLAIMS_PROCESSING | typeof CLAIM_LOCKED | null;
+  /** The stock to buy has a claim waiting for a price: refuse right before the write (claimedBuyReply). */
+  buyWaits: boolean;
+}
+
+/** The refusal of an otherwise valid buy of a waiting claim's stock. `rereads`: the price is read again
+ * before each write (any schedule but `regular`), where a stock with no price answers no_live_price; under
+ * `regular` a price read never says that, so it would name the claim. No trade time is invented. */
+export function claimedBuyReply(symbol: string, rereads: boolean): Reply {
+  return {
+    status: 200,
+    body: rereads ? { ok: false, reason: 'no_live_price', symbol, last_trade_at: null } : { ok: false, reason: 'no_price', symbol },
+  };
+}
 
 export interface HeldTrade {
   leagueId: string;
@@ -47,14 +66,15 @@ export interface HeldTrade {
   sellSymbol?: string;
 }
 
-export async function claimsHoldRefusal(
+export async function readClaimsHold(
   // deno-lint-ignore no-explicit-any
   admin: any,
   trade: HeldTrade,
   logError: (...args: unknown[]) => void = (...a) => console.error(...a),
-): Promise<HoldRefusal | null> {
+): Promise<ClaimsHold> {
   const buy = trade.action === 'sell' ? null : trade.symbol;
   const sell = trade.action === 'sell' ? trade.symbol : trade.sellSymbol ?? null;
+  const nothing: ClaimsHold = { refusal: null, buyWaits: false };
   try {
     const { data, error } = await admin.rpc('claims_trade_hold', {
       p_league_id: trade.leagueId,
@@ -66,18 +86,18 @@ export async function claimsHoldRefusal(
     const waiting = data?.waiting;
     const failed = () => {
       logError('record-trade: claims hold read failed; not holding', (error as { code?: string } | null)?.code ?? typeof data);
-      return null;
+      return nothing;
     };
     if (error || typeof hold !== 'boolean') return failed();
     // Before `waiting` is looked at: a malformed one never throws away a true league hold.
-    if (hold) return CLAIMS_PROCESSING;
-    if (waiting === 'sale') return CLAIM_LOCKED;
-    if (waiting === 'buy' && buy !== null) return { ok: false, reason: 'no_live_price', symbol: buy, last_trade_at: null };
+    if (hold) return { refusal: CLAIMS_PROCESSING, buyWaits: false };
+    if (waiting === 'sale') return { refusal: CLAIM_LOCKED, buyWaits: false };
+    if (waiting === 'buy' && buy !== null) return { refusal: null, buyWaits: true };
     // Anything else but null is a wrong shape, a 'buy' answer to a trade that buys nothing included.
     if (waiting !== null) return failed();
-    return null;
+    return nothing;
   } catch (_e) {
     logError('record-trade: claims hold read threw; not holding');
-    return null;
+    return nothing;
   }
 }
