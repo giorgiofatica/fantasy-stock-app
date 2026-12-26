@@ -2,25 +2,25 @@
   "_comment": "GENERATED — do not hand-edit. Run node scripts/gen-architecture.mjs.",
   "schemaVersion": 1,
   "generated": {
-    "commit": "b260b5dd8d5da1564f33a7fd05ebcf7ab1cac1c6",
-    "commitShort": "b260b5dd",
+    "commit": "a2301cb78ef9fc449d9695b051ea379faa276a1b",
+    "commitShort": "a2301cb7",
     "commitMeaning": "The source state this map describes. The map is committed on top of it, so this is the PARENT of the commit containing this file.",
-    "branch": "feat/standard-crest-navy-db",
+    "branch": "docs/navy-crest-live-1226",
     "dirty": false,
     "dirtyPaths": [],
-    "timestamp": "2026-12-25T23:15:20Z",
-    "sourceHash": "sha256:8da0f4275456c3979529cd897953d6188270dae737baa230015132315c5160f0",
+    "timestamp": "2026-12-26T01:19:26Z",
+    "sourceHash": "sha256:c03343308aa043b94694bfcda9f2f299268524605a8e78a6e69892f76d6c9aed",
     "command": "node scripts/gen-architecture.mjs",
     "generatorVersion": 1
   },
   "dbSnapshot": {
     "present": true,
-    "capturedAt": "2026-12-25T20:05:44Z",
-    "ageHours": 3.2,
-    "ageDays": 0.1,
+    "capturedAt": "2026-12-26T01:14:47Z",
+    "ageHours": 0.1,
+    "ageDays": 0,
     "staleAfterDays": 14,
     "stale": false,
-    "hash": "sha256:b9b9286fc7a7aebe9e3a694c00efb752b2d252c74b34de3b504bb4a3680cc811",
+    "hash": "sha256:37480bcbfb6586d6d1a47bc8ebb1d03402e7592ce3f88532289900c90ccedb16",
     "database": "postgres",
     "postgresVersion": "17.4",
     "counts": {
@@ -37811,7 +37811,7 @@
       "ticker-quotes=false",
       "validate-and-record-pick=false"
     ],
-    "dbSnapshot": "sha256:b9b9286fc7a7aebe9e3a694c00efb752b2d252c74b34de3b504bb4a3680cc811",
+    "dbSnapshot": "sha256:37480bcbfb6586d6d1a47bc8ebb1d03402e7592ce3f88532289900c90ccedb16",
     "indexClaims": [
       "apps/mobile/lib/pushTokenStore.ts:63 on_conflict push_tokens (user_id)",
       "apps/mobile/lib/pushTokenStore.ts:66 on_conflict push_tokens (user_id)",

@@ -915,6 +915,16 @@ building anything, and don't reopen a rule without him.
         leverage Google to figure this out without I don't want to do this inquiry stuff
         right now."
         - So the enquiry stays unsent, as on 2026-11-19, and nobody contacts a supplier.
+        - **Asked again, and no** (2026-12-25, about 3:08 PM Pacific; typed in the
+          Orchestrator's chat; relayed to the Planner and checked against that chat's
+          transcript). After his "get the price ASAP" on claims (Trading, "A manager's
+          first choice comes first"), the Orchestrator set the free source beside a paid
+          one and asked "Do you want me to draft that supplier email for you to read and
+          send?" His word: "No".
+          - So nobody contacts a supplier, the free source stays, and claims are built on
+            it. Suppliers are not put to him again unless he raises them.
+          - Not answered by it: whether the free source is enough to make the switch to
+            the longer hours. That is still his.
         - Answered to him the same day: Yahoo and Google offer an app no way to take their
           prices, and their terms do not allow it; what they show is licensed from the
           same kind of supplier. What the app can use with no enquiry is the all-exchange
@@ -3201,6 +3211,35 @@ building anything, and don't reopen a rule without him.
       - The Planner's note, not his words: the same waiting is what his 2026-12-09 rule
         needs at the Sunday evening opening, so the plan is kept for the switch and not
         thrown away.
+    - **A manager's first choice comes first** (2026-12-25, about 3:05 PM Pacific; typed in
+      the Orchestrator's chat; relayed to the Planner and checked against that chat's
+      transcript). The question came from the claims plan: when a manager's first choice
+      has no price yet and their second is ready, should the second fill now or wait?
+      Using his own two claims of 2026-12-18 as the example, his words: "I only see this as
+      an issue if IX is claim 1 and they are dropping a stock A to get it but TCOM is claim
+      2 and also drops stock A. So they are basically saying if I can't get IX bc someone
+      else does then drop TCOM. I don't see another scenario where this would be an issue,
+      is there?"
+      - The Orchestrator reads "then drop TCOM" as "then get TCOM instead": TCOM is the
+        backup.
+      - The Orchestrator's answer to him: one more case is like it. Neither claim drops
+        anything, but there is one open slot, or money for only one of them. It then put
+        this rule to him: "Only one of them can go through (same drop, same open slot, or
+        not enough cash for both): the second waits for the first. Both can go through:
+        each one fills as soon as it has a price", and asked "Is that the rule you want?"
+      - His reply, a minute later: "Since IX is the first choice, we need to make sure we
+        can get the price ASAP and go with that."
+      - **Not a plain yes. The Orchestrator's reading,** which it has told him: the first
+        choice comes first; a later claim that competes with it waits; one that does not
+        compete fills on its own.
+      - **"Get the price ASAP" is an instruction of its own.** It joins "We should make a
+        concerted effort to find that price" (2026-12-18).
+      - Told to him with the rule, and not spoken to in his reply: a later claim that fills
+        on its own still moves its manager to the back of the order, so someone else who
+        claimed the first choice could then be ahead for it.
+      - Not built. The design is in the claims plan
+        (`plans/2026-12-18-claims-wait-at-regular-open-plan.md`, revision 9, local), which
+        still waits for the discussion he asked for.
     - His yes was to the words. Two things the board drew and explained without asking,
       which are the Design Lead's rulings and not his picks:
       - A claim is the palette's rust brown (the Retail category's colour). His
@@ -4595,6 +4634,9 @@ Research: [`design/reviews/onboarding-best-practices-2026-10-14.md`](design/revi
     different leagues; and, added by him, having drafted or picked up every one of the
     "Mag 7" stocks.
   - **Every crest has its own icon**, and no two share one.
+    - **One exception since 2026-12-25:** the standard crest's two colourings, White and
+      Navy, carry the same three bars ("The standard crest comes in White and in Navy",
+      below). Every other crest still has an icon of its own.
     - Two icons are his own (2026-11-25, the same chat, on the Planner's list of icon
       ideas): "beat manager in first place should be a dog bc underdog" and "back2back
       champ should be a repeat or replay symbol". So: a dog for beating the manager in
@@ -4699,13 +4741,46 @@ Research: [`design/reviews/onboarding-best-practices-2026-10-14.md`](design/revi
       - **The Planner's readings, his to overrule:** the two are one crest in two colourings.
         So both are named Rookie with the same line, the collection still counts 20 (21 with
         Recruiter), and changing between them plays no reveal.
+      - **Both carry the same three bars.** That is an exception to his 2026-11-25 rule,
+        "each crrest should have a unique icon" ("Every crest has its own icon", above), and
+        it follows from his answer: two crests are offered and the bars are the logo's. It
+        was not put to him as an exception when he answered. The Planner's reading keeps the
+        rule whole for every other crest: White and Navy are the one standard crest ("one
+        crest that everybody has", the same day) drawn two ways, so they are told apart by
+        the shield, not by the icon.
       - With the whole screen grey the two differ by light against dark: one shield is white
         and the other near black (19.6 to 1). Each blends into one theme's page, White in
         Light as today and Navy in Dark, and is held there by its edge and its bars.
-      - **A look and a rule, not a go to build.** He sees the Crests screen drawn with both
-        before anything is built. Plan, with how the crest is stored and what an older app
+      - A look and a rule when he gave it. The screen, the edge and the go to build came
+        later the same day, next. Plan, with how the crest is stored and what an older app
         shows:
         [`plans/2026-12-25-standard-crest-white-and-navy.md`](plans/2026-12-25-standard-crest-white-and-navy.md).
+      - **The Crests screen with both is approved** (the same day, about 3:10 PM PT; typed
+        in the Orchestrator's chat on the Design Lead's board `#call-crest-both`, on
+        `design/lean-last-1212`, added at `1e5fea15`; sent to him as pictures, Light and
+        Dark, each in three steps: wearing White, tapping Navy, wearing Navy; relayed to the
+        Planner and checked against that chat's transcript). Asked "Does the screen look
+        right to you, or would you change anything?", he typed: "Looks good"
+        - Approved as drawn: both crests sit under Standard, and one is worn like any other
+          crest, by tapping it and then Wear.
+        - Shown with the approval, and not objected to: "Everyone starts on White." It was
+          in the Orchestrator's message with the board, two before his answer. His words do
+          not name it, so it is not separately ruled.
+        - Not shown to him: the grey frames, and what VoiceOver says ("Rookie, White" and
+          "Rookie, Navy", new spoken words, owed in the next copy summary).
+      - **Navy's edge is brighter in Dark** (a minute later, the same chat, on the board
+        `#call-crest-edge`; sent as two pictures in Dark, a close-up and Home, the crest as
+        he had seen it beside one with a brighter edge). Asked "Which one do you want:
+        brighter, or as it was?", he typed: "Brighter esge" (as typed; "edge").
+        - So Navy's edge is `#98A8C5` in Dark and stays `#58698C` in Light. Nothing else
+          about either crest changes with the theme.
+        - Told to him with the pictures: the Design Lead and the Orchestrator recommended
+          the brighter one, because the shield is easier to see when it is small.
+      - **Go to build** (the same minute, the same chat; read by the Planner in that chat's
+        transcript). Asked "Do you want me to start building the White and Navy crests
+        now?", he typed: "Yes"
+        - Told to him with the question: it comes in two steps, a small database update for
+          him to push, then the app change in the next TestFlight build.
     - ~~Still his to decide: whether "a friend joined" stays as it is.~~ **Settled
       2026-12-03**, by three rulings below: it stays, earned through a personal invite
       ("A"); it is named Recruiter ("yes to all"); and its two lines are approved
