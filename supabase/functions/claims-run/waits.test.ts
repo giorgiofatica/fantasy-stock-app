@@ -382,7 +382,7 @@ Deno.test('a later claim with no price is stored own_claim, not price; it become
 });
 
 Deno.test('a stock two reasons fit: own_claim before claim_ahead, claim_ahead before price', () => {
-  const l = new League(equalStakes(), [], ['B', 'A', 'C']).skipped('A').holds('B', 'Q', 50).claim('B', 'TCOM', 'Q').claim('A', 'IX').claim('A', 'TCOM').claim('C', 'TCOM');
+  const l = new League(equalStakes(), [], ['B', 'A', 'C']).skipped('A').skipped('C').holds('B', 'Q', 50).claim('B', 'TCOM', 'Q').claim('A', 'IX').claim('A', 'TCOM').claim('C', 'TCOM');
   assertEquals(l.pass({}), { 'B:TCOM': 'wait price', 'A:IX': 'wait price', 'A:TCOM': 'wait own_claim', 'C:TCOM': 'wait claim_ahead' });
 });
 
@@ -424,12 +424,10 @@ Deno.test('not_owned and symbol_owned end a claim with no price too, and behind 
   assertEquals(l.pass({}), { 'A:IX': 'wait price', 'A:TAKEN': 'failed symbol_owned', 'A:TCOM': 'failed not_owned', 'B:AMD': 'failed not_owned' });
 });
 
-Deno.test('a stand-in answer of over_budget, no_eligible_slot, roster_full or no_proceeds ends nothing', () => {
+Deno.test('a stand-in answer of over_budget or no_eligible_slot ends nothing', () => {
   const cases: Array<[string, League]> = [
     ['over_budget', new League(budget(50)).holds('A', 'K', 50).claim('A', 'IX')],
     ['no_eligible_slot', new League(tiers(2), [slot(0, [100, 200], null, 2)]).claim('A', 'IX')],
-    ['roster_full', new League(budget(10_000, 1)).holds('A', 'K', 50).claim('A', 'IX')],
-    ['no_proceeds', new League(equalStakes()).claim('A', 'IX')],
   ];
   for (const [what, l] of cases) {
     assertEquals(l.pass({}), { 'A:IX': 'wait price' }, what);
@@ -454,6 +452,45 @@ Deno.test("A's first claim waits, A's second fills: B is no longer claim_ahead b
 const busyPaidByQuiet = (league: LeagueRow, slots: SlotRow[]) =>
   new League(league, slots).holds('A', 'Z', 50, slots.length ? 's0' : null).holds('A', 'Y', 200, slots.length ? 's1' : null);
 const TWO_TIERS = [slot(0, [0, 100]), slot(1, [100.01, 500])];
+
+Deno.test('one open place, the first choice fills it, the second has no sale and no price: ends failed roster_full in that pass, and its stock can be bought live', () => {
+  const l = new League(budget(10_000, 2)).holds('A', 'K', 50).claim('A', 'AMD').claim('A', 'IX').claim('B', 'IX').placed();
+  assertEquals(l.pass({ AMD: 150 }), { 'A:AMD': 'won', 'A:IX': 'failed roster_full', 'B:IX': 'wait price' }, 'no longer behind A');
+  assertEquals(l.outcome('IX').detail, {}, 'the stand-in price is written nowhere');
+  const alone = new League(budget(10_000, 1)).holds('A', 'K', 50).claim('A', 'IX');
+  assertEquals(alone.pass({}), { 'A:IX': 'failed roster_full' }, 'nothing waits for IX, so nothing blocks it');
+});
+
+Deno.test('Equal stakes, no unspent proceeds and no never-filled slot, a claim with no sale and no price: ends failed no_proceeds', () => {
+  const l = new League(equalStakes()).claim('A', 'IX').placed();
+  assertEquals([l.pass({}), l.outcome('IX').detail], [{ 'A:IX': 'failed no_proceeds' }, {}]);
+  assertEquals(new League(equalStakes()).skipped('A').claim('A', 'IX').pass({}), { 'A:IX': 'wait price' }, 'with a stake in line it waits');
+});
+
+Deno.test('roster_full or no_proceeds with an earlier claim of that manager waiting: waits as own_claim', () => {
+  const full = new League(budget(10_000, 1)).holds('A', 'K', 50).claim('A', 'AMD', 'K').claim('A', 'IX');
+  const broke = new League(equalStakes()).holds('A', 'K', 50).claim('A', 'AMD', 'K').claim('A', 'IX');
+  for (const l of [full, broke]) {
+    assertEquals(l.pass({}), { 'A:AMD': 'wait price', 'A:IX': 'wait own_claim' });
+    assertEquals(l.pass({ IX: 20 }), { 'A:AMD': 'wait price', 'A:IX': 'wait own_claim' }, 'priced or not');
+  }
+});
+
+Deno.test('a swap with no price never ends as roster_full or no_proceeds: its own sale makes the room and the money', () => {
+  for (const league of [budget(10_000, 1), equalStakes(1)]) {
+    assertEquals(new League(league).holds('A', 'K', 50).claim('A', 'IX', 'K').pass({}), { 'A:IX': 'wait price' });
+  }
+  // More stocks than places cannot come from the draft or a buy. These endings are for a claim with no sale only.
+  assertEquals(new League(budget(10_000, 1)).holds('A', 'K', 50).holds('A', 'J', 50).claim('A', 'IX', 'K').pass({}), { 'A:IX': 'wait price' });
+});
+
+Deno.test('Equal stakes with price ranges, no money in line, no sale, the stock unpriced: no_eligible_slot at the stand-in price comes before no_proceeds and is ignored, so the claim WAITS', () => {
+  // On purpose. The slot is judged first, and an unpriced stock's slot cannot be judged. Once it has a price it ends.
+  const l = () => new League(equalStakes(2), [slot(0, [100, 200], null, 2)]).claim('A', 'IX');
+  assertEquals(l().pass({}), { 'A:IX': 'wait price' });
+  assertEquals([l().pass({ IX: 150 }), l().pass({ IX: 20 })], [{ 'A:IX': 'failed no_proceeds' }, { 'A:IX': 'failed no_eligible_slot' }]);
+  assertEquals(new League(equalStakes(2), [slot(0, null, null, 2)]).claim('A', 'IX').pass({}), { 'A:IX': 'failed no_proceeds' }, 'with an any-price slot the money is reached');
+});
 
 Deno.test('busy X paid by quiet Z, X fits no slot even with Z sold: ends failed no_eligible_slot at once, and X can be bought live', () => {
   const l = busyPaidByQuiet(tiers(2), TWO_TIERS).claim('A', 'X', 'Z').claim('B', 'X').placed();
