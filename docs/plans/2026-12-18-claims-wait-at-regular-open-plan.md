@@ -1,6 +1,7 @@
 # Claims wait for a price, at both openings: implementation plan
 
-Status: PLAN, not built. Docs only. **Revision 9 (2026-12-25, the Planner).** Base:
+Status: PLAN, **approved to build 2026-12-25**, not built. Docs only. **Revision 9
+(2026-12-25, the Planner).** Base:
 `origin/main` @ `d5e525ed`. One design for the regular 9:30 opening and the evening opening
 under `extended`.
 
@@ -25,11 +26,19 @@ rare. Sections 2.4, 7, 10 and 11 change; section 2.2 gains a note on how early a
 be found. The claims code it reads (`claims-run/`, `record-trade/commit.ts`,
 `_shared/draft-validation.ts`) is unchanged from `d5e525ed` to `efe26524`.
 
-**Held.** He asked for a discussion of "when things should fail and when not" before this
-is built (PRODUCT_RULES, Trading, 2026-12-18, "A discussion he asked for is still owed").
-Nothing here is built before it. Section 10 is the table for that discussion. The one
-question of revision 8 was put to him on 2026-12-25; section 11 has what he said and what
-is still a reading.
+**Approved to build (2026-12-25, about 5:20 PM Pacific).** His words, typed in the
+Orchestrator's chat: "yes start building claims" (section 0; PRODUCT_RULES, Trading, "Go to
+build claims"). The plan was held from 2026-12-18 for a discussion he asked for, of "when
+things should fail and when not". The Orchestrator put the day's rules to him as that
+discussion and he said to start. Section 10's full table was not put to him: section 10
+says which of its rows he was shown and which are still readings. A go to build is not a go
+to ship: every merge, `db push` and deploy is his.
+
+**Re-stamped the same day.** The two migrations are `20270103000000` and `20270103000001`.
+Revision 9's first stamps, `20270101000000` and `...0001`, were taken on main by
+`20270101000000_week_end_second_chances.sql`; main's newest is
+`20270102000000_standard_crest_navy.sql` (`a0073f79`). Still provisional: the Orchestrator
+re-stamps if main moves again before the build's pull request.
 
 **Line references** hold on `d5e525ed`.
 
@@ -99,6 +108,13 @@ is the commit of `planner/claims-wait-at-regular-open` that recorded it):
     claim that competes with it waits; one that does not compete fills on its own.
   - "Get the price ASAP" is an instruction of its own, with "a concerted effort" below.
     Section 2.2 says how early each source can answer.
+
+- **Go to build** (2026-12-25, about 5:20 PM Pacific; typed in the Orchestrator's chat;
+  PRODUCT_RULES, Trading): "yes start building claims". He was answering: "Claims still
+  needs your yes or no. Your first choice goes first, a backup waits only when it competes
+  with that first choice, and a claim never fails just because we couldn't find a price. Do
+  you want me to start building claims this way?" The longer wordings he had been given
+  that afternoon are in PRODUCT_RULES with it. Section 10's table was not put to him.
 
 Open: nothing new for him (section 11), and three items of words and rows for the Design
 Lead.
@@ -582,9 +598,10 @@ service-role SELECT on `claims` it needs landed in #754 (`20261228000000`).
 ## 7. Build list, grants, tests
 
 **Migrations (new files only; nothing applied is rewritten). The stamps are provisional
-and above `20261231000000`, the newest applied; the Orchestrator re-stamps.**
+and above `20270102000000`, the newest on main (`a0073f79`); the Orchestrator re-stamps if
+main moves first.**
 
-- `20270101000000_claims_wait_at_open.sql`: the columns and CHECKs (section 3);
+- `20270103000000_claims_wait_at_open.sql`: the columns and CHECKs (section 3);
   `claims_before_update`; `commit_claims_run` re-created from `20261225000000`'s body byte
   for byte plus the marked changes; `claims_run_day` (the four keys); `claims_run_state`
   (three fields); `_claims_move_league` (the carry row); `repair_log_kind_check` as a
@@ -595,9 +612,9 @@ and above `20261231000000`, the newest applied; the Orchestrator re-stamps.**
   `claims_run_state`, `claims_trade_hold` granted to `service_role` only; the `_` helpers
   and `claims_run_check` to no role. `claims_hold_active` is not re-created and its grant
   is not touched.
-- `20270101000001_schedule_claims_run_waiting.sql`: unschedule and schedule `claims_run`,
+- `20270103000001_schedule_claims_run_waiting.sql`: unschedule and schedule `claims_run`,
   the same vault key read, `timeout_milliseconds := 180000`, the guard `due` OR `waiting`.
-- `docs/security/2027-01-01-claims-wait-checks.sql`: proacl EXPECT lines, the cron
+- `docs/security/2027-01-03-claims-wait-checks.sql`: proacl EXPECT lines, the cron
   command, and an effect block that ends in RAISE.
 
 **Deploy units** (one deploy = that function's private files; nothing under `_shared/` is
@@ -755,8 +772,8 @@ under `extended` with claims at the evening opening; the two measuring lines of 
 **Giorgio's steps** (Tue to Thu only; after the 1:00 PM PT close and before 5:00 PM PT;
 never near an opening, the claims run, or the Friday close and Saturday heal):
 
-1. `supabase db push --dry-run` from `local/deploy` (EXPECT exactly `20270101000000`,
-   `20270101000001`), then `supabase db push`. Run the checks SQL; refresh
+1. `supabase db push --dry-run` from `local/deploy` (EXPECT exactly `20270103000000`,
+   `20270103000001`), then `supabase db push`. Run the checks SQL; refresh
    `db-snapshot.json`; run `gen-architecture.mjs`.
 2. Deploy `record-trade`, then `draft-order-notify`, then `claims-run`. Byte-verify each
    (download and `cmp`).
@@ -817,17 +834,23 @@ His words (2026-12-18): "we can have a discussion about when things should fail 
 not". What this design does, as one table. Every line comes from a ruling or from a reading,
 and the readings are named.
 
+**This table was not put to him.** On 2026-12-25 the Orchestrator gave him the rules in a
+few plain lines (PRODUCT_RULES, Trading, "Go to build claims") and he said "yes start
+building claims". The last column says, row by row, what those lines covered. "Shown
+2026-12-25" means the row was in the words he was given before his yes. "Not shown" means
+it was not: such a row is a reading, his to overrule, and his go does not approve it.
+
 | What is true when the pass reaches the claim | The claim | From |
 |---|---|---|
-| One of its stocks has no price under the rule in force | waits; tried again every minute | 2026-12-09, 2026-12-18 |
-| Our price read failed | waits; the run is recorded as failed | 2026-12-18; rubric J2 |
-| Our run did not happen that day | moves to the next opening | the plan approved 2026-11-23 |
-| No price all day | is carried to the next opening as an ordinary claim | 2026-12-18 |
+| One of its stocks has no price under the rule in force | waits; tried again every minute | 2026-12-09, 2026-12-18. Shown 2026-12-25 |
+| Our price read failed | waits; the run is recorded as failed | 2026-12-18; rubric J2. Shown 2026-12-25 as "a claim never fails just because we couldn't find a price"; how the run is recorded is ours |
+| Our run did not happen that day | moves to the next opening | the plan approved 2026-11-23; live since 2026-12-09 (section 9). Not shown 2026-12-25, and nothing here changes it |
+| No price all day | is carried to the next opening as an ordinary claim | 2026-12-18. Shown 2026-12-25 |
 | It sells the same stock as an earlier claim of theirs that still waits | waits | 2026-11-23, his fallback example; 2026-12-25 |
-| An earlier claim of theirs waits, and only one of the two can go through: one open slot, or money for one | waits | 2026-12-25, the Orchestrator's reading of "IX is the first choice" |
-| An earlier claim of theirs waits, and it is too close to tell whether both fit, or the waiting stock has no saved price | waits | the Planner's reading: when unsure, the first choice comes first |
-| A manager ahead claimed the same stock and that claim waits for a price | waits | the Planner's reading of 2026-11-23 |
-| An earlier claim of theirs waits, and both can go through | runs now, and its manager goes to the back of the order | 2026-12-25, the Orchestrator's reading; the order as told to him |
+| An earlier claim of theirs waits, and only one of the two can go through: one open slot, or money for one | waits | 2026-12-25. Shown ("the drop, the slot or the cash your first choice needs"), and his yes was to building it so |
+| An earlier claim of theirs waits, and it is too close to tell whether both fit, or the waiting stock has no saved price | waits | Shown 2026-12-25 as "If we can't tell, it waits". **Not shown:** how "can't tell" is judged (the saved price, 10% either way; section 2.4), the Planner's reading |
+| A manager ahead claimed the same stock and that claim waits for a price | waits | the Planner's reading of 2026-11-23. **Not shown 2026-12-25** |
+| An earlier claim of theirs waits, and both can go through | runs now, and its manager goes to the back of the order | "Runs now": shown 2026-12-25 ("Claims that don't compete fill as soon as each has a price"). **The back of the order:** told to him once, at about 3:05 PM, not spoken to, and not in the lines he said yes to |
 | A manager ahead got the stock | lost | 2026-10-08 |
 | An earlier claim of theirs filled with the same sale | void | 2026-11-23 |
 | The buy itself would be refused at that moment: no free slot at that price, over budget, the sale stock no longer held, the stock already owned, the stock not in the league's list | failed | 2026-11-23; rubric C6 |
@@ -837,21 +860,25 @@ and the readings are named.
 Never written again: `no_price`, `invalid_price`, `missed_run`. A manager is told nothing
 for any line but a fill (2026-11-23).
 
-One line has no ruling and is settled by the simplest reading: a stock that stops trading
-for good while a claim waits on it. The claim fails `not_draftable` at the first pass
+One line has no ruling, was not shown to him on 2026-12-25, and is settled by the simplest
+reading: a stock that stops trading for good while a claim waits on it. The claim fails `not_draftable` at the first pass
 after the stock leaves the list. Until then it waits and is carried at each close, and
 each carry shows in the repair log.
 
 ## 11. Open questions
 
-**For Giorgio: nothing new.**
+**For Giorgio: nothing new.** He gave the go to build on 2026-12-25: "yes start building
+claims" (section 0). Nothing is asked of him before the build. The rows of section 10
+marked "Not shown" stay readings and are listed for the Orchestrator, to raise with him or
+not as it judges; none of them holds the build.
 
 Question 1 of revision 8 (*should a manager's other claims go through while their first
 choice waits for a price?*) was put to him by the Orchestrator on 2026-12-25. His words
-are in section 0. He did not say a plain yes to the rule he was shown, so the rule in
-section 2.4 is the Orchestrator's reading: the first choice comes first, a later claim
-that competes with it waits, one that does not compete fills on its own. The Orchestrator
-has told him it takes his answer that way.
+are in section 0. He did not say a plain yes to the rule he was shown then, so the rule
+in section 2.4 began as the Orchestrator's reading: the first choice comes first, a later
+claim that competes with it waits, one that does not compete fills on its own. The
+Orchestrator told him it took his answer that way, put the rule to him again in those
+words at about 5:19 PM, and his "yes start building claims" was to building it so.
 
 Two things he was told and did not speak to. Both stand as told, and neither is asked
 again here:
