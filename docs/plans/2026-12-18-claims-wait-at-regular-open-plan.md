@@ -1,7 +1,7 @@
 # Claims wait for a price, at both openings: implementation plan
 
 Status: PLAN, **approved to build 2026-12-25**, in build (the Orchestrator's account, that
-evening: the database part is pull request 800; `claims-run` is built on
+evening: the database part, pull request 800, is merged, main `d92546ee`; `claims-run` is built on
 `feat/claims-run-waits` @ `1e50823c` and in review; nothing is deployed). Docs only. **Revision 10
 (2026-12-25, the Planner).** Base:
 `origin/main` @ `d5e525ed`. One design for the regular 9:30 opening and the evening opening
@@ -203,13 +203,18 @@ Two rules.
   1. the stock's latest `iex` trade, if it is stamped at or after the session's open;
   2. else, from open + 2 min on, its two-sided `iex` quote stamped since the open, sides
      no more than 2% apart, at the midpoint;
-  3. else its newest trade on any exchange that is at least 16 minutes old and stamped
-     at or after the open (`sip` history).
+  3. else the close of its newest one-minute bar on all exchanges (`sip` history) that
+     is at least 16 minutes old and from at or after the open. **The minute's close, not
+     the last trade** (the independent review of `claims-run`, 2026-12-25; the
+     Orchestrator's account): the last trade can be a cancelled print, or an
+     average-price or derivatively priced one, and it would have been a fill price. A
+     minute's close leaves those out. Same data, same 15 minutes behind.
 
   Sources 1 and 2 are one call of the shared reader `fetchWeekPrices`, with no bar and
   the window [session open, now + 5 s]. It is the read `open-price.ts` makes after open +
-  2 min, without its 10-minute end. Source 3 is the request `historyTradeUrl` makes, with
-  its start moved to the session's open. It is not asked before open + 16 min, when
+  2 min, without its 10-minute end. Source 3 reads one-minute bars of the all-exchange
+  history from the session's open (first written as the request `historyTradeUrl` makes
+  for the newest trade; changed in the build, above). It is not asked before open + 16 min, when
   nothing it could return exists. The supplier's "recent data" 403 is "not yet", never a
   failed read (`_shared/week-edge-price.ts` `isRecentDataRefusal`, imported).
 
@@ -230,7 +235,7 @@ It is also the price the app shows for it.
 **Source 3 exists for one case:** a stock that trades through the day on other exchanges
 and never on IEX. Without it that claim is carried although the stock traded, against "we
 cannot have a stock go priceless for a whole day" and the reading he confirmed (section
-0). It reads the newest trade only. No bar, no first print, no earlier moment. It needs no
+0). It reads the newest minute's close only. No first print, no earlier moment. It needs no
 supplier contact: the price work on main already reads this data for a waiting stock's
 last trade and for the official closes. It is one small file and ships in pull request 3,
 not after it: without it a stock that never trades on IEX would wait all day, be carried
@@ -253,7 +258,7 @@ source makes it wait, with one exception that is ours and is kept.
 | The opening print (the 9:30 open pass) | the first pass after the stock's first `iex` bar | the stock must trade on the one exchange the app reads live |
 | 1, an `iex` trade since the open | the pass after that trade | the same |
 | 2, an `iex` quote within 2% | open + 2 min | **ours**: a quote in the first two minutes is often wide, and the opening already has this rule |
-| 3, the all-exchange trade | **open + 16 min, and no sooner** | the supplier. On the free plan it refuses all-exchange data newer than 15 minutes (403, measured 2026-12-18; price spec, section 2). The 16th minute is the first pass that can read a trade made at the open |
+| 3, the newest all-exchange minute | **open + 16 min, and no sooner** | the supplier. On the free plan it refuses all-exchange data newer than 15 minutes (403, measured 2026-12-18; price spec, section 2). The 16th minute is the first pass that can read a trade made at the open |
 | At night, a live quote | the pass after a quote that passes the live-buy test | the stock must be quoted on `overnight` or `iex`; a quiet stock often is not until morning |
 
 - So a stock that trades at the open on other exchanges and not on `iex`, as IX did on
@@ -371,12 +376,16 @@ A claim waits for one of three reasons. The commit stores the reason on the clai
         earlier waiting claims' stocks, added together. No money is counted from those
         claims' own sales. A stock with no saved price: wait.
      5. **Equal stakes.** With k earlier waiting claims that have no sale: before the
-        later claim, the next k + 1 sources of money in line (unspent sale proceeds,
-        oldest first, then one stake for each never-filled slot; `fixedNotionalFunding`)
-        exist and are all the same amount. Then every one of them is given what it would
-        have been given, in whatever order they fill. With k = 0 nothing is needed. As
-        built, this line is applied to any later claim that reaches step 3, a swap
-        included, although a swap takes none of that money: it leans to waiting.
+        later claim, the next sources of money in line (unspent sale proceeds, oldest
+        first, then one stake for each never-filled slot; `fixedNotionalFunding`) exist
+        and are all the same amount: **k + 1 of them when the later claim has no sale, k
+        when it has one.** A swap pays with its own sale and takes nothing from the line,
+        so only the earlier claims' k are needed. Then every one of them is given what it
+        would have been given, in whatever order they fill. With nothing needed, nothing
+        is checked. (An earlier wording asked a swap for k + 1 as well and called it
+        leaning to waiting. It was not safe: the independent review found the needless
+        wait costing a second choice its fill when a third claim was behind it, 4 times
+        in 850,000 played days, and none with this line.)
 
      Otherwise **wait.**
   4. **What that comes to.**
@@ -436,21 +445,33 @@ A claim waits for one of three reasons. The commit stores the reason on the clai
      it is `not_owned` (the sale), `not_draftable` or `symbol_owned` (the buy). Any other
      answer at a stand-in price is ignored. Today `plan.ts:293` tests the price first, so
      a claim on a stock that left the league's list with no price would wait for ever;
-  5. **a stock that fits none of the manager's slots, whatever the sale brings in.** Only
-     for a claim with no earlier claim of its manager waiting, whose stock to buy HAS a
-     price in this pass and whose sale has none. From the same try as 4, with the sale
-     at the $1.00 stand-in and the buy at its real price: the answer `no_eligible_slot`
-     is taken, and the claim ends failed with it, as it would at the open today.
-     `validateTradeAdd` judges the slot from the buy's price before it looks at money,
-     and the sale frees the same slot at any price, so no price of the sale could change
-     that answer. `over_budget`, `no_proceeds` and `proceeds_unavailable` at a stand-in
-     are still ignored: they turn on the sale's price. (`roster_full` cannot come up:
-     the claim has a sale.) **Why:** left waiting as `price`, such a claim would keep
-     everyone in the league from buying its stock until the sale stock trades, and then
-     fail anyway, at no cost to its manager (the security review, 2026-12-25; the
-     Orchestrator's reading, and the Planner's). It is not a claim failing for want of a
-     price: no price could save it. With an earlier claim of the manager waiting it is
-     not ended: that claim's sale may free the slot (the test below, step 1);
+  5. **three more refusals no price can change, for a claim with no earlier claim of
+     its manager waiting.** Each is taken from the same try as 4, and the claim ends
+     failed with it, as it would at the open today:
+     - `no_eligible_slot`, when the stock to buy HAS a price in this pass and the sale
+       has none (the sale at the $1.00 stand-in, the buy at its real price).
+       `validateTradeAdd` judges the slot from the buy's price before it looks at
+       money, and the sale frees the same slot at any price. With the buy unpriced this
+       answer is ignored: the slot cannot be judged;
+     - `roster_full`, for a claim with no sale. The count of stocks held is no price's
+       business (`validateTradeAdd`, `holdings.size >= numRounds`, before any slot or
+       money). The case: one open place, the manager's first choice fills it, and the
+       second has no sale. (A claim with a sale sells first, so it cannot get this
+       answer; that is why the first writing of this ending left it out.)
+     - `no_proceeds`, in an Equal stakes league, for a claim with no sale: no unspent
+       sale proceeds and no never-filled slot (`resolveFunding`). No price makes money
+       appear.
+
+     `over_budget` and `proceeds_unavailable` at a stand-in are still ignored.
+     **Why:** left waiting as `price`, such a claim would keep everyone in the league
+     from buying its stock, all day or until its sale stock trades, and then fail
+     anyway, at no cost to its manager (the security review and the independent review,
+     2026-12-25; the Orchestrator's reading, and the Planner's). It is not a claim
+     failing for want of a price: no price could save it. A live sale by the manager
+     later that day could have made room; the open does not wait for that today either,
+     and the claim can be placed again. With an earlier claim of the manager waiting
+     none of the three ends it: it waits as `own_claim`, which blocks nothing (the test
+     below, step 1);
   6. then the three reasons: `own_claim`, `claim_ahead`, `price`.
 
   The $1.00 is never written to a step, an outcome or a fill.
@@ -726,7 +747,11 @@ compare-and-swap. `record_swap` and the league lock (`20261226000000:177-185`,
   carry has those claims. Today `run.ts:185-186` turns any refusal it does not know into a
   failed league, so the case is added there.
 - **A failed read is never "no price".** The claim waits; the stock goes into
-  `wait_detail.fetch_failed`; the pass is a failed run (section 6).
+  `wait_detail.fetch_failed`; the pass is a failed run (section 6). A 200 reply that
+  comes without its map of stocks is a failed read too, not "no stock has a price" (as
+  built).
+- **Wait passes start from a different league each minute** (as built), so a pass that
+  runs out of time does not leave the same leagues unreached every minute.
 - **The missing-price seam** (`plan.ts` seam 1): `onMissingPrice({ pass, rule, nowMs,
   openMs, requestFailed })` returns `'defer'` or `'wait'`, never `'fail'`. `'defer'` (the
   whole league waits) only in the 9:30 open pass, until open + 3 min, or open + 10 min if
@@ -877,6 +902,8 @@ Hermetic Deno (`claims-run/plan.test.ts`, `run.test.ts`, `open-price.test.ts`, n
    `a held stock whose slot is derived, not recorded: step 3 waits`; `an any-slot with capacity two counts as two`;
    `category slots: an open slot of another category does not count`;
    `Equal stakes: two never-filled slots, two claims with no sale: the second runs and each is given one stake`;
+   `Equal stakes: one earlier waiting claim with no sale, one never-filled slot, a later swap: runs (k sources, not k + 1)`;
+   `whole days played pass by pass, with the later claims and without them: no claim that fills without them fails to fill with them` (the review's method; it found the swap case);
    `the same sale never runs, however much room`;
    `budget, $100 left, first choice last seen at $100, a later swap that nets -$5: waits` (review 1);
    `budget, a swap that costs no more than its sale brings in: runs`;
@@ -899,6 +926,9 @@ Hermetic Deno (`claims-run/plan.test.ts`, `run.test.ts`, `open-price.test.ts`, n
    `a stand-in answer of over_budget or roster_full ends nothing; no_eligible_slot ends nothing when the BUY has no price`;
    `busy X paid by quiet Z, X fits no slot even with Z sold: ends failed no_eligible_slot at once, and X can be bought live`;
    `the same with an earlier claim of that manager waiting: waits`; `the same in a budget league where only the money is short: waits`;
+   `one open place, the first choice fills it, the second has no sale and no price: ends failed roster_full in that pass, and its stock can be bought live`;
+   `Equal stakes, no unspent proceeds and no never-filled slot, a claim with no sale and no price: ends failed no_proceeds`;
+   `either of those with an earlier claim of that manager waiting: waits as own_claim`;
    `a fallback whose stock was won earlier in the pass ends lost, not waiting` (review 6);
    `A's first claim waits, A's second fills: B is no longer claim_ahead behind A` (review 7);
    `the $1.00 stand-in is never written to a step, an outcome or a fill`;
@@ -915,7 +945,8 @@ Hermetic Deno (`claims-run/plan.test.ts`, `run.test.ts`, `open-price.test.ts`, n
     `IX: no iex bar, a good quote at 9:39 -> fills at the 9:40 pass`;
     `an open pass that first reaches a league at 9:50 still takes the opening print for a stock that has one`;
     `a wait pass before open + 2 min takes a trade but not a quote: a claim waiting since the evening does not fill on the first wide quote`.
-12. Source 3: `no request before open + 16 min`; `none asks for data under 16 minutes old`;
+12. Source 3: `the price is the newest minute's close: a cancelled, average-price or derivatively priced last trade never fills a claim`;
+    `no request before open + 16 min`; `none asks for data under 16 minutes old`;
     `asked only for a leg sources 1 and 2 left without a price`; `a trade from before the open is refused`;
     `the recent-data 403 is not yet, never a failed read`; `any other 403 is a failed read`;
     `40 stocks, a cap of 20, a pass every second minute: every stock is asked within two passes` (planted break: a start taken from the minute);
@@ -1112,7 +1143,10 @@ One more ending, from the security review and not shown to him: a claim whose st
 price and fits none of its manager's slots whatever its sale brings in ends failed at
 once, where it would otherwise block that stock for the whole league while its sale stock
 has no price (section 2.4, "Endings come before reasons", 5). The Planner's reading: it
-is the ending the open gives today, and no price could change it.
+is the ending the open gives today, and no price could change it. The independent review
+of `claims-run` added two of the same kind, for a claim with no sale: the manager's
+roster is full, or (Equal stakes) there is no money in line for it. The Orchestrator's
+reading, and the Planner's: both end at once, under the same condition.
 
 One line has no ruling, was not shown to him on 2026-12-25, and is settled by the simplest
 reading: a stock that stops trading for good while a claim waits on it. The claim fails `not_draftable` at the first pass
@@ -1157,7 +1191,7 @@ were told to him on 2026-12-07 and 2026-12-18. It was never put to him as a ques
 - A claim the opening cannot price fills at the price that appears, not at the opening
   print rebuilt later (section 2.2; the Orchestrator's proposal, taken).
 - A claim takes a trade only from today's regular session, with no shorter age limit.
-- The all-exchange trade is the last source, for a stock IEX never sees.
+- The close of the newest all-exchange minute is the last source, for a stock IEX never sees.
 - A fallback holds nothing: no block, and nobody waits behind it.
 - "Could both go through" is judged without replaying anything (section 2.4). A later
   claim runs when it leaves its manager's slots, cash, proceeds and holdings no worse, or
@@ -1311,8 +1345,17 @@ one hole, fixed toward waiting: a derived slot can move after a later sale, so a
 who holds any stock with a derived slot now waits at step 2 as well as step 3. The plan
 was also made to match the build where it differed or said nothing: `lost` is for a stock
 won by another claim, marked in the same pass for every other claim on it, and
-`symbol_owned` for one taken another way; the Equal stakes line of step
-3 applies to a later swap too; a 401, 403 or 429 is not retried stock by stock;
+`symbol_owned` for one taken another way; a 401, 403 or 429 is not retried stock by stock;
 `clock_timestamp()` in the commit's window check; `claims_trade_hold` answers `'sale'`
 before `'buy'`; an open stale row is settled false once its window is over; a won claim
 records its sale's price source and time. Each is marked "as built" where it sits.
+
+**The independent review of `claims-run`, 2026-12-25 late evening** (the Orchestrator's
+account; no blocker). Three changes to this plan, each where it sits. Step 3's Equal
+stakes line asked a later swap for k + 1 equal sources of money; a swap takes none, and
+the needless wait cost a second choice its fill, so it is k for a swap. The third price
+source is the close of the newest all-exchange minute, not the last trade. And two more
+endings no price can change, `roster_full` and `no_proceeds` for a claim with no sale,
+join `no_eligible_slot` in ending 5. No line Giorgio approved says a claim fills at a
+"last trade": his "Last trade 12:58 PM PT" words are the screen's, for a stock with no
+live price, and are read by `price-state.ts`, which this does not change.

@@ -3297,6 +3297,12 @@ building anything, and don't reopen a rule without him.
           the same evening; the Orchestrator's reading and the Planner's. It does not go
           against "a claim never fails just because we couldn't find a price": no price
           could have saved it, and it is the ending the open gives such a claim today.
+        - Two more of the same kind, from the review of the built claims run later that
+          evening, for a claim that sells nothing: the manager's roster is already full
+          (one open place, and their first choice filled it), or, in an Equal stakes
+          league, they have no money in line for it. Each ends as failed at once and
+          does not wait for a price, when no earlier claim of that manager is waiting.
+          The Orchestrator's reading and the Planner's, for the same reason.
       - Told to him once, at about 3:05 PM, and in none of the later wordings: a claim that
         fills on its own still moves its manager to the back of the order. He has not
         spoken to it. It stands as told, not as his ruling.
