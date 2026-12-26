@@ -16,16 +16,16 @@ function problems(change: (p: Record<PartName, Part>) => void = () => {}, files:
   change(p);
   return putTogether({ seasons: JSON.stringify(p.seasons), rest: JSON.stringify(p.rest), ...files }, COMMIT, rules).problems;
 }
-const lost = (n: number, which: string) => `${n} of the 18 planned seasons were not played: ${which}.`;
+const lost = (n: number, which: string) => `${n} of the 20 planned seasons were not played: ${which}.`;
 
-Deno.test('nightly: eighteen seasons are planned, no seed twice', () => {
+Deno.test('nightly: twenty seasons are planned, no seed twice', () => {
   const seeds = PART_NAMES.flatMap((n) => PARTS[n]).map((p) => p.seed);
-  assertEquals([seeds.length, new Set(seeds).size], [18, 18]);
+  assertEquals([seeds.length, new Set(seeds).size], [20, 20]);
 });
 Deno.test('nightly: two whole parts have no problem, and every season is in the run once', () => {
   assertEquals(problems(), []);
   const p = parts();
-  assertEquals(putTogether({ seasons: JSON.stringify(p.seasons), rest: JSON.stringify(p.rest) }, COMMIT, [...RUBRIC_IDS]).seasons.length, 18);
+  assertEquals(putTogether({ seasons: JSON.stringify(p.seasons), rest: JSON.stringify(p.rest) }, COMMIT, [...RUBRIC_IDS]).seasons.length, 20);
 });
 Deno.test('nightly: a rule checked in neither part is named; checked in one of them is enough', () => {
   assertEquals(problems((p) => { for (const s of p.seasons.seasons) s.counts.W3 = 0; }), [`1 of the ${RUBRIC_IDS.length} rules were checked in neither part: W3.`]);

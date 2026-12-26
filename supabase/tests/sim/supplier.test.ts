@@ -120,6 +120,10 @@ for (const hours of BOTH) {
       assertEquals((await ask('SAA', OPEN, T - 17 * MIN, '&limit=1&sort=desc')).body[key].map((r: { t: string }) => r.t), [iso(OPEN + 3 * MIN)]);
       assertEquals((await ask('SAA', OPEN, T - 14 * MIN)).status, 403);
     }
+    // the newest trade is a specially priced one, and no bar has its price
+    const newest = async (kind: string) => (await x.ask(`SAA/${kind}feed=sip&start=${iso(OPEN)}&end=${iso(T - 17 * MIN)}&limit=1&sort=desc`)).body;
+    const [trade, bar] = [(await newest('trades?')).trades[0], (await newest('bars?timeframe=1Min&')).bars[0]];
+    assert(trade.p > bar.h * 1.02, `a last trade at ${trade.p} beside a bar up to ${bar.h}`);
     // a stock nobody trades has neither: nothing of the day before stands in
     const y = supplier(hours, { to: OPEN + 60 * MIN, elsewhere: false });
     y.go(T);

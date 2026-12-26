@@ -60,7 +60,8 @@ export interface Fault { kind: FaultKind; from: number; to: number; symbols?: st
 /**
  * No trade of these stocks on `iex` from `from` to `to` (whole minutes). What is left to price them by is chosen apart:
  *   quote      their `iex` quote: `none` (the one before the spell stays), `narrow` (two cents), or `wide` (3%)
- *   elsewhere  do they trade on the other exchanges, so in the `sip` history?
+ *   elsewhere  do they trade on the other exchanges, so in the `sip` history? There each minute's last trade is a specially
+ *              priced one, 3% off, which the trades show and no bar does (a price taken from the trades is a wrong one)
  * The overnight feed's quotes are not part of it: how much a stock is quoted at night is its kind (added_hours.ts).
  */
 export interface QuietSpell { symbols: string[]; from: number; to: number; quote: 'none' | 'narrow' | 'wide'; elsewhere: boolean }
@@ -92,7 +93,7 @@ export class PriceWorld {
       while (!isSession(d)) d = addDays(d, -1);
       return this.dailyClose(s, d);
     }, (s, m) => !!this.pinned(s, m), (s, t) => this.faults.some((f) => f.kind === 'left_out' && t >= f.from && t < f.to && (!f.symbols || f.symbols.includes(s))),
-    (s, t) => this.lastTrade(s, t), (s, m) => this.spellAt(s, m)?.elsewhere === false);
+    (s, t) => this.lastTrade(s, t), (s, m) => this.spellAt(s, m)?.elsewhere === false, (s, m) => this.spellAt(s, m)?.elsewhere === true);
   }
   /** The market outside the regular session, and every feed but `iex`. Its own answers are the rules of the `extended` day. */
   readonly added: AddedHours;
@@ -222,10 +223,35 @@ export class PriceWorld {
     return isSession(d) && ms >= b.open && ms < b.close;
   }
   /** The session on at `ms`, or null. */
-  sessionAt(ms: number): { date: string; open: number } | null {
+  sessionAt(ms: number): { date: string; open: number; close: number } | null {
     if (this.hours === 'extended') return this.added.sessionAt(ms);
-    return this.marketOpen(ms) ? { date: etDate(ms), open: sessionBounds(etDate(ms)).open } : null;
+    return this.marketOpen(ms) ? { date: etDate(ms), ...this.regular(etDate(ms)) } : null;
   }
+
+  // ── what a claim may be filled at, source by source (claim_model.ts puts them in order) ──────────────────
+  /** Do the hours in force open a trading day in the evening before it? */
+  get evening(): boolean { return this.hours === 'extended'; }
+  regular(date: string): { open: number; close: number } { const { open, close } = sessionBounds(date); return { open, close }; }
+  lastTradeAt(sym: string, ms: number): { at: number; price: number } | null {
+    if (!this.hasPrice(sym, ms)) return null;
+    const x = this.lastTrade(sym.toUpperCase(), ms);
+    return { at: x.t, price: x.p };
+  }
+  /** The middle of its `iex` quote in the regular session: none when the quote is an old one, or too wide. */
+  middle(sym: string, ms: number): number | null {
+    const s = sym.toUpperCase(), t = Math.floor(ms / MIN) * MIN, x = this.spellAt(s, t);
+    return this.hasPrice(s, ms) && (!x || x.quote === 'narrow') ? this.tape(s, t) : null;
+  }
+  minuteClose(sym: string, from: number, to: number): { at: number; price: number } | null {
+    const s = sym.toUpperCase();
+    for (let t = Math.floor(to / MIN) * MIN; t >= from; t -= MIN) if (this.hasPrice(s, t) && this.trades(s, t, 'sip')) return { at: t, price: this.tape(s, t) };
+    return null;
+  }
+  liveQuote(sym: string, ms: number): number | null { return this.added.live(sym.toUpperCase(), ms)?.price ?? null; }
+  private readonly saves: Array<{ at: number; prices: Map<string, number> }> = [];
+  /** The app's stored prices were written now. */
+  noteSaved(prices: Map<string, number>) { this.saves.push({ at: this.now(), prices: new Map([...(this.saves.at(-1)?.prices ?? []), ...prices]) }); }
+  savedPrice(sym: string, ms: number): number | null { return this.saves.findLast((x) => x.at <= ms)?.prices.get(sym.toUpperCase()) ?? null; }
   /** The last trading day whose regular session had ended by `ms`. */
   lastClosedDay(ms: number): string {
     for (let i = 0, d = etDate(ms); i < 10; i++, d = addDays(d, -1)) if (isSession(d) && sessionBounds(d).close <= ms) return d;

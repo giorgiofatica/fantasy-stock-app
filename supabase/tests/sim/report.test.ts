@@ -10,6 +10,7 @@ const run = (kind: string, seasons: SeasonResult[]): RunInfo => ({ kind, code: '
 const WEEK = 'one league, one scored week', WHOLE = 'a whole season to a champion';
 
 const N = RUBRIC_IDS.length;
+import { SimLog } from './simlog.ts';
 
 Deno.test('index.md: one line per run, in one format', () => {
   assertEquals(indexLine(run('verify', [season(WHOLE), season(WHOLE, true)]), '2026-12-23-0357-verify'),
@@ -46,4 +47,12 @@ Deno.test('the rules not checked are named, and a run that checked every rule sa
   const line = (ids: string[]) => reportMd(run('verify', [s(ids)])).split('\n').filter((l) => l.includes('rules of RUBRIC.md was') || l.includes('rules of RUBRIC.md were'));
   assertEquals(line(RUBRIC_IDS.slice(1)).at(-1), `- 1 of the ${N} rules of RUBRIC.md were not checked: ${RUBRIC_IDS[0]}.`);
   assertEquals(line([...RUBRIC_IDS]).at(-1), `- Every one of the ${N} rules of RUBRIC.md was checked at least once. What these seasons never tried is not covered by that.`);
+});
+
+Deno.test('the log of requests: a season that fills it says from when, and keeps what came before', () => {
+  const log = new SimLog('', () => Date.parse('2027-01-04T15:00:00Z'), 300);
+  for (let i = 0; i < 50; i++) log.request({ method: 'GET', url: `u${i}`, status: 200 });
+  const kept = log.jsonl.map((l) => JSON.parse(l));
+  assertEquals([kept[0].url, kept.length < 10, kept.at(-1).note], ['u0', true, 'the log is full: later requests are not in it']);
+  assertEquals(log.lines, ['Mon Jan 4, 07:00 PT: the log of requests is full: later ones are not in it']);
 });

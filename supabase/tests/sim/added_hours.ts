@@ -70,11 +70,14 @@ export class AddedHours {
     /** Is the supplier leaving the stock out of its answers then, though it has traded? */ readonly leftOut: (sym: string, ms: number) => boolean = () => false,
     /** The last trade on `iex` at or before a moment. */ private lastIex: (sym: string, ms: number) => Trade = (s, ms) => { const t = Math.floor(ms / MIN) * MIN; return { t, p: this.tape(s, t) }; },
     /** Is the stock in a spell without a trade on any exchange? */ private silent: (sym: string, minuteMs: number) => boolean = () => false,
+    /** Is a minute's last trade a specially priced one (3% off)? The trade history has it, and no bar does. */ private odd: (sym: string, minuteMs: number) => boolean = () => false,
   ) {}
 
+  /** Out of 20 stocks, how many are quoted all night. A scenario that needs many of them says so before anything is priced. */
+  busy = 9;
   kind(sym: string): Kind {
     const k = hash(this.seed, sym, 'kind') % 20;
-    return k < 9 ? 'busy' : k < 14 ? 'middle' : k < 18 ? 'rare' : 'day';
+    return k < this.busy ? 'busy' : k < 14 ? 'middle' : k < 18 ? 'rare' : 'day';
   }
 
   // ── the window ────────────────────────────────────────────────────────────────────────────
@@ -273,6 +276,7 @@ export class AddedHours {
       const add = (at: number) => {
         if (h[2] === 'bars') { const b = at >= from && at <= to ? this.bar(s, at) : null; if (b) out.push(b); return; }
         const ts = this.trades(s, at).filter((t) => t.t >= from && t.t <= to).map((t) => ({ t: new Date(t.t).toISOString(), p: t.p, s: 100, x: 'V' }));
+        if (ts.length && this.odd(s, at)) ts[ts.length - 1].p = Math.round(ts[ts.length - 1].p * 103) / 100;
         out.push(...(desc ? ts.reverse() : ts));
       };
       const first = Math.floor(from / MIN) * MIN, last = Math.floor(to / MIN) * MIN;

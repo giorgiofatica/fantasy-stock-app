@@ -251,6 +251,7 @@ export class World {
         [s, `Sim ${s} Inc`, this.prices.priceAt(s, clock.now()), marketCap(this.opts.seed, s)]);
     }
     this.pricesSaved = this.prices.lastClosedDay(clock.now());
+    this.prices.noteSaved(new Map(SYMBOLS.map((s) => [s, this.prices.priceAt(s, clock.now())])));
   }
   /** The trading day whose close the saved prices are, or are newer than. */
   private pricesSaved: string | null = null;
@@ -264,6 +265,7 @@ export class World {
     if (this.pricesSaved === null || day <= this.pricesSaved) return;
     this.pricesSaved = day;
     const known = SYMBOLS.filter((s) => this.prices.hasPrice(s, now)); // one without a price keeps its last one
+    this.prices.noteSaved(new Map(known.map((s) => [s, this.prices.lastTrade(s, now).p])));
     await this.sqlOwner.query(`update symbols s set last_price = x.p, enriched_at = now() from unnest($1::text[], $2::numeric[]) x(s, p) where s.symbol = x.s`,
       [known, known.map((s) => this.prices.lastTrade(s, now).p)]);
   }

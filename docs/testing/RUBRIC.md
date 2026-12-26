@@ -39,7 +39,7 @@ League lifecycle, "League size").
 | O1 | A stock has at most one owner in a league, at every moment. | Rules, Trading: "a stock has one owner per league" |
 | O2 | A manager can sell only a stock they hold, and a sell is the whole position. | Rules, Trading, "You can only sell what you own"; "Trades are whole positions" |
 | O3 | A buy follows the league's stake rule: Equal stakes spends exactly the sold slot's proceeds; a budget league buys one share and never goes over budget; a price-tier buy fits a free slot by its price. | Rules, Trading, "Per-slot (fixed_notional) leagues", "Budget-cap and price-tier leagues", "Price-tier trades" |
-| O4 | No buy or sell goes through without a current price, and the refusal says the stock has no live price. | Rules, Scoring, "There is always a price for a stock"; Trading, "a stock without a price says it can't be traded right now" |
+| O4 | No buy or sell goes through without a current price. When the missing price is what stops it, the refusal says the stock has no live price; when another rule stops it first, the refusal is that rule's. | Rules, Scoring, "There is always a price for a stock"; Trading, "a stock without a price says it can't be traded right now" |
 | O5 | A buy or sell a manager makes fills at the price world's price for that stock at the moment of the write. A claim's trades are C8's. | Price spec, section 5 |
 | O6 | A buy or sell goes through only inside the trading hours in force; outside them it is refused. | Rules, Trading, "The app follows the market's hours"; "Trading window" |
 | O7 | Each manager's holdings equal their draft picks plus buys minus sells. | *consistency* |
@@ -50,13 +50,15 @@ League lifecycle, "League size").
 | Id | Rule | From |
 |---|---|---|
 | C1 | A claim can be placed only while the market is closed. | Rules, Trading, "The waiver wire: daily claims" |
-| C2 | Claims run at the times the hours in force set, and not at any other time. | Rules, Trading, "The waiver wire: daily claims"; price spec, section 6 |
+| C2 | A day's claims run when its trading window opens under the hours in force. A claim that waits is tried again every minute while that window is open, and ends in the first run in which the rules let it. No claim is settled while the market is closed. | Rules, Trading, "The waiver wire: daily claims"; "A claim whose stock has no real price at the opening waits, and fills the minute one appears"; price spec, section 6 |
 | C3 | A manager cannot learn who else has claimed a stock, or how many have. | Rules, Trading, "Claims are blind", with the one exception recorded on 2026-11-23 |
 | C4 | When two managers claim one stock, the one earlier in the claim order gets it. The order starts as reverse draft order, a winner goes to the back, and after each scored week it resets to reverse standings. | Rules, Trading, "The waiver wire: daily claims" |
 | C5 | When a claim loses, the stock that would have paid for it is not sold. | Rules, Trading, "The waiver wire: daily claims" |
 | C6 | No claim goes missing. Each one is won, lost, failed, void, cancelled, or still waiting, and it ends that way only when the rules give that ending for what was true when the run reached it. | Rules, Trading, the claim rulings of 2026-11-23 and 2026-12-18 |
 | C7 | A manager has at most five claims waiting. | Rules, Trading: "Several claims are built (five at most)" |
-| C8 | A claim's buy, and the sale that pays for it, each fill at that stock's first price of the session the claims run opens, whichever minute the run writes them. | Rules, Trading, "Claims are processed when the market opens, at the live price"; "A claim whose stock has no real price at the opening waits, and fills the minute one appears" |
+| C8 | A claim that fills in the opening run on the regular hours fills at each stock's opening price that day, whichever minute the run writes it. Every other fill, in the evening opening run or for a claim that waited, is at each stock's price in the run that fills it, the buy and the sale from the same run: a live quote outside the regular session, and inside it a price from that day's regular session. Never a price from before that session, and never a last trade at night. | Rules, Trading, "Claims are processed when the market opens, at the live price"; "A claim whose stock has no real price at the opening waits, and fills the minute one appears" |
+| C9 | While a claim waits for a price, its stock's or its sale's, nobody in its league can buy the stock it claims. While a claim waits for any reason, its manager cannot sell the stock that pays for it. A claim that waits only behind its own manager's earlier claim blocks no buy. | The claims plan (`plans/2026-12-18-claims-wait-at-regular-open-plan.md`), section 4; Rules, Trading, "Go to build claims" |
+| C10 | While a manager's earlier claim waits, no later claim of theirs costs it its fill. The later one runs when it leaves the manager's holdings, slots, cash and unspent proceeds no worse for the claims that wait, or when there is clearly room for every one of them as well. Otherwise it waits, and it is not failed. | Rules, Trading, "A manager's first choice comes first"; "Go to build claims"; the claims plan, section 2.4 |
 
 ## Weeks and scores
 
@@ -148,6 +150,76 @@ League lifecycle, "League size").
   are priced from the same reading. Ruled and not built yet: a claimed stock with no price
   at the opening keeps waiting and fills when one appears (2026-12-09, 2026-12-18). The
   app today ends that claim as `no_price` after three minutes, which C8 does not excuse.
+- **C2, C8, C9, C10 and O4, claims that wait** (2026-12-25). Raised by the Test Lead for
+  the claims build, approved to build that day ("yes start building claims"). Written
+  against the claims plan, revision 10. They land with the pull request that makes claims
+  wait, in one change with the checks, and not before it.
+  - **C2.** The first text said "and not at any other time", which a waiting claim breaks
+    on purpose: it is settled at whatever minute its price appears. "The first run in
+    which the rules let it" means the first run in which its prices were read and no rule
+    of C9 or C10 holds it. A stock the run could not read under the plan's request caps
+    has not been let yet; five minutes unread is J2's business, not C2's. At the close a
+    waiting claim is carried to the next opening. That is a move, not a settling.
+  - **C8.** The first text fitted only the 9:30 opening. On the longer hours the evening
+    opening run fills at the live quote of the minute it runs, so a run that starts late
+    does not fill "at the open". A claim that waited fills at the price of the minute it
+    fills, never at the opening price rebuilt afterwards. In the regular session that
+    price is, in order: the stock's own trade that day on the exchange the app reads
+    live; a tight live quote there; and last the close of the newest minute on all
+    exchanges, read 16 minutes late. Not a single last trade from that data, which can
+    be a specially priced print. A stock that trades only in odd lots has no such minute
+    and waits.
+  - **C9.** New. Without it a live buy of a busy stock, made while a claim on it waits
+    for its sale's price, breaks no rule: the stock has a live price. The refusal that
+    buyer gets must name no claim and no manager (C3): it is `no_price` on the regular
+    hours and `no_live_price` in the added hours, the answers a stock with no price gets
+    there. The block answers last. A buy that another rule refuses gets that rule's
+    answer, the same one it gets when nobody has claimed the stock; otherwise a refusal
+    would tell a manager the stock is claimed. The third sentence is a reading told to
+    Giorgio on 2026-12-25 and not answered: a backup is not reserved. A claim that no
+    price could save does not block; it ends failed in the run that reaches it (C6),
+    unless an earlier claim of that manager waits. The kinds: its stock has a price
+    and fits none of its manager's slots even with the sale made (`no_eligible_slot`);
+    its stock has no price yet and its category fits none of the manager's free slots,
+    counting the one the sale frees (the same answer);
+    it sells nothing and the manager's roster is already full (`roster_full`); it sells
+    nothing and, in an Equal stakes league, the manager has no unspent proceeds and no
+    never-filled slot (`no_proceeds`).
+  - **C10.** New. The first sentence is the rule and can be judged from results alone: at
+    whatever prices the earlier claims later fill, each one that would have filled
+    without the later claim still fills with it, or a claim earlier still in that
+    manager's order fills where it did not before. In a budget league that is judged for
+    prices up to twice each waiting stock's saved price, the plan's stated limit. The
+    second sentence is how the app decides, in two steps (the plan's section 2.4). Step
+    2: a later swap runs when its stock goes where the sold one was and, in a budget
+    league, costs no more than its sale brings in. Step 3, the Orchestrator's addition:
+    any other later claim runs when there is clearly room, which means a free place and
+    an any-price slot for each earlier claim, the same Equal stakes money for each, and in
+    a budget league cash for twice their saved prices. A slot with a price range is never
+    "clearly", and two claims on the same sale never both run. It waits where we cannot
+    tell ("If we can't tell, it waits"). Running when there is room matters as much as
+    waiting when there is not: a later claim held back for no reason is a failure of C2.
+    A later claim the buy would refuse at that moment waits too, where C6 alone would let
+    it end as failed: the earlier claim's sale may free what it needs. Once no earlier
+    claim of that manager waits, C6 judges it as before.
+  - **O4.** A stock with no live price can be refused for another reason that comes
+    first, and then the refusal is that reason's. Two cases exist. During the league's
+    hold after an opening every trade in the league is refused as `claims_processing`,
+    for at most ten minutes (the exception of 2026-11-23). And a manager who tries to
+    sell the stock that pays for their own waiting claim is refused as `claim_locked`,
+    the reason a cancel of that claim gets: the lock stops that sale, not the price.
+    `claims_processing` there would be a failure once the hold is off, because its words
+    say "Try again in a minute" and the lock can last a day. While the hold is on, the
+    hold answers first. So the simulator's
+    known failure `hold-reason` ends because the rule was wrong, not because the app
+    changed, and a report says so.
+  - **C3 with these.** Why a claim waits is never readable by its manager: "it waits
+    behind someone ahead of you" says that someone else claimed the stock. The plan keeps
+    that reason out of every read a manager's session can make (its section 3). What no
+    rule can hide: a manager whose only claim sells nothing, on a stock that visibly
+    trades, and which stays pending, can work it out. A preview of a stock that a waiting
+    claim blocks answers exactly as it does when nobody has claimed it: a preview is
+    free, so a block shown there would tell anyone who asked.
 - **C6, the endings** (2026-12-22). Raised by the Test Lead. The first text named four
   endings and the app has six. `failed` is a claim the buy itself would refuse when its
   turn came, since the run decides each claim with the buy's own code. That covers: over
