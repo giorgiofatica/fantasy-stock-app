@@ -595,9 +595,9 @@ export async function playWaits(w: World, outage = false): Promise<ClaimFacts> {
         const d = c.held(u).find(canBeBusy);
         if (!d) continue;
         isBusy(d);
-        for (const s of c.free().filter((x) => (canBeQuiet(x) || quiet.has(x)) && c.fits(u, x, d)).sort((a, b) => Number(quiet.has(a)) - Number(quiet.has(b))).slice(0, 5)) {
+        for (const [k, s] of c.free().filter((x) => (canBeQuiet(x) || quiet.has(x)) && c.fits(u, x, d)).sort((a, b) => Number(quiet.has(a)) - Number(quiet.has(b))).slice(0, 5).entries()) {
           c.claimed.add(s);
-          if (!quiet.has(s)) { hush(s, 60, { quote: 'wide', elsewhere: n % 2 === 0 }); n++; } // half of them trade nowhere: asking for those again and again must not keep the others waiting
+          if (!quiet.has(s)) { hush(s, 60, { quote: 'wide', elsewhere: l !== E && k === 0 }); n++; } // most of them trade nowhere: asking for those again and again must not keep the others waiting
           await claim(l, u, s, d);
         }
       }
