@@ -38,6 +38,8 @@ export interface ClaimTape {
   savedPrice(symbol: string, ms: number): number | null;
   /** Did an injected fault break a request for this stock's price in [from, to]? */
   readBroken(symbol: string, from: number, to: number): boolean;
+  /** Did the run at `at` leave the stock unread: one bad name in a shared request, or a cap? */
+  leftUnread?(symbol: string, at: number, opening: boolean): boolean;
 }
 
 const MIN = 60_000;

@@ -47,7 +47,17 @@ const NEEDED = {
 /** Only the 23-hour day has these. */
 const NIGHT_ONLY = 'a claim on a stock whose overnight quote fails one test only';
 
-export async function playWaits(w: World): Promise<ClaimFacts> {
+/** The same week while the price supplier fails (`outage`): these have to come up, and the ones above only may. */
+const DOWN = {
+  held: 'an opening held back for minutes because no price could be read, then settled',
+  late: 'an opening whose prices could not be read for more than ten minutes',
+  woke: 'a claim that waits, whose stock gets its price while the supplier is down',
+  ahead: 'a claim first in line whose read alone fails, with someone behind who could have the stock',
+  capped: 'more quiet stocks than one run may look up in the history, so some wait for the next run',
+  alone: 'a league beside it, settled on time although one name spoils the shared request',
+} as const;
+
+export async function playWaits(w: World, outage = false): Promise<ClaimFacts> {
   const facts: ClaimFacts = { leagueId: '', leagueIds: [], weeks: [1], steps: [], surprises: [], actions: new Map(), looks: [], notPlayed: [], missing: [] };
   const say = (t: string) => { w.log.say(t); facts.steps.push(t); };
   const act = makeAct(facts, say, () => 1);
@@ -139,7 +149,7 @@ export async function playWaits(w: World): Promise<ClaimFacts> {
   const take = (c: Cast, users: string[], stocks: string[]) => { users.forEach((u) => c.used.add(u)); stocks.forEach((s) => c.claimed.add(s)); };
 
   // ── what each claim was meant to come to: only to know that its situation came up ────────────────────────────────
-  type Want = { l: OpenLeague; uid: string; symbol: string; is: string[]; when?: 'opening' | 'later' };
+  type Want = { l: OpenLeague; uid: string; symbol: string; is: string[]; when?: 'opening' | 'later'; /** in minutes after 9:30: the first it may end in, and the last */ within?: [number, number] };
   const wants: Array<{ day: string; what: string; claims: Want[] }> = [];
   const plan = (what: string, ...claims: Want[]) => { wants.push({ day, what, claims }); };
   const settled = async (of: string) => {
@@ -152,7 +162,8 @@ export async function playWaits(w: World): Promise<ClaimFacts> {
              from claims c where c.league_id = $1 and c.user_id::text = $2 and c.symbol = $3 order by c.placed_at desc limit 1`, [c.l.id, c.uid, c.symbol])).rows[0];
         const at = row?.at ? Number(row.at) * 1000 : null, early = at !== null && at < opens(of) + 5 * MIN;
         const got = `${row?.status ?? 'no claim'}${row?.reason ? `:${row.reason}` : ''}`;
-        if (!c.is.some((y) => got === y || got.startsWith(`${y}:`)) || (c.when && (c.when === 'opening') !== early)) good = false;
+        if (!c.is.some((y) => got === y || got.startsWith(`${y}:`)) || (c.when && !outage && (c.when === 'opening') !== early)) good = false;
+        if (c.within && (at === null || at < reg(of) + c.within[0] * MIN || at >= reg(of) + (c.within[1] + 1) * MIN)) good = false;
         out.push(`${name(c.uid)} ${c.symbol} ${got}${at ? ` at ${new Date(at).toISOString().slice(5, 16)}` : ''}`);
       }
       say(`${good ? 'came up' : 'DID NOT COME UP'}: ${x.what} (${x.claims[0].l.name}): ${out.join('; ')}`);
@@ -171,6 +182,13 @@ export async function playWaits(w: World): Promise<ClaimFacts> {
     if (d === FRI) for (const x of (await w.sqlOwner.query<{ symbol: string }>(`select distinct symbol from week_snapshots union select distinct symbol from trades`)).rows) keep.add(x.symbol);
     await until(extended ? opens(d) - 30 * MIN : reg(d) - 14.5 * HOUR);
     say(`the evening before ${d}`);
+  };
+
+  /** The supplier fails from `from` to `to` minutes after 9:30: every request, or those whose path matches. */
+  const down = (from: number, to: number, kind: 'timeout' | 'refuse' = 'timeout', match?: RegExp) => {
+    if (!outage) return;
+    w.prices.faults.push({ kind, from: reg(day) + from * MIN, to: reg(day) + to * MIN, match });
+    say(`the price supplier ${kind === 'timeout' ? 'does not answer' : 'refuses'} ${match ? `requests for ${match.source}` : 'any request'} from ${from} to ${to} minutes after 9:30 AM on ${day}`);
   };
 
   // ── the pairs of claims that come back in more than one league ───────────────────────────────────────────────────
@@ -233,6 +251,9 @@ export async function playWaits(w: World): Promise<ClaimFacts> {
     if (x) plan(NEEDED.needsFirst, { l: c.l, uid: x.u, symbol: x.q, is: ['won'], when: 'later' }, { l: c.l, uid: x.u, symbol: x.r, is: ['won'], when: 'later' });
   };
 
+  /** One claim on one stock, paid by a busy one. */
+  const one = (c: Cast, ok: (s: string) => boolean) => choose<[string, string, string]>([() => c.managers(), ([u]) => c.held(u).filter(canBeBusy), () => c.free().filter(ok)], (u, d, s) => c.fits(u, s, d));
+
   /** The one ahead takes the first choice, so the second one runs. */
   const beatenTo = async (cs: Cast[]) => {
     if (came.has(NEEDED.lostFirst)) return;
@@ -272,6 +293,8 @@ export async function playWaits(w: World): Promise<ClaimFacts> {
 
   // ── Monday's opening: first and second choices ──────────────────────────────────────────────────────────────────
   await evening(MON);
+  down(0, 4);
+  down(25, 35, 'refuse');
   const e2 = await cast(E), b2 = await cast(B), t2 = await cast(T);
   await beatenTo([b2, t2, e2]);
   // equal stakes: one that fills at once
@@ -281,8 +304,10 @@ export async function playWaits(w: World): Promise<ClaimFacts> {
     take(e2, [u], [s]); isBusy(d); isBusy(s);
     await claim(E, u, s, d);
     plan(NEEDED.both, { l: E, uid: u, symbol: s, is: ['won'], when: 'opening' });
+    if (outage) plan(DOWN.held, { l: E, uid: u, symbol: s, is: ['won'], within: [4, 5] });
   } else skip(NEEDED.both, E);
   const both = await pair(e2, NEEDED.sameSale, 30);
+  if (both && outage) plan(DOWN.woke, { l: E, uid: both.u, symbol: both.q, is: ['won'], within: [35, 36] });
   if (both) plan(NEEDED.sameSale, { l: E, uid: both.u, symbol: both.q, is: ['won'], when: 'later' }, { l: E, uid: both.u, symbol: both.r, is: ['void'], when: 'later' });
   const dear = await apart(b2, NEEDED.worse, 30, (u, q, r, _dq, dr) => P(r) > P(dr) * 1.03 && b2.fits(u, r, dr) && BUDGET - b2.cost(u, r, dr) < 1.8 * P(q));
   if (dear) plan(NEEDED.worse, { l: B, uid: dear.u, symbol: dear.q, is: ['won'], when: 'later' }, { l: B, uid: dear.u, symbol: dear.r, is: ['won', 'failed'], when: 'later' });
@@ -299,6 +324,7 @@ export async function playWaits(w: World): Promise<ClaimFacts> {
 
   // ── Tuesday's opening: quiet sales, and what others can do meanwhile ─────────────────────────────────────────────────────────────────────────────────────────────
   await evening(TUE);
+  down(35, 50);
   const e1 = await cast(E), b1 = await cast(B), t1 = await cast(T);
   // price tiers: a busy stock, paid by a quiet one; and one that fits none of its manager's slots
   const live = choose<[string, string, string, string, string]>([() => t1.managers(), ([u]) => t1.held(u).filter(canBeQuiet), () => t1.free().filter(canBeBusy), ([u]) => t1.managers().filter((x) => x !== u), ([, , , v]) => t1.held(v).filter(canBeBusy)],
@@ -408,6 +434,8 @@ export async function playWaits(w: World): Promise<ClaimFacts> {
 
   // ── Wednesday's opening: open places, and room for the first choice ──────────────────────────────────────────────
   await evening(WED);
+  down(0, 15);
+  down(28, 38, 'refuse', /trades\/latest/);
   const e3 = await cast(E), b3 = await cast(B), t3 = await cast(T);
   if (equal) {
     const x = await bare(e3, NEEDED.room, 2, 30, 'busy', undefined, [equal]);
@@ -436,6 +464,13 @@ export async function playWaits(w: World): Promise<ClaimFacts> {
   if (ranged) plan(NEEDED.noRoom, { l: T, uid: ranged.u, symbol: ranged.r, is: ['won', 'failed'], when: 'later' });
   const moves = await apart(t3, NEEDED.worse, 30, (u, _q, r, _dq, dr) => t3.places(u) === 1 && t3.freeSlots(u).some((x) => t3.near(x.id, r)) && !slotTakes(t3.slots.find((x) => x.id === t3.slotOf(u, dr))!, P(r)));
   if (moves) plan(NEEDED.worse, { l: T, uid: moves.u, symbol: moves.q, is: ['won'], when: 'later' }, { l: T, uid: moves.u, symbol: moves.r, is: ['won'], when: 'later' });
+  const past = outage && one(b3, canBeBusy);
+  if (past) {
+    const [u, d, x] = past;
+    take(b3, [u], [x]); isBusy(d); isBusy(x);
+    await claim(B, u, x, d);
+    plan(DOWN.late, { l: B, uid: u, symbol: x, is: ['won'], within: [15, 16] });
+  }
   await behindWins([t3, e3, b3]);
   await nearMiss([t3, b3]);
   await until(reg(WED) + 90 * MIN);
@@ -444,8 +479,29 @@ export async function playWaits(w: World): Promise<ClaimFacts> {
   // ── Thursday's opening: where the first price of the day comes from ──────────────────────────────────────────────
   await evening(THU);
   const e4 = await cast(E), b4 = await cast(B), t4 = await cast(T);
-  /** One claim on one stock, paid by a busy one. */
-  const one = (c: Cast, ok: (s: string) => boolean) => choose<[string, string, string]>([() => c.managers(), ([u]) => c.held(u).filter(canBeBusy), () => c.free().filter(ok)], (u, d, s) => c.fits(u, s, d));
+  if (outage) {
+    down(18, 26, 'refuse', /quotes\/latest/);
+    down(15, 25, 'timeout', /stocks\/[^/]+\/bars$/);
+    // the supplier stops taking one name, for an hour: the stock that pays for the claim of the one ahead
+    const x = choose<[string, string, string, string, string]>([() => t4.managers(), ([a]) => t4.managers().filter((z) => t4.order.indexOf(z) > t4.order.indexOf(a)), ([a]) => t4.held(a).filter((s) => !busy.has(s)), ([, z]) => t4.held(z).filter(canBeBusy), () => t4.free().filter(canBeBusy)],
+      (a, z, da, dz, s) => t4.fits(a, s, da) && t4.fits(z, s, dz));
+    if (x) {
+      const [a, z, da, dz, s] = x;
+      take(t4, [a, z], [s]); quiet.add(da); isBusy(dz); isBusy(s);
+      w.prices.faults.push({ kind: 'bad', from: reg(THU), to: reg(THU) + 60 * MIN, symbols: [da] });
+      say(`the price supplier takes no request with ${da} in it for the first hour of ${THU}`);
+      await claim(T, z, s, dz);
+      await claim(T, a, s, da);
+      plan(DOWN.ahead, { l: T, uid: a, symbol: s, is: ['won'], within: [60, 61] }, { l: T, uid: z, symbol: s, is: ['lost'], within: [60, 61] });
+    } else skip(DOWN.ahead, T);
+  }
+  const beside = outage && one(e4, canBeBusy);
+  if (beside) {
+    const [u, d, x] = beside;
+    take(e4, [u], [x]); isBusy(d); isBusy(x);
+    await claim(E, u, x, d);
+    plan(DOWN.alone, { l: E, uid: u, symbol: x, is: ['won'], within: [1, 3] });
+  }
   await paidByFirst(b4);
   // budget: the second choice goes to someone ahead in the same run
   const taken = choose<[string, string, string, string, string, string]>([() => b4.managers(), ([y]) => b4.managers().filter((x) => b4.order.indexOf(x) > b4.order.indexOf(y)), ([y]) => b4.held(y).filter(canBeBusy), ([, x]) => b4.held(x).filter(canBeBusy), () => b4.free().filter(canBeQuiet), () => b4.free().filter(canBeBusy)],
@@ -529,7 +585,30 @@ export async function playWaits(w: World): Promise<ClaimFacts> {
     if (text === `lost ${NEXT}, won ${NEXT}`) came.add(NEEDED.carried); else facts.notPlayed.push(`${NEEDED.carried}: ${text}`);
   }
 
-  const wanted: string[] = [...Object.values(NEEDED) as string[], ...(extended ? [NIGHT_ONLY] : [])];
+  if (outage) {
+    // ── a quiet Tuesday: over twenty claimed stocks do not trade on our feed ──────────────────────────────
+    await evening('2027-01-12');
+    let n = 0;
+    for (const l of leagues) {
+      const c = await cast(l);
+      for (const u of c.order) {
+        const d = c.held(u).find(canBeBusy);
+        if (!d) continue;
+        isBusy(d);
+        for (const s of c.free().filter((x) => (canBeQuiet(x) || quiet.has(x)) && c.fits(u, x, d)).sort((a, b) => Number(quiet.has(a)) - Number(quiet.has(b))).slice(0, 5)) {
+          c.claimed.add(s);
+          if (!quiet.has(s)) { hush(s, 60, { quote: 'wide', elsewhere: n % 2 === 0 }); n++; } // half of them trade nowhere: asking for those again and again must not keep the others waiting
+          await claim(l, u, s, d);
+        }
+      }
+    }
+    await until(reg(day) + 30 * MIN);
+    const over = Array.from({ length: 10 }, (_, i) => reg(day) + (15 + i) * MIN).filter((t) => [...quiet].some((s) => w.prices.leftUnread(s, t, false)));
+    say(`${n} quiet stocks claimed; the runs that left some unread: ${over.map((t) => new Date(t).toISOString().slice(11, 16)).join(', ') || 'none'}`);
+    if (over.length) came.add(DOWN.capped);
+  }
+
+  const wanted: string[] = outage ? Object.values(DOWN) : [...Object.values(NEEDED) as string[], ...(extended ? [NIGHT_ONLY] : [])];
   facts.missing.push(...wanted.filter((x) => !came.has(x)));
   return facts;
 }

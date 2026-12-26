@@ -277,13 +277,15 @@ export function checkClaims(
     if (!due.length) return;
     const opening = !walk.settled.has(s.date), price = pricesAt(at, s, opening);
     const early = opening && !tape.evening && at < s.open + OPENING_WAIT && due.some((c) => legs(c).some((x) => !price(x)));
-    const { verdicts } = early ? { verdicts: [] } : workOut(B.ledger, due, line ?? [], at, (x) => price(x)?.price ?? null, undefined, (x) => tape.savedPrice(x, at));
+    let { verdicts } = early ? { verdicts: [] } : workOut(B.ledger, due, line ?? [], at, (x) => (tape.leftUnread?.(x, at, opening) ? null : price(x)?.price ?? null), undefined, (x) => tape.savedPrice(x, at)); // (what a cap leaves for the next run is not undone; what a failed read leaves is)
     for (const v of verdicts) if (v.status !== 'waiting') left(v.claim);
     if (!able) return;
-    if (broken(due, at, at)) { // its prices could not be read: nothing can be asked of this run
-      for (const c of due) stop(c.id, at);
-      if (opening && (tape.evening || at >= s.open + HOLD)) walk.settled.set(s.date, at);
-      return;
+    const unread = (x: string) => tape.readBroken(x, at, at) || !!tape.leftUnread?.(x, at, opening);
+    if (due.some((c) => legs(c).some(unread))) {
+      // the 9:30 opening is held for a read that failed
+      if (opening && !tape.evening && at < s.open + HOLD) { for (const c of due) stop(c.id, at); return; }
+      // any other run goes on: only a claim whose own stock could not be read waits for it, and keeps its place
+      ({ verdicts } = workOut(B.ledger, due, line ?? [], at, (x) => unread(x) ? null : price(x)?.price ?? null, undefined, (x) => tape.savedPrice(x, at)));
     }
     ran.add(s.date);
     r.examined('C2');
@@ -357,7 +359,7 @@ export function checkClaims(
     // C2, C4, C6, C8 and C10: who got what, and who had to wait
     const unknown = (c: Claim) => { const got = ended.get(c.id); return got?.status === 'failed' && UNCHECKED.includes(got.reason ?? ''); };
     // a request that failed: that the app has the price shows only in a claim it filled
-    const got = (x: string) => !tape.readBroken(x, at, at) || [...ended.values()].some((c) => c.status === 'won' && legs(c).includes(x));
+    const got = (x: string) => !(tape.readBroken(x, at, at) || tape.leftUnread?.(x, at, opening)) || [...ended.values()].some((c) => c.status === 'won' && legs(c).includes(x));
     const saved = (x: string) => tape.savedPrice(x, at), priced = (x: string) => (got(x) ? price(x)?.price ?? null : null);
     const mine = workOut(B.ledger, claims, line ?? [], at, priced, unknown, saved);
     r.examined('C4', mine.verdicts.length);

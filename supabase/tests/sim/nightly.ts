@@ -15,11 +15,12 @@ const of = (scenario: Scenario, ...seeds: number[]): Play[] => seeds.map((seed) 
  * `seasons`: four whole seasons (six managers, five weeks and playoffs, every bot action).
  * `rest`: four weeks of trading and four of claims (an equal-stakes, a budget and a price-tier league each), two plays of the
  * scoring scenario (two seasons with byes and level weeks each), two of the draft scenario (six drafts each), who can do what
- * in one league, one season where something breaks every week, and two weeks of claims that wait for a price.
+ * in one league, one season where something breaks every week, two weeks of claims that wait for a price, and one
+ * such week while the price supplier fails.
  */
 export const PARTS = {
   seasons: of('season', 1, 2, 3, 4),
-  rest: [...of('trading', 5, 6, 7, 8), ...of('claims', 9, 10, 11, 12), ...of('scoring', 13, 14), ...of('draft', 15, 16), ...of('access', 17), ...of('faults', 18), ...of('waits', 19, 20)],
+  rest: [...of('trading', 5, 6, 7, 8), ...of('claims', 9, 10, 11, 12), ...of('scoring', 13, 14), ...of('draft', 15, 16), ...of('access', 17), ...of('faults', 18), ...of('waits', 19, 20), ...of('outage', 21)],
 };
 export type PartName = keyof typeof PARTS;
 export const PART_NAMES = Object.keys(PARTS) as PartName[];

@@ -2,7 +2,7 @@
  * The simulator's command line (not a test).
  *   deno run --frozen --allow-all supabase/tests/sim/run.ts --seed 1               one season, replay
  *   deno run --frozen --allow-all supabase/tests/sim/run.ts --seeds 1,2,3,4 --scenario season --kind nightly
- *       (--scenario week is the default, trading, claims, waits, scoring, draft, access and faults the others; winter, spring
+ *       (--scenario week is the default, trading, claims, waits, outage, scoring, draft, access and faults the others; winter, spring
  *        and autumn are whole seasons on the real calendar, over holidays and clock changes; several seeds run in parallel processes, --jobs N)
  *       --with trading:5,6+claims:7,8  adds seeds of other scenarios to the same run (a seed is used once per run)
  *       --part seasons (or rest)  plays one part of the nightly run and hands it over as a file (nightly.ts)

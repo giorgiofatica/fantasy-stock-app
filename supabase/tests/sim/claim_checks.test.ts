@@ -310,6 +310,31 @@ Deno.test('C8: a claim that waited takes a tight quote from 9:32, then a minute 
   assertEquals(play(MON + 16 * MIN, history), ['C8'], 'before the history can hold a whole minute of the session');
   assertEquals(play(MON + 10 * MIN, quiet({})), ['C8'], 'only a trade of the day before');
 });
+Deno.test('C2: a failed read holds the 9:30 opening for ten minutes, and after that only the claim it was for', () => {
+  // u1 claims Y, u2 claims X, and X cannot be read until `until` minutes after the open
+  const play = (until: number, yAt: number, xAt: number, over: Partial<ClaimTape> = {}) => {
+    const c = good(), y = claim('e1', 'u1', 'Y', 'A', 1), from = (m: number) => MON + m * MIN;
+    c.tape = tapeWith({ readBroken: (s, a, b) => s === 'X' && a < from(until) && b >= MON, ...over });
+    c.runs = everyMinute();
+    c.calls = [];
+    c.book.end = from(xAt) + 5 * MIN;
+    const fill = (k: Claim, at: number, id: string) => { c.book.events.push({ at: from(at), claim: ends(k, 'won', null, { buy: `b${id}`, sale: `s${id}` }), was: k }); c.book.ledger.rows.push({ id: `s${id}`, t: from(at), user: k.user, symbol: k.sell!, kind: 'sell', qty: 1, price: PRICE[k.sell!], total: PRICE[k.sell!], slot: null, claim: true }, { id: `b${id}`, t: from(at), user: k.user, symbol: k.symbol, kind: 'buy', qty: 1, price: PRICE[k.symbol], total: PRICE[k.symbol], slot: null, claim: true }); };
+    c.book.events = [c.book.events[0], { at: SUN, claim: y, was: null }, { at: SUN + 1000, claim: c2, was: null }];
+    c.book.ledger.rows = c.book.ledger.rows.slice(0, 3);
+    fill(y, yAt, '1');
+    c.book.events.push({ at: from(yAt), line: ['u3', 'u2', 'u1'] });
+    fill(c2, xAt, '2');
+    c.book.events.push({ at: from(xAt), line: ['u3', 'u1', 'u2'] });
+    return rulesOf(found(c));
+  };
+  assertEquals(play(20, 10, 20), []);
+  assertEquals(play(20, 11, 20), ['C2'], 'the other claim waits on after the ten minutes');
+  assertEquals(play(20, 10, 21), ['C2'], 'the claim waits on after its stock can be read');
+  // a cap, or one bad name in a shared request, leaves a stock for the next run; any other claim goes on
+  const left = (until: number): Partial<ClaimTape> => ({ readBroken: () => false, leftUnread: (s, at) => s === 'X' && at < MON + until * MIN });
+  assertEquals(play(0, 10, 12, left(12)), []);
+  assertEquals(play(0, 10, 13, left(12)), ['C2']);
+});
 /** u3, first in line, claims Y for C and then X, or X with the place they have free. */
 const two = (second: Partial<Claim>, change: (c: Case) => void = () => {}) => {
   const c = good(), y = claim('d1', 'u3', 'Y', 'C', 1), x = { ...claim('d2', 'u3', 'X', 'C', 2), ...second };

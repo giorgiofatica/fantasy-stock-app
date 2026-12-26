@@ -249,6 +249,8 @@ export class AddedHours {
     const names = () => [...new Set((q.get('symbols') ?? '').split(',').map((s) => s.trim().toUpperCase()).filter(Boolean))].sort();
     const m = /^\/stocks\/(?:([^/]+)\/)?(trades|quotes)\/latest$/.exec(path);
     if (m) {
+      // it answers these (15 minutes late), but the app never asks and nothing plays it: an error, not "no quote"
+      if (feed === 'delayed_sip') return send({ message: 'price world: the latest price of delayed_sip is not played' }, 400);
       // the paid feeds: refused on the free plan, on every measuring run
       if (feed === 'sip' || feed === 'boats') return send({ message: 'subscription does not permit querying recent SIP data' }, 403);
       const latest = (s: string) => {
@@ -263,11 +265,12 @@ export class AddedHours {
       return x ? send({ symbol: s, [kind]: x }) : send({ message: `no ${kind} found for ${s}` }, 404);
     }
     const h = /^\/stocks\/(?:([^/]+)\/)?(bars|trades)$/.exec(path);
-    if (!h || (h[2] === 'bars' && (q.get('timeframe') ?? '1Day') !== '1Min')) return null;
+    if (!h) return null;
     if (feed === 'delayed_sip') return send({ message: 'invalid feed: delayed_sip' }, 400);
     const from = time(q.get('start'), now - 5 * DAY, 'start');
     let to = time(q.get('end'), now, 'end');
     if (q.get('end') && to > now - LATE) return send({ message: 'subscription does not permit querying recent SIP data' }, 403);
+    if (h[2] === 'bars' && (q.get('timeframe') ?? '1Day') !== '1Min') return null; // day bars: price_world.ts has them, and stops them at the same 15 minutes
     to = Math.min(to, now - LATE);
     const desc = q.get('sort') === 'desc', limit = Number(q.get('limit') ?? 10_000);
     const rows = (s: string) => {
