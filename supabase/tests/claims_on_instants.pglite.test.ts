@@ -182,6 +182,9 @@ async function suite(t: Deno.TestContext, clock: VirtualClock) {
     if (name === 'regular') await q(`update trading_schedules set price_ready = false where name = 'extended'`);
   }
   const et = async (wall: string): Promise<Date> => (await one(`select ($1::timestamp at time zone '${NY}') t`, [wall])).t;
+  // 20270103000000 added these keys to claims_run_day (claims_wait.pglite.test.ts reads them); every key
+  // it had before must still answer as it did, which is what this suite compares.
+  const ADDED = `array['waiting', 'schedule', 'regular_open_at', 'regular_close_at']`;
   // Frozen: several statements run at each instant, and "one second before" must stay before.
   const at = async (wall: string) => clock.freeze((await et(wall)).toISOString());
 
@@ -275,7 +278,7 @@ async function suite(t: Deno.TestContext, clock: VirtualClock) {
       execute format('select %I.place_claim($1, ''XE'', null)', s) using '${L}'::uuid into v;
       r := r || jsonb_build_object('place', v #- '{claim,id}');
       execute format('select %I.claims_run_day()', s) into v;
-      r := r || jsonb_build_object('run_day', v);
+      r := r || jsonb_build_object('run_day', v - ${ADDED});
       foreach lg in array array['${L}', '${LM}', '${L0}', '${LP}', '${LR}']::uuid[] loop
         execute format('select %I.claims_hold_active($1)', s) using lg into b;
         r := r || jsonb_build_object('hold_' || lg, b);
@@ -381,7 +384,7 @@ async function suite(t: Deno.TestContext, clock: VirtualClock) {
     await clearPacing();
     return as('authenticated', B, async () => (await one(`select public.cancel_claim($1, $2) r`, [L, sym])).r);
   };
-  const runDay = async () => (await as('service_role', null, () => one(`select public.claims_run_day() r`))).r;
+  const runDay = async () => (await as('service_role', null, () => one(`select public.claims_run_day() - ${ADDED} r`))).r;
   const runState = async (d: string) => (await as('service_role', null, () => one(`select public.claims_run_state($1, $2::date) r`, [L, d]))).r;
   const hold = async () => (await as('service_role', null, () => one(`select public.claims_hold_active($1) h`, [L]))).h;
   const reset = async () => {
@@ -580,7 +583,7 @@ async function suite(t: Deno.TestContext, clock: VirtualClock) {
       assertEquals(await as('authenticated', B, async () => (await one(`select public.place_claim($1, 'S1', null) r`, [L])).r), { ok: false, reason: 'calendar_unavailable' });
       // Open with a window but no trading day: no run, no hold (a claim dated on or before ANY day is pending).
       await q(fake(`'open', 'regular_session', p_now - interval '1 minute', p_now + interval '1 hour', null::timestamptz, null::text, date '2027-12-10', p_now, 'regular', null::date, null::date`));
-      assertEquals(await as('service_role', null, () => one(`select public.claims_run_day() r`)), { r: { open: false, session_date: null, session_open_at: null, due: [] } });
+      assertEquals(await as('service_role', null, () => one(`select public.claims_run_day() - ${ADDED} r`)), { r: { open: false, session_date: null, session_open_at: null, due: [] } });
       assertEquals(await hold(), false);
     } finally {
       await q(`rollback`);
@@ -610,7 +613,7 @@ async function suite(t: Deno.TestContext, clock: VirtualClock) {
     assertEquals((await q(stmt('SELECT proname, position'))).map((r: Row) => [r.proname, r.reads_window, r.reads_open_et]), [
       ['cancel_claim', true, false],
       ['claims_hold_active', true, false],
-      ['claims_run_day', true, false],
+      ['claims_run_day', true, true], // 20270103000000: it also returns the regular session's instants
       ['place_claim', true, false],
       ['set_claim_order', true, false],
     ]);
