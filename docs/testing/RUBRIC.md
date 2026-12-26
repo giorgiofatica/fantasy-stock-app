@@ -189,8 +189,11 @@ League lifecycle, "League size").
     first, and then the refusal is that reason's. Two cases exist. During the league's
     hold after an opening every trade in the league is refused as `claims_processing`,
     for at most ten minutes (the exception of 2026-11-23). And a manager who tries to
-    sell the stock that pays for their own waiting claim is refused as
-    `claims_processing`: the lock stops that sale, not the price. So the simulator's
+    sell the stock that pays for their own waiting claim is refused as `claim_locked`,
+    the reason a cancel of that claim gets: the lock stops that sale, not the price.
+    `claims_processing` there would be a failure once the hold is off, because its words
+    say "Try again in a minute" and the lock can last a day. While the hold is on, the
+    hold answers first. So the simulator's
     known failure `hold-reason` ends because the rule was wrong, not because the app
     changed, and a report says so.
   - **C3 with these.** Why a claim waits is never readable by its manager: "it waits
