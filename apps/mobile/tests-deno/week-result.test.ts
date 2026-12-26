@@ -14,6 +14,7 @@ import { assert, assertEquals } from 'jsr:@std/assert';
 import { byResult, serverVerdict, weekResult, type WeekResult } from '../lib/game/weekResult.ts';
 import { scoredResultLine, thisWeekAccessibilityLabel } from '../lib/home/homeCopy.ts';
 import { formatMoney } from '../components/sp/logic/money.ts';
+import { shownGap, tugAccessibilityLabel } from '../components/sp/logic/tug.ts';
 import { resultBadge } from '../lib/game/resultBadge.ts';
 import { buildFinalBanner } from '../lib/game/finalBanner.ts';
 import { matchupView } from '../lib/game/matchupPhase.ts';
@@ -99,8 +100,14 @@ Deno.test('Home\'s card speaks the lead as money, and a level week as "Tied" (it
   const src = SOURCES['components/home/ThisWeekCard.tsx'];
   assert(src.includes("`${formatMoney(gap)}${leadSuffix ? ` ${leadSuffix}` : ''}`, ahead, rightLabel, spokenResult)"), 'the lead goes through formatMoney');
   assert(!/gap\.toString\(\)|\$\{gap\}/.test(src), 'the raw number is never spoken');
-  assert(src.includes("resultLine ?? (leader === 'tie' ?"), 'a level week names nobody');
-  assertEquals(formatMoney(123.15285300000033), '$123.15');
+  assert(src.includes('resultLine ?? (gap === 0 ?') && src.includes('const gap = shownGap(you.gain, opponent.gain);'), 'a level week names nobody');
+  assertEquals(formatMoney(shownGap(213.60285300000033, 90.45)), '$123.15');
+  // Both show $0.30 but differ by a hidden fraction: level, on Home and on the bar. A lead of one shown cent is still a lead.
+  assertEquals(shownGap(0.1 + 0.2, 0.3), 0);
+  assertEquals(tugAccessibilityLabel(0.1 + 0.2, 0.3, 'Gianluigi B.'), 'Tied');
+  assertEquals(shownGap(-5.004, -5.001), 0);
+  assertEquals(tugAccessibilityLabel(-5.01, -5, 'Gianluigi B.'), 'Gianluigi B. leads by $0.01');
+  assertEquals(shownGap(12.5, -7.25), 19.75);
   assertEquals(thisWeekAccessibilityLabel(6, true, '+$5.00', 'Gianluigi B.', '+$5.00', '$0.00', true, 'Ends Fri', 'Tied'), 'Week 6, live. You +$5.00, Gianluigi B. +$5.00. Tied. Ends Fri.');
 });
 

@@ -46,6 +46,16 @@ export function hasLeadChanged(
 }
 
 /**
+ * The lead as the two amounts on screen show it, in dollars: each score rounded to the cent (as formatMoney does), then
+ * subtracted. Gains are unrounded sums, so two scores can both show $0.30 and still differ by a hidden fraction; that is level,
+ * never "You lead by $0.00".
+ */
+export function shownGap(you: number, opponent: number): number {
+  const cents = (v: number) => Math.sign(v) * Math.round(Math.abs(v) * 100);
+  return Math.abs(cents(you) - cents(opponent)) / 100;
+}
+
+/**
  * `<TugBar>`'s accessibility label. Dollars only, NEVER a percentage — the
  * bar's own ratio is a layout fraction (clamped to [0.08, 0.92] for visual
  * legibility), not a probability, and reading it out as one would imply a win
@@ -57,7 +67,8 @@ export function hasLeadChanged(
  */
 export function tugAccessibilityLabel(you: number, opponent: number, opponentName: string): string {
   const leader = leaderOf(you, opponent);
-  if (leader === 'tie') return 'Tied';
-  const gap = formatMoney(Math.abs(you - opponent));
+  const dollars = shownGap(you, opponent);
+  if (dollars === 0) return 'Tied';
+  const gap = formatMoney(dollars);
   return leader === 'you' ? `You lead by ${gap}` : `${opponentName} leads by ${gap}`;
 }
