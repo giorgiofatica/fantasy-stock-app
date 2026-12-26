@@ -58,7 +58,7 @@ League lifecycle, "League size").
 | C7 | A manager has at most five claims waiting. | Rules, Trading: "Several claims are built (five at most)" |
 | C8 | A claim that fills in the opening run on the regular hours fills at each stock's opening price that day, whichever minute the run writes it. Every other fill, in the evening opening run or for a claim that waited, is at each stock's price in the run that fills it, the buy and the sale from the same run: a live quote outside the regular session, and inside it a price from that day's regular session. Never a price from before that session, and never a last trade at night. | Rules, Trading, "Claims are processed when the market opens, at the live price"; "A claim whose stock has no real price at the opening waits, and fills the minute one appears" |
 | C9 | While a claim waits for a price, its stock's or its sale's, nobody in its league can buy the stock it claims. While a claim waits for any reason, its manager cannot sell the stock that pays for it. A claim that waits only behind its own manager's earlier claim blocks no buy. | The claims plan (`plans/2026-12-18-claims-wait-at-regular-open-plan.md`), section 4; Rules, Trading, "Go to build claims" |
-| C10 | While a manager's earlier claim waits, no later claim of theirs costs it its fill. The later one runs only when it leaves the manager's holdings, slots, cash and unspent proceeds no worse for the claims that wait. Otherwise it waits, and it is not failed. | Rules, Trading, "A manager's first choice comes first"; "Go to build claims"; the claims plan, section 2.4 |
+| C10 | While a manager's earlier claim waits, no later claim of theirs costs it its fill. The later one runs when it leaves the manager's holdings, slots, cash and unspent proceeds no worse for the claims that wait, or when there is clearly room for every one of them as well. Otherwise it waits, and it is not failed. | Rules, Trading, "A manager's first choice comes first"; "Go to build claims"; the claims plan, section 2.4 |
 
 ## Weeks and scores
 
@@ -171,12 +171,17 @@ League lifecycle, "League size").
   - **C10.** New. The first sentence is the rule and can be judged from results alone: at
     whatever prices the earlier claims later fill, each one that would have filled
     without the later claim still fills with it, or a claim earlier still in that
-    manager's order fills where it did not before. The second sentence is how the app
-    decides, and the plan's section 2.4 lists the five things compared. It makes a later
-    claim with no sale always wait, and a later swap run when its stock goes where the
-    sold one was and, in a budget league, costs no more than its sale brings in. That
-    waits more often than "a backup waits only when it competes", the line he said yes
-    to. It is the Planner's reading of "If we can't tell, it waits", and his to overrule.
+    manager's order fills where it did not before. In a budget league that is judged for
+    prices up to twice each waiting stock's saved price, the plan's stated limit. The
+    second sentence is how the app decides, in two steps (the plan's section 2.4). Step
+    2: a later swap runs when its stock goes where the sold one was and, in a budget
+    league, costs no more than its sale brings in. Step 3, the Orchestrator's addition:
+    any other later claim runs when there is clearly room, which means a free place and
+    an any-price slot for each earlier claim, the same Equal stakes money for each, and in
+    a budget league cash for twice their saved prices. A slot with a price range is never
+    "clearly", and two claims on the same sale never both run. It waits where we cannot
+    tell ("If we can't tell, it waits"). Running when there is room matters as much as
+    waiting when there is not: a later claim held back for no reason is a failure of C2.
     A later claim the buy would refuse at that moment waits too, where C6 alone would let
     it end as failed: the earlier claim's sale may free what it needs. Once no earlier
     claim of that manager waits, C6 judges it as before.
