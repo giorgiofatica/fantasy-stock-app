@@ -22,6 +22,7 @@ const claim = (symbol: string, order: number, sellSymbol: string | null = null):
 const rows = (...s: [string, string | null, number][]) => s.map(([symbol, sell_symbol, claim_order]) => ({ symbol, sell_symbol, run_date: '2026-11-23', claim_order }));
 
 // The third argument is the market row (trading_window_status); under regular hours its trading day is the opening's Eastern date.
+const EARLY = new Date(0); // before every opening
 const nx = (iso: string) => ({ next_open_at: iso, next_trading_day: new Date(iso).toLocaleDateString('en-CA', { timeZone: 'America/New_York' }) });
 
 Deno.test('pending claims: in the manager order, and an unreadable reply is a failed read, never "none pending"', () => {
@@ -57,27 +58,27 @@ Deno.test('a drag lands on the row it has half passed', () => {
 
 Deno.test('when it fills: the calendar open for the run date, else the next open on that date, else no time at all', () => {
   const cal = [{ sessionDate: '2026-11-23', openEt: '09:30:00', closeEt: '16:00:00' }];
-  assertEquals(fillLabel('2026-11-23', cal, null, 'America/New_York'), 'Mon 9:30 AM ET');
-  assertEquals(fillLabel('2026-11-23', [], nx('2026-11-23T14:30:00Z'), 'America/New_York'), 'Mon 9:30 AM ET');
-  assertEquals(fillLabel('2026-11-23', [], nx('2026-11-24T14:30:00Z'), 'America/New_York'), null, 'another day is never borrowed');
-  assertEquals(fillLabel('2026-11-23', [], null, 'America/New_York'), null);
+  assertEquals(fillLabel('2026-11-23', cal, null, 'America/New_York', EARLY), 'Mon 9:30 AM ET');
+  assertEquals(fillLabel('2026-11-23', [], nx('2026-11-23T14:30:00Z'), 'America/New_York', EARLY), 'Mon 9:30 AM ET');
+  assertEquals(fillLabel('2026-11-23', [], nx('2026-11-24T14:30:00Z'), 'America/New_York', EARLY), null, 'another day is never borrowed');
+  assertEquals(fillLabel('2026-11-23', [], null, 'America/New_York', EARLY), null);
   assertEquals(weekdayOfDate('2026-11-20'), 'Friday');
   assertEquals(weekdayOfDate('nope'), null);
 });
 
 Deno.test('a claim\'s fill time comes from the server\'s run instant, never a typed time: a non-9:30 open renders as it is (a late open, a half day, EST and EDT)', () => {
   // The run instant (next_open_at on the market row) wins when it falls on the run date.
-  assertEquals(fillLabel('2026-12-07', [], nx('2026-12-07T15:00:00Z'), 'America/New_York'), 'Mon 10:00 AM ET', 'EST: 15:00Z is 10:00 AM');
-  assertEquals(fillLabel('2026-12-07', [], nx('2026-12-07T14:45:00Z'), 'America/New_York'), 'Mon 9:45 AM ET');
-  assertEquals(fillLabel('2026-06-08', [], nx('2026-06-08T13:30:00Z'), 'America/New_York'), 'Mon 9:30 AM ET', 'EDT: 13:30Z is 9:30 AM');
-  assertEquals(fillLabel('2026-06-08', [], nx('2026-06-08T17:00:00Z'), 'America/New_York'), 'Mon 1:00 PM ET', 'a PM open');
+  assertEquals(fillLabel('2026-12-07', [], nx('2026-12-07T15:00:00Z'), 'America/New_York', EARLY), 'Mon 10:00 AM ET', 'EST: 15:00Z is 10:00 AM');
+  assertEquals(fillLabel('2026-12-07', [], nx('2026-12-07T14:45:00Z'), 'America/New_York', EARLY), 'Mon 9:45 AM ET');
+  assertEquals(fillLabel('2026-06-08', [], nx('2026-06-08T13:30:00Z'), 'America/New_York', EARLY), 'Mon 9:30 AM ET', 'EDT: 13:30Z is 9:30 AM');
+  assertEquals(fillLabel('2026-06-08', [], nx('2026-06-08T17:00:00Z'), 'America/New_York', EARLY), 'Mon 1:00 PM ET', 'a PM open');
   // It beats a calendar row that says otherwise (the server's instant is the truth the run uses).
-  assertEquals(fillLabel('2026-12-07', [{ sessionDate: '2026-12-07', openEt: '09:30:00', closeEt: '16:00:00' }], nx('2026-12-07T15:00:00Z'), 'America/New_York'), 'Mon 10:00 AM ET');
+  assertEquals(fillLabel('2026-12-07', [{ sessionDate: '2026-12-07', openEt: '09:30:00', closeEt: '16:00:00' }], nx('2026-12-07T15:00:00Z'), 'America/New_York', EARLY), 'Mon 10:00 AM ET');
   // No instant on that date (the market is open now, next open is tomorrow): the calendar's open for the date, whatever it is.
-  assertEquals(fillLabel('2026-12-07', [{ sessionDate: '2026-12-07', openEt: '10:00:00', closeEt: '13:00:00' }], nx('2026-12-08T14:30:00Z'), 'America/New_York'), 'Mon 10:00 AM ET');
-  assertEquals(fillLabel('2026-12-07', [{ sessionDate: '2026-12-07', openEt: '00:30:00', closeEt: '13:00:00' }], null, 'America/New_York'), 'Mon 12:30 AM ET');
-  assertEquals(fillLabel('2026-12-07', [], null, 'America/New_York'), null, 'nothing names it: no time, never a guess');
-  assertEquals(claimedLine({ ...claim('AMGN', 1), runDate: '2026-12-07' }, [], nx('2026-12-07T15:00:00Z'), 'America/New_York'), 'Claimed · fills Mon 10:00 AM ET');
+  assertEquals(fillLabel('2026-12-07', [{ sessionDate: '2026-12-07', openEt: '10:00:00', closeEt: '13:00:00' }], nx('2026-12-08T14:30:00Z'), 'America/New_York', EARLY), 'Mon 10:00 AM ET');
+  assertEquals(fillLabel('2026-12-07', [{ sessionDate: '2026-12-07', openEt: '00:30:00', closeEt: '13:00:00' }], null, 'America/New_York', EARLY), 'Mon 12:30 AM ET');
+  assertEquals(fillLabel('2026-12-07', [], null, 'America/New_York', EARLY), null, 'nothing names it: no time, never a guess');
+  assertEquals(claimedLine({ ...claim('AMGN', 1), runDate: '2026-12-07' }, [], nx('2026-12-07T15:00:00Z'), 'America/New_York', EARLY), 'Claimed · fills Mon 10:00 AM ET');
   // The code carries no fixed time: only comments and fixtures mention one.
   for (const f of ['lib/claims/claims.ts', 'lib/claims/composer.ts', 'lib/claims/useClaimRows.ts', 'components/stocks/ClaimsList.tsx', 'components/money/ClaimComposer.tsx', 'components/stocks/StocksScreen.tsx']) {
     const code = SOURCES[f].replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '');
@@ -256,9 +257,9 @@ Deno.test('the "+" is a claim only at claim time: closed, drafted, in season, a 
 });
 
 Deno.test('a claimed stock never reads like an available one: "Claimed · fills ..." on its row, after who owns it and the league list, with no "+"', () => {
-  const line = claimedLine(claim('AMGN', 1), [{ sessionDate: '2026-11-23', openEt: '09:30:00', closeEt: '16:00:00' }], null, 'America/New_York');
+  const line = claimedLine(claim('AMGN', 1), [{ sessionDate: '2026-11-23', openEt: '09:30:00', closeEt: '16:00:00' }], null, 'America/New_York', EARLY);
   assertEquals(line, 'Claimed · fills Mon 9:30 AM ET');
-  assertEquals(claimedLine(claim('AMGN', 1), [], null, 'America/New_York'), 'Claimed', 'no time is guessed');
+  assertEquals(claimedLine(claim('AMGN', 1), [], null, 'America/New_York', EARLY), 'Claimed', 'no time is guessed');
   const base = { owner: null, isDraftable: true, allowUndraftable: false, slotLine: { text: 'No free $400+ slot', full: true }, roomless: true, claimedLine: line };
   assertEquals(statusLine(base), { text: line, kind: 'claimed' });
   assertEquals(statusLine({ ...base, owner: { name: 'Paolo M.' } }).kind, 'owned');
@@ -293,7 +294,7 @@ Deno.test('place refusals reuse approved words only; the states the screen never
 
 Deno.test('a refused cancel or reorder: "Claims are being processed" when the run raced the tap, and the list is read again', () => {
   assertEquals(CLAIM_COPY.claimsProcessing, 'Claims are being processed. Try again in a minute.');
-  assertEquals(writeRefusal('claim_locked'), { line: CLAIM_COPY.claimsProcessing, reload: true });
+  assertEquals(writeRefusal('claim_locked'), { line: CLAIM_COPY.claimsLocked, reload: true });
   assertEquals(writeRefusal('claims_changed'), { line: null, reload: true });
   assertEquals(writeRefusal('rate_limited').line, TOO_MANY_TRIES_WAIT);
   assertEquals(writeRefusal('transport').line, COPY.cantReach);
@@ -357,7 +358,7 @@ Deno.test('a locked reorder goes back, says so, and re-reads', async () => {
   await store.load('L');
   assertEquals(await store.reorder('L', ['C', 'A', 'B']), false);
   assertEquals(symbolsOf(store), 'A,B,C');
-  assertEquals(store.peek('L').notice, CLAIM_COPY.claimsProcessing);
+  assertEquals(store.peek('L').notice, CLAIM_COPY.claimsLocked);
 });
 
 Deno.test('claims_changed re-reads and shows what the server has (no words)', async () => {
@@ -402,7 +403,7 @@ Deno.test('a cancel waits for the server; a locked one keeps the claim and says 
   await store.load('L');
   assertEquals(await store.cancel('L', 'A'), false);
   assertEquals(symbolsOf(store), 'A,B,C');
-  assertEquals(store.peek('L').notice, CLAIM_COPY.claimsProcessing);
+  assertEquals(store.peek('L').notice, CLAIM_COPY.claimsLocked);
 });
 
 Deno.test('a failed first read is "failed", never an empty list; a failed re-read keeps what is known', async () => {

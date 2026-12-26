@@ -279,7 +279,7 @@ export function StockSheetBody({
   const trade = useTradeSubmit();
   const lastData = useRef<unknown>(null);
   // SELL ONE, BUY ANOTHER (plan 2026-12-17): the flow in progress, the pick carried into the claim sheet when the market closes, and the stock the server named
-  // on a no_price refusal (either of the two can be the one).
+  // on a price refusal (either of the two can be the one).
   const [swap, setSwap] = useState<SwapFlow | null>(null);
   const [carry, setCarry] = useState<{ pick: string | null; closed: boolean } | null>(null);
   const [serverSymbol, setServerSymbol] = useState<string | null>(null);

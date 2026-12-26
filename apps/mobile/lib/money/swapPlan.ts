@@ -106,9 +106,9 @@ export function refusalLanding(reason: string): RefusalLanding {
   return 'confirm';
 }
 
-/** The stock a confirm-step refusal line names: the one the server named for no_price, the stock being SOLD for not_owned, the buy otherwise. */
+/** The stock a confirm-step refusal line names: the one the server named for no_price and no_live_price, the stock being SOLD for not_owned, the buy otherwise. */
 export function refusalSubject(reason: string, c: { buy: string; sell: string; serverSymbol?: string | null }): string {
-  if (reason === 'no_price') return (c.serverSymbol || c.buy).toUpperCase();
+  if (reason === 'no_price' || reason === 'no_live_price') return (c.serverSymbol || c.buy).toUpperCase();
   if (reason === 'not_owned') return c.sell.toUpperCase();
   return c.buy.toUpperCase();
 }

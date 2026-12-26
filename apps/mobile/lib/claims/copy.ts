@@ -18,6 +18,8 @@ export const CLAIM_COPY = {
   claims: 'Claims',
   /** The row's line, and the sheet's, for a stock you have a claim on. `when` is "Mon 9:30 AM ET". */
   claimedFills: (when: string) => `Claimed · fills ${when}`,
+  /** `when` from the evening opening to the regular open (the longer hours): "by Mon 6:30 AM PT". */
+  byTime: (time: string) => `by ${time}`,
   /** A cut of the line above: when nothing names the time, and the Available row's whole line (2026-12-12). */
   claimedNoTime: 'Claimed',
   noClaimsPending: 'No claims pending.',
@@ -47,6 +49,8 @@ export const CLAIM_COPY = {
   fivePending: '5 claims pending. Cancel one to claim another.',
   /** The October plan's approved sentence for the hold while the claims run; also what a cancel or reorder that raced the run reads. */
   claimsProcessing: 'Claims are being processed. Try again in a minute.',
+  /** `claim_locked`: the same line without its second sentence, since this lock can last past a minute (2026-12-25). */
+  claimsLocked: 'Claims are being processed.',
   marketOpenJustBuy: "Market's open: just buy it",
   // League › Activity and the Claims report.
   activity: 'Activity',

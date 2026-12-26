@@ -2,7 +2,7 @@
  * useClaimRows: what a Stocks tab row (and the stock sheet) needs to know about claims: whether the "+" is a claim right now, and the
  * "Claimed · fills ..." line for a stock YOU have a claim on. Claims are blind: the list holds only the caller's own (RLS).
  */
-import { useSyncExternalStore } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import { useDeviceTimeZone } from '../time/useDeviceTimeZone';
 import { useLeagueContext } from '@/lib/LeagueContext';
 import { MATCHUP_FIXTURE_VARIANT, PORTFOLIO_STAKE_VARIANT, SEAM_ON } from '@/lib/game/devSeam';
@@ -30,6 +30,8 @@ export interface ClaimRows {
   nextOpenAt: string | null;
   /** The market row as the claim lines read it (which instant opens which trading day). */
   market: ClaimMarket | null;
+  /** The server's clock at this render; the screen is drawn again every 15 s while a claim is pending. */
+  now: Date;
   /** "Claimed · fills Mon 6:30 AM PT" (the phone's zone) for your pending claim on this stock, else null. */
   lineFor: (symbol: string) => string | null;
   claims: UseClaims;
@@ -43,6 +45,14 @@ export function useClaimRows(): ClaimRows {
   // The capture seam's league plays Portfolio's stake mode, as the stock sheet does.
   const stakeMode = SEAM_ON ? seamPortfolioLeague(PORTFOLIO_STAKE_VARIANT, MATCHUP_FIXTURE_VARIANT).stake_mode : activeLeague?.stake_mode;
   const slots = useSlotRules(leagueId);
+  // A claim's time changes, and its drag and swipe stop, as the clock passes an opening with the screen up: no read announces it.
+  const pending = claims.state.claims.length > 0;
+  const [, setTick] = useState(0);
+  useEffect(() => {
+    if (!pending) return;
+    const id = setInterval(() => setTick((n) => n + 1), 15_000);
+    return () => clearInterval(id);
+  }, [pending]);
   const mode = claimMode(stakeMode, slots ?? null);
   const modeRead = slots !== undefined;
   const categorySlots = slots?.some((s) => s.categoryId !== null) ?? false;
@@ -67,7 +77,7 @@ export function useClaimRows(): ClaimRows {
   });
   const lineFor = (symbol: string) => {
     const claim = claimOn(claims.state.claims, symbol);
-    return claim ? claimedLine(claim, marketCalendar, claimMarket, zone) : null;
+    return claim ? claimedLine(claim, marketCalendar, claimMarket, zone, seasonNow) : null;
   };
-  return { time, mode, modeRead, categorySlots, nextOpenAt, market: claimMarket, lineFor, claims };
+  return { time, mode, modeRead, categorySlots, nextOpenAt, market: claimMarket, now: seasonNow, lineFor, claims };
 }

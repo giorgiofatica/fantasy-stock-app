@@ -45,7 +45,7 @@ export function writeRefusal(reason: string): ClaimRefusal {
   switch (reason) {
     case 'claim_locked':
       // Only a tap that raced the lock gets here: the screen stops offering the drag and Cancel once the run's open has passed.
-      return { line: CLAIM_COPY.claimsProcessing, reload: true };
+      return { line: CLAIM_COPY.claimsLocked, reload: true };
     case 'claims_changed':
       return { line: null, reload: true };
     case 'rate_limited':
