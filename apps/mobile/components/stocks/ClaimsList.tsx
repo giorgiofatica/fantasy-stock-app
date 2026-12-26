@@ -36,6 +36,7 @@ import Animated, {
   type SharedValue,
 } from 'react-native-reanimated';
 import * as Haptics from 'expo-haptics';
+import { useFocusEffect } from 'expo-router';
 
 import { LoadFailure } from '@/components/money/LoadFailure';
 import { Skeleton } from '@/components/Skeleton';
@@ -63,7 +64,7 @@ import {
   type RowAction,
 } from '@/lib/claims/claimRow';
 import type { ClaimRows } from '@/lib/claims/useClaimRows';
-import { useWaiverOrder } from '@/lib/claims/useClaims';
+import { claimsStore, useWaiverOrder } from '@/lib/claims/useClaims';
 import { useLeagueContext } from '@/lib/LeagueContext';
 import { useSession } from '@/lib/SessionProvider';
 import { keepTime } from '@/lib/game/keepDots';
@@ -96,6 +97,12 @@ export function ClaimsList({ leagueId, rows, reads }: { leagueId: string | null;
   const mine = myWaiverPlace(order ?? null, SEAM_ON ? SEAM_ME : (user?.id ?? null));
   const [showOrder, setShowOrder] = useState(false);
   const budgetLeague = activeLeague?.stake_mode === 'budget_cap';
+  // A refusal is about the try just made: it goes when you leave Claims, by the switch above or for another tab.
+  useFocusEffect(
+    useCallback(() => () => {
+      if (leagueId) claimsStore.clearNotice(leagueId);
+    }, [leagueId]),
+  );
   // The times, and the lock below, are read on rows.now (the server's clock, ticking in useClaimRows).
   const whenOf = (runDate: string) => fillLabel(runDate, marketCalendar, rows.market, zone, rows.now);
 
