@@ -257,7 +257,9 @@ async function suite(t: Deno.TestContext, clock: VirtualClock) {
           }
           // service_role reads claims since 20261228000000: draft-order-notify words the claim_won push
           // from the claim row (notify_service_reads.pglite.test.ts guards every table it reads).
-          const reads = (role === 'authenticated' && (tbl === 'claims' || tbl === 'waiver_order'))
+          // authenticated reads claims BY COLUMN since 20270103000000 (all but wait_reason: claims are
+          // blind), so no table-wide SELECT; claims_wait.pglite.test.ts tests the columns.
+          const reads = (role === 'authenticated' && tbl === 'waiver_order')
             || (role === 'service_role' && tbl === 'claims');
           const want = reads ? ['SELECT'] : [];
           assertEquals(held, want, `${role} on ${tbl}`);
@@ -457,7 +459,8 @@ async function suite(t: Deno.TestContext, clock: VirtualClock) {
       // The claim_won detail is an ALLOW-LIST: the claimant's own claim and fill, nothing about anyone else.
       const keys = await q(`select user_id, (select array_agg(k order by k) from jsonb_object_keys(detail) k) ks from league_notifications where league_id = $1 and kind = 'claim_won' order by user_id`, [L]);
       // ('slot' joins them in a slotted league: the claimant's own slot.) A new key must be added here on purpose.
-      const WON_KEYS = ['claim_id', 'position', 'price', 'quantity', 'run_date', 'sell_price', 'sell_quantity', 'sell_symbol', 'slot_id', 'symbol'];
+      // 20270103000000: 'fill' ('open' or 'late') and 'waited_since', from the claimant's own claim.
+      const WON_KEYS = ['claim_id', 'fill', 'position', 'price', 'quantity', 'run_date', 'sell_price', 'sell_quantity', 'sell_symbol', 'slot_id', 'symbol', 'waited_since'];
       assertEquals(keys.map((r: Row) => [r.user_id, r.ks]), [[B, WON_KEYS], [C, WON_KEYS]], 'claim_won detail keys, exactly');
       assertEquals((await one(`select count(*)::int n from league_notifications where league_id = $1 and (detail->>'claim_id')::uuid in (select id from claims where league_id = $1 and status <> 'won')`, [L])).n, 0, 'no notice names a claim that did not fill');
       assertEquals((await as('authenticated', C, () => q(`select kind, detail->>'symbol' s from league_notifications where kind like 'claim_%'`))).map((r: Row) => [r.kind, r.s]), [['claim_won', 'NVDA']], 'owner-only notices');
