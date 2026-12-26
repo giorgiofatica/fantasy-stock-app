@@ -160,6 +160,17 @@ export function claimLocked(claim: PendingClaim, calendar: readonly MarketCalend
   return at !== null && now.getTime() >= new Date(at).getTime();
 }
 
+/**
+ * The next instant (epoch ms) at which a pending claim's words or lock change: its window's opening or its day's regular open,
+ * whichever is soonest and still ahead. Null when none is.
+ */
+export function nextClaimChange(claims: readonly PendingClaim[], calendar: readonly MarketCalendarSession[], market: ClaimMarket | null | undefined, now: Date): number | null {
+  const ahead = claims
+    .flatMap((c) => [claimOpensAt(c.runDate, calendar, market), regularOpensAt(c.runDate, calendar)])
+    .flatMap((at) => (at && Date.parse(at) > now.getTime() ? [Date.parse(at)] : []));
+  return ahead.length > 0 ? Math.min(...ahead) : null;
+}
+
 /** The line a claimed stock reads in place of its other one: "Claimed · fills Mon 6:30 AM PT" (a cut to "Claimed" when fillLabel names no time). */
 export function claimedLine(claim: PendingClaim, calendar: readonly MarketCalendarSession[], market: ClaimMarket | null | undefined, zone: string, now: Date): string {
   const when = fillLabel(claim.runDate, calendar, market, zone, now);
@@ -173,6 +184,11 @@ export function claimedLine(claim: PendingClaim, calendar: readonly MarketCalend
 export function claimRunTimes(claims: readonly PendingClaim[], label: (runDate: string) => string | null): { shared: string | null; perRow: boolean } {
   const perRow = claims.some((c) => c.runDate !== claims[0].runDate);
   return { shared: perRow || claims.length === 0 ? null : label(claims[0].runDate), perRow };
+}
+
+/** A row's own time: only when the run dates differ; otherwise the card says it for all of them. */
+export function rowRunTime(times: { perRow: boolean }, runDate: string, label: (runDate: string) => string | null): string | null {
+  return times.perRow ? label(runDate) : null;
 }
 
 /** A claim row for VoiceOver: what the row shows, plus "From your budget", which the screen dropped. */

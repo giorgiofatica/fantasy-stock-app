@@ -30,7 +30,7 @@
  * puts the Available list back. The read is useTopMovers; its rules (an empty or old ranking is "Stocks didn't load") are topMovers.ts.
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, TextInput, View, useWindowDimensions } from 'react-native';
+import { AppState, Pressable, ScrollView, StyleSheet, TextInput, View, useWindowDimensions } from 'react-native';
 import { useFocusEffect } from 'expo-router';
 
 import { radius, space } from '@/constants/tokens';
@@ -57,6 +57,8 @@ import { useClaimRows, type ClaimRows } from '@/lib/claims/useClaimRows';
 import { Skeleton } from '@/components/Skeleton';
 import { keepMoney } from '@/lib/game/keepDots';
 import { CLAIM_COPY } from '@/lib/claims/copy';
+import { claimLocked } from '@/lib/claims/claims';
+import { onForeground, rereadWhileWaiting } from '@/lib/claims/claimWatch';
 import { useLeagueContext } from '@/lib/LeagueContext';
 import { fetchCategories } from '@/lib/categoryData';
 import { SEAM_ON } from '@/lib/game/devSeam';
@@ -126,6 +128,14 @@ export function StocksScreen() {
     reloadClaims();
     setClaimsReads((n) => n + 1);
   }, [reloadClaims]));
+  // Back from the background with the tab showing: read as a focus does.
+  useFocusEffect(useCallback(() => onForeground(AppState, () => {
+    reloadClaims();
+    setClaimsReads((n) => n + 1);
+  }), [reloadClaims]));
+  // A claim past its opening is filled, or moved to the next day, at any minute (lib/claims/claimWatch.ts).
+  const waiting = claimRows.claims.state.claims.some((c) => claimLocked(c, marketCalendar, claimRows.now, claimRows.market));
+  useFocusEffect(useCallback(() => rereadWhileWaiting(waiting, AppState, reloadClaims), [waiting, reloadClaims]));
   const [view, setView] = useState<StocksView>('available');
   const [control, setControl] = useState<ControlRow>({ mode: 'chips', query: '' });
   // The "Top movers" chip: on = MoversList replaces the Available list under the same chip row. It reads only while it is showing.

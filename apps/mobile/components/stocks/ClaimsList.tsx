@@ -49,7 +49,7 @@ import { WaiverOrderSheetBody } from '@/components/stocks/WaiverOrderSheetBody';
 import { motion, radius, space } from '@/constants/tokens';
 import { CLAIM_COPY, keepClaimsProcessing } from '@/lib/claims/copy';
 import { liftHandlers, listTouchBegan, newLiftGuard, type LiftGuard, type LiftSource } from '@/lib/claims/liftGuard';
-import { claimLocked, claimRowSpoken, claimRunTimes, dragTarget, fillLabel, moveItem, myWaiverPlace, waiverCard, type PendingClaim } from '@/lib/claims/claims';
+import { claimLocked, claimRowSpoken, claimRunTimes, dragTarget, fillLabel, moveItem, myWaiverPlace, rowRunTime, waiverCard, type PendingClaim } from '@/lib/claims/claims';
 import {
   afterDelete,
   canSwipeDelete,
@@ -149,7 +149,7 @@ export function ClaimsList({ leagueId, rows, reads }: { leagueId: string | null;
             lockedOf={(c) => (SEAM_CLAIM_LOCKED_ROW && c.symbol === state.claims[0]?.symbol) || claimLocked(c, marketCalendar, rows.now, rows.market)}
             budgetLeague={budgetLeague}
             // Only when the run dates differ: then each row says its own time (the card's "Fills" row is gone).
-            whenFor={(c) => (times.perRow ? whenOf(c.runDate) : null)}
+            whenFor={(c) => rowRunTime(times, c.runDate, whenOf)}
             onReorder={(symbols) => void reorder(symbols)}
             onDelete={cancel}
           />
