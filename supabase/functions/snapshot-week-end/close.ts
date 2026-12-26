@@ -78,6 +78,7 @@ import {
   etWallClockToUtc, weekCut, type CalendarSession, type Coverage as MarketCalendarCoverage, type TradingWindow, type WeekCutRefusal,
 } from '../_shared/week-window.ts';
 import { liveWindowFor, prevCloseAllowed, prevCloseRange, type WeekPriceRequest } from '../_shared/week-price.ts';
+import { instantBefore, instantMs } from '../_shared/week-select.ts';
 
 /** A holding derived from drafts + trades for one participant. */
 export interface Holding {
@@ -168,6 +169,7 @@ export function midWeekEntryPrice(
   trades: Array<{ user_id: string; symbol: string; action: string; quantity: number; price: number; created_at: string }>,
   windowOpenIso: string,
 ): number | null {
+  const openMs = instantMs(windowOpenIso);
   let qty = 0;
   let cost = 0;
   for (const t of trades) {
@@ -183,7 +185,8 @@ export function midWeekEntryPrice(
     // otherwise have their entry price averaged across BOTH purchases,
     // silently wrong. The caller passes `trades` already bounded to
     // created_at <= this week's close; this bounds the OPEN side.
-    if (t.created_at < windowOpenIso) continue;
+    // By instant, never as text: the database writes "+00:00", the window "Z".
+    if (instantBefore(t.created_at, openMs)) continue;
     const q = Number(t.quantity);
     const p = Number(t.price);
     if (!(q > 0) || !(p > 0)) continue;
