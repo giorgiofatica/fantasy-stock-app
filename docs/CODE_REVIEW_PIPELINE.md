@@ -11,11 +11,13 @@ Neither proves a change is right. They catch what the author missed.
 
 ## What runs on every pull request
 
-Workflow: [`.github/workflows/ci.yml`](../.github/workflows/ci.yml). It runs on every pull request into `main` and again on `main` after a merge. Three jobs run side by side, then one gate.
+Workflow: [`.github/workflows/ci.yml`](../.github/workflows/ci.yml). It runs on every pull request into `main` and again on `main` after a merge. The jobs run side by side, then one gate.
 
 | Job | What it runs | Same command locally |
 |---|---|---|
-| **Backend** | Edge-function tests and the PGlite suites that run the real migrations | `deno test --frozen --allow-read --allow-env supabase/` |
+| **Backend tests** (3 parts, side by side) | Edge-function tests and the PGlite suites that run the real migrations. `scripts/ci-test-part.mjs` deals the files out; a new test file joins a part by itself | all of them: `deno test --frozen --allow-read --allow-env supabase/` |
+| **League simulator (smoke)** | One league plays a draft and a scored week on a simulated clock | the command in `ci.yml` |
+| **Backend checks** | Every backend test file is in exactly one part | `node scripts/ci-test-part.mjs --check` |
 | | The architecture map matches the code | `node scripts/gen-architecture.mjs --check` |
 | | Edge functions type-check, no new errors | `node scripts/ci-ratchet.mjs edge-typecheck` |
 | **Mobile** | Lint | `(cd apps/mobile && npm run lint)` |
