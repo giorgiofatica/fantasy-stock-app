@@ -35,10 +35,17 @@ env:
   NODE_VERSION: "24"
 
 jobs:
+  # The backend tests in three parts, side by side: in one job with the simulator they had grown to 10 to 14
+  # of its 15 minutes, and on 2026-12-26 a slow run went past the limit with no test failing (run 51899383126).
+  # scripts/ci-test-part.mjs deals the files out; its --check (job `backend-checks`) fails if any file would not run.
   backend:
-    name: Backend (edge functions, SQL, architecture map)
+    name: Backend tests (part ${{ matrix.part }} of 3)
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -53,13 +60,31 @@ jobs:
           package-manager-cache: false
       # Edge-function logic plus the PGlite suites that run the real migrations.
       # --frozen: a stale deno.lock is a failure, not a silent re-resolve.
+      # The list is read on its own line, so a failure to make it stops the step.
       - name: Backend and SQL tests
-        run: deno test --frozen --allow-read --allow-env supabase/
+        env:
+          PART: ${{ matrix.part }}
+        run: |
+          FILES="$(node scripts/ci-test-part.mjs "$PART" 3)"
+          deno test --frozen --allow-read --allow-env $FILES
+
+  simulator:
+    name: League simulator (smoke)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed # v2.0.5
+        with:
+          deno-version: ${{ env.DENO_VERSION }}
+          cache: true
       # The league simulator, smoke set (docs/plans/2026-12-21-league-simulator-and-rubric.md, section 6):
       # one league plays a draft and one scored week on a simulated clock, five rules of
       # docs/testing/RUBRIC.md are checked, and the report is shown on this run's page. About a minute.
       # The second file plays to Monday's open with every price request timing out: no price is invented.
-      # Both are skipped by the step above (they run only when SIM_RUN is set), so neither runs twice.
+      # Both are skipped by the backend parts (they run only when SIM_RUN is set), so neither runs twice.
       - name: League simulator (smoke)
         env:
           SIM_RUN: "1"
@@ -70,6 +95,25 @@ jobs:
         if: always()
         run: |
           if [ -f local/test-reports/LATEST.md ]; then cat local/test-reports/LATEST.md >> "$GITHUB_STEP_SUMMARY"; fi
+
+  backend-checks:
+    name: Backend checks (test parts, architecture map, types)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed # v2.0.5
+        with:
+          deno-version: ${{ env.DENO_VERSION }}
+          cache: true
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          package-manager-cache: false
+      - name: Every backend test file is in one part
+        run: node scripts/ci-test-part.mjs --check
       - name: Architecture map is current
         run: node scripts/gen-architecture.mjs --check
       - name: Edge functions type-check (no new errors)
@@ -144,7 +188,7 @@ jobs:
   all-checks:
     name: All checks
     if: always()
-    needs: [backend, mobile, web]
+    needs: [backend, simulator, backend-checks, mobile, web]
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
