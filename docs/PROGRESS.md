@@ -23,6 +23,13 @@ verified by query, build number with its commit).
 
 Entries begin with the Recorder's first pass.
 
+## 2026-12-26
+
+- **The first scheduled simulator nightly on the split PASSED** (the Test Lead's account; I read the run on GitHub): Sat 12-26 on `main` `9bb689a2`, 8:10:57 to 8:32:17 AM PT (21 min 20 s); the longest job took 20 min 49 s of 45. 18 seasons on today's hours and 51 of 51 rules checked with none broken are the Test Lead's count from the run's report; the "same seed, same season" job passed too. Not covered: the 23-hour day, claims that wait for a price, and four scheduled jobs it never fires. STATUS item 83 is CLOSED. The run started 6 h 11 min after its cron slot (item 82, no cause).
+- Merged, not confirmed live (read on GitHub; the authors' accounts; I ran nothing): #803 (the docs pull request with my 12-26 records, plan revision 10 and the go to build claims) 05:45:05Z (9:45 PM PT on 12-25); #804 (backend tests in three parts so the checks fit their time limit) 06:40:10Z; #805 (the standard crest in White and in Navy, app only) 06:48:42Z; #806 (the app part of claims waiting) 18:33:18Z (10:33:18 AM PT). CI on `35c3bfa0` was green on all eight checks when I read it at 18:38Z. Neither app half is in a build that I know of.
+- **Handed to the Orchestrator, not merged** (the Test Lead's account): `sim/claims-waits` @ `481c5eb7`, price supplier fixes in the simulator's test code; it is not on GitHub.
+- Waiting: no note yet on the weekend jobs' first run (Sat 12-26 14:35Z; Sun 12-27 15:00Z is next; item 84); the Tue 12-29, 1 to 5 PM PT claims push and deploys (item 86); a TestFlight build with the Navy crest and the claims screens (items 85 and 86).
+
 ## 2026-12-25
 
 - **Friday's scoring ran and the data agree** (the Orchestrator's account of a read-only query Giorgio ran at 21:30:03Z; I did not see it). The week closed Thu 12-24 at 18:00Z (a half day). `snapshot-week-end` success at 21:05:06Z, `process-week-results` success at 21:15:09Z: "processed 5 matchups; 0 refused ...; 1 season steps finished that an earlier run could not; waiver orders reset 3" (quoted; what the middle clause refers to is not established). Scored: League B week 6, and weeks 11 and 6 of two test leagues. 45 ended games, none unscored; 12 managers, no standings that differ from their games (the two one-cent rows are fixed); 540 held stocks checked, none left out of a score. STATUS items 78 and 80 are closed on it (80 with a limit).
