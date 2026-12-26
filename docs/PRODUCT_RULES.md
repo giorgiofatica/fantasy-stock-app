@@ -3218,6 +3218,8 @@ building anything, and don't reopen a rule without him.
         (`plans/2026-12-18-claims-wait-at-regular-open-plan.md`, revision 9). When this was
         written the plan still waited for the discussion he asked for; his go came the
         same evening, next.
+        - Since: the server part was built and merged that evening and is not live. See
+          "Built and merged, not live" under "Go to build claims".
     - **Go to build claims** (2026-12-25, about 5:20 PM Pacific; typed in the Orchestrator's
       chat; relayed to the Planner and checked against that chat's transcript). His words:
       "yes start building claims"
@@ -3308,6 +3310,67 @@ building anything, and don't reopen a rule without him.
       - Told to him once, at about 3:05 PM, and in none of the later wordings: a claim that
         fills on its own still moves its manager to the back of the order. He has not
         spoken to it. It stands as told, not as his ruling.
+      - **Told to him during the build, the same evening. None was a question, and none
+        was answered** (the Orchestrator's messages in its own chat, read by the Planner
+        in that chat's transcript). From his go until a minute after the last merge, every
+        line he typed there is "merged 799", "merged 800", "merged 801", "merged 802",
+        and a yes to a question about something else (starting the iPhone simulator for
+        the crest pictures). So each line below stands as told, not as approved, and is his to
+        overrule. The two notes of about 5:24 PM, above, are the same: still no answer.
+        - About 5:25 PM, on the refusal a buyer gets for a claimed stock: "they see the
+          app's normal 'no live price right now' message. It doesn't mention a claim
+          or a manager. If the app is showing a price for that stock at the time, a sharp
+          player could guess it's been claimed. The plan accepts that small risk".
+        - About 5:34 PM, the first-choice rule in three lines: "They compete: the backup
+          waits for your first choice."; "There's clearly room for both: the backup goes
+          through as soon as it has a price."; "We can't tell: the backup waits."; and
+          that "We can't tell" mostly means "the first choice has no price yet, so we
+          can't be sure there's enough money or the right open slot for both."
+        - About 5:39 PM, a case where a backup that took a category slot left a higher
+          choice with nowhere to go: "The fix: the backup waits in cases like that." And
+          about 6:27 PM, for holdings with no saved slot: "Backups now wait in that case
+          too."
+        - About 5:50 PM, marked "no answer needed": "suppose your claim keeps waiting on a
+          stock you can see trading normally. You could work out that someone ahead of
+          you in the waiver order claimed it too. That comes from the rule that the
+          person ahead keeps their place while their claim waits."
+          - This is a limit on "claims are blind" (2026-11-23) that follows from the
+            first note above. He has been told of it. He has not accepted it.
+        - About 5:50 and 5:53 PM, on the block that keeps a live buy off a waiting
+          claim's stock: it is checked last, so "A trade that fails for any other reason
+          now gets the same answer whether or not the stock is claimed"; and "The
+          database will now always say your own stock is locked, whatever you try to
+          swap it for."
+        - About 5:51, 6:49 and 7:21 PM, the claims that end at once, which are the
+          readings listed above: "a claim that can never go through ends right away.";
+          "That's what already happens at the open today, so nobody will notice a
+          difference."
+        - About 6:28 PM: a claim whose stock went to another claim is recorded as lost,
+          and one whose stock was taken another way as failed because someone already
+          owns it. "You get no notification either way, just as you decided." (That is
+          his "No notification, no message", under the claims order.)
+        - About 6:46 PM: in an Equal stakes league a backup that swaps one stock for
+          another no longer waits when there is clearly room for both. And the last
+          price source: "the closing price of the most recent minute of trading".
+          - The Orchestrator first said this "leaves those out", of cancelled trades. It
+            corrected that to him at about 7:21 PM: "A trade cancelled just minutes
+            earlier might still be counted, because the price source sometimes only
+            removes those overnight."; "This should be rare, and it only affects stocks
+            that hardly trade, so I'm leaving it as is and correcting the notes."
+            Leaving it as it is was the Orchestrator's call, told to him and not asked.
+      - **Built and merged, not live** (2026-12-25). The server part went in as three
+        pull requests, each merged by him that evening. His typed lines in the
+        Orchestrator's chat: "merged 800", "merged 801", "merged 802".
+        - Nothing is pushed or deployed. The database push and the three deploys are
+          his, planned for Tue 2026-12-29 between 1 and 5 PM Pacific, in this order: the
+          database, then `record-trade` and `draft-order-notify`, then `claims-run`.
+          `record-trade` must not be deployed before the push (the claims plan, section
+          13, has why).
+        - The app's side is not built: what a waiting claim shows, and the words for a
+          trade its lock refuses. Until then every rule above is in the server only, and
+          no manager can meet any of it before the deploys.
+        - Not yet tested: a whole simulated season with a claim that waits, and real
+          replies from the price supplier.
       - A go to build, not a go to ship. Every merge, `db push` and deploy is his. It is
         not the switch to the longer hours, and it is no word on any price supplier (his
         "No" of the same afternoon stands).

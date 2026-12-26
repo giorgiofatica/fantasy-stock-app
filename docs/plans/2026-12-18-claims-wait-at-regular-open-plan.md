@@ -1,9 +1,10 @@
 # Claims wait for a price, at both openings: implementation plan
 
-Status: PLAN, **approved to build 2026-12-25**, in build (the Orchestrator's account, that
-evening: the database part, pull request 800, and pull request 801 are merged, main
-`3039a66b`; `claims-run` is built on
-`feat/claims-run-waits` @ `1e50823c` and in review; nothing is deployed). Docs only. **Revision 10
+Status: PLAN, **approved to build 2026-12-25. The server part is BUILT AND MERGED, NOT
+LIVE** (pull requests 800, 801 and 802, all merged by Giorgio that evening; main
+`02faa5a0`; nothing is pushed or deployed, and the push and the three deploys are his,
+planned for Tue 2026-12-29, 1 to 5 PM Pacific). The app part is not built. **Section 13
+is the as-built note: read it first.** Docs only. **Revision 10
 (2026-12-25, the Planner).** Base:
 `origin/main` @ `d5e525ed`. One design for the regular 9:30 opening and the evening opening
 under `extended`.
@@ -470,7 +471,8 @@ A claim waits for one of three reasons. The commit stores the reason on the clai
        the stock's category at some other price range, or that has no category, still
        means wait: there the slot cannot be judged without the price (the re-check of
        `claims-run`, 2026-12-25; the Orchestrator's reading, taken by the Planner as a
-       case of the same rule);
+       case of the same rule). As built (`plan.ts`, `02d9cc05`, read by the Planner): a
+       stock whose categories were not read still waits;
      - `roster_full`, for a claim with no sale. The count of stocks held is no price's
        business (`validateTradeAdd`, `holdings.size >= numRounds`, before any slot or
        money). The case: one open place, the manager's first choice fills it, and the
@@ -692,6 +694,10 @@ minute." A `claims_processing` refusal on one stock for hours would say which st
 - **Its reason follows the price rule in force:** `no_price` while `regular` is in force
   (a real price read there never answers `no_live_price`, so that reason would itself be
   a tell), and `no_live_price`, with `symbol` and `last_trade_at`, in the added hours.
+  As built (`claims-hold.ts` `claimedBuyReply`, read by the Planner on main): the rule
+  is the one a real price read would use at that moment (`decidePriceRule`), so inside
+  the regular hours it is `no_price` under either schedule; and `last_trade_at` is sent
+  as null, because no trade time is invented.
   Both are replies `record-trade` already gives for a stock with no price, and the app
   has the words for both. When the claim waits for its own stock's price, the words are
   true. When it waits for its SALE's price, a member can see a live price on the stock
@@ -783,8 +789,8 @@ compare-and-swap. `record_swap` and the league lock (`20261226000000:177-185`,
   at 9:01 PM.
 - **New private files in `claims-run/`:** `price-rule.ts` (which rule a pass uses, from
   `claims_run_day`'s reply), `current-price.ts` (the read for a pass: the night quotes,
-  today's price, the stock-by-stock retry, the unread-first order), `sip-last-trade.ts` (source
-  3), and `own-claims.ts` (the first-choice test, section 2.4; pure). `simulateClaim` is
+  today's price, the stock-by-stock retry, the unread-first order), `sip-bar-close.ts` (source
+  3; first planned as `sip-last-trade.ts`), and `own-claims.ts` (the first-choice test, section 2.4; pure). `simulateClaim` is
   extracted inside `plan.ts`. `deps.ts` gains one read for the test: `symbols.last_price`
   for the stocks that waiting claims buy in budget leagues (section 2.4, "The saved
   price"), with `error` checked; a failed read is "no saved price", so the claim waits. `open-price.ts` is not edited. Every RPC result in `deps.ts` stays
@@ -870,9 +876,9 @@ edited):
 
 | Unit | Files | Imports, all unchanged |
 |---|---|---|
-| `record-trade` | `claims-hold.ts`, `index.ts` (call site) | none new |
+| `record-trade` | `claims-hold.ts`, `index.ts` (call site); as built, `swap.ts` too (a swap's buy block is answered there, last) | none new |
 | `draft-order-notify` | `plan.ts` (`claimWonMessage`), `run.ts` (select) | none new |
-| `claims-run` | `plan.ts`, `run.ts`, `deps.ts`; new `price-rule.ts`, `current-price.ts`, `sip-last-trade.ts`, `own-claims.ts` | `_shared/week-price.ts`, `_shared/price-state.ts`, `_shared/week-edge-price.ts`, `record-trade/commit.ts`, `gate.ts`. `claims-run` is then in the deploy set of any later change to `price-state.ts` |
+| `claims-run` | `plan.ts`, `run.ts`, `deps.ts`; new `price-rule.ts`, `current-price.ts`, `sip-bar-close.ts`, `own-claims.ts` | `_shared/week-price.ts`, `_shared/price-state.ts`, `_shared/week-edge-price.ts`, `record-trade/commit.ts`, `gate.ts`. `claims-run` is then in the deploy set of any later change to `price-state.ts` |
 | the app | `recordTradeOutcome.ts:41-42` and its test (any time); `claimsApi.ts` select and the row's line (after the Design Lead's row) | n/a |
 
 Then `node scripts/gen-architecture.mjs`, and refresh `docs/architecture/db-snapshot.json`
@@ -1063,7 +1069,7 @@ same new columns, and splitting them leaves a stage nothing clears.
 |---|---|---|---|
 | 1 | Migrations A and B, the checks, the PGlite tests | one `db push` while the market is closed; the checks SQL | nothing |
 | 2 | `record-trade`: the block for a claim waiting for a price | one deploy, byte-verified | nothing until a claim waits |
-| 2b | `draft-order-notify`: a late fill's push without "at the open" | one deploy | nothing until a claim fills late |
+| 2b | `draft-order-notify`: a late fill's push without "at the open" (as built, 2 and 2b went up together as pull request 801; they are still two deploys) | one deploy | nothing until a claim fills late |
 | 3 | `claims-run`: waiting, today's price (all three sources), the night quotes, one read per pass, the records. With it, on the Test Lead's branch: the rubric text and the simulator's checks | one deploy, byte-verified | under `regular`, a claim like IX fills at about 9:40 where it ended before, and a claim on a stock that never trades on IEX fills about 16 minutes after its first trade of the day. The night rule cannot be reached under `regular` |
 | 4 | the app: `symbol` kept for `no_live_price`; the waiting row; the short line for `claim_locked` on a trade, a cancel and a reorder (section 11) | a build | after the Design Lead's row |
 
@@ -1388,3 +1394,90 @@ category fits no free slot, and found 0 lost fills in 850,000 whole days with th
 opening unchanged (the Orchestrator's account). No line Giorgio approved says a claim fills at a
 "last trade": his "Last trade 12:58 PM PT" words are the screen's, for a stock with no
 live price, and are read by `price-state.ts`, which this does not change.
+
+## 13. As built (2026-12-25, main `02faa5a0`)
+
+**The server part is built and merged. Nothing is pushed or deployed.** Giorgio merged
+each pull request himself that evening: his typed lines in the Orchestrator's chat are
+"merged 800", "merged 801" and "merged 802" (read by the Planner in that chat's
+transcript).
+
+| Pull request | Section 8's number | Merge on main | What it holds |
+|---|---|---|---|
+| 800 | 1 | `d92546ee` | `20270103000000_claims_wait_at_open.sql`, `20270103000001_schedule_claims_run_waiting.sql`, `docs/security/2027-01-03-claims-wait-checks.sql`, and the PGlite tests (`claims_wait.pglite.test.ts`, `claims_wait_checks.pglite.test.ts`, `claims_wait_harness.ts`) |
+| 801 | 2 and 2b | `3039a66b` | `record-trade` (`claims-hold.ts`, `index.ts`, `swap.ts`) and `draft-order-notify` (`plan.ts`, `run.ts`), with their tests |
+| 802 | 3 | `02faa5a0` | `claims-run`: `plan.ts`, `run.ts`, `deps.ts`, `index.ts`; new `price-rule.ts`, `current-price.ts`, `sip-bar-close.ts`, `own-claims.ts`; new tests `waits.test.ts`, `passes.test.ts`, `opening.test.ts` (with `opening_baseline.json`), `own-claims.test.ts`, `price-rule.test.ts`, `current-price.test.ts`, `contract.pglite.test.ts`, and their helpers `fake_supplier.ts` and `random_leagues.ts` |
+
+**What the Planner read on main, and what it did not.** Read: the file lists of the three
+merges; that no file under `supabase/functions/_shared/` differs between `14d57081` (main
+before pull request 800) and `02faa5a0` (`git diff --stat`, empty); migration A's header
+and its column grant; `record-trade/claims-hold.ts`; the endings in `claims-run/plan.ts`
+(at `1e50823c` and `02d9cc05`); `sip-bar-close.ts`; what each `claims-run` file imports;
+the app's one read of the `claims` table. Not read: everything else, the tests included.
+**The Planner ran no test and no code.** Every result below is the Orchestrator's
+account: 2,914 server tests, 163 simulator tests and 14 simulated seasons passed on the
+merged version; the opening picked the same winners, prices and order as today's code in
+20,000 generated leagues (the builder) and 80,000 (the independent reviewer); the
+first-choice test lost no fill in 100,000 generated leagues, and none in 850,000 whole
+days played minute by minute.
+
+**Where the build differs from what this plan first said.** Each is corrected where it
+sits; this is the list.
+
+- Source 3 is the close of a one-minute bar, in `sip-bar-close.ts`, not the last trade
+  in `sip-last-trade.ts` (section 2.2). It does not promise that a cancelled trade can
+  never set a price, and a stock that trades only in odd lots gets no price from it.
+- Section 8's pull requests 2 and 2b went up as one, 801. They are still two deploys.
+- `record-trade/swap.ts` changed as well as `index.ts`: the buy block is answered last
+  in both (section 4).
+- The buy block's `no_live_price` reply carries `last_trade_at` as null, and its reason
+  follows the rule a real price read would use at that moment (section 4).
+- The endings no price can change grew from three to seven during the reviews (section
+  2.4, endings 4 and 5). The four added ones are readings, not his rulings.
+- `authenticated` now reads `claims` by column, every column but `wait_reason`, so
+  `select *` on that table is refused once the push is made. The app's one read
+  (`apps/mobile/lib/claims/claimsApi.ts:26`) names four columns and all four are
+  granted. **A column added to `claims` later is unreadable by the app until a migration
+  grants it by name.**
+- `claims-run` imports more than section 7's table names. On main its files import
+  `_shared/draft-validation.ts`, `price-state.ts`, `week-price.ts`, `week-edge-price.ts`,
+  `category-eligibility.ts`, `run-job.ts`, `job-status-io.ts`, `respond-fast.ts`, and
+  `record-trade/commit.ts`, `gate.ts`, `preview-gate.ts`. A later change to any of them
+  puts `claims-run` in that change's deploy set.
+
+**Not built: the app (section 8's pull request 4).** `symbol` kept for `no_live_price`;
+the "Fills" row and the "Claimed" line that stop naming a time that has passed; the
+words for `claim_locked` on a trade. Until a build carries them, a phone answers both new
+refusals with "That trade didn't go through." (section 4), and a waiting claim's "Fills"
+row keeps its opening time after that time has passed. The Orchestrator's account: these
+come with the next TestFlight build.
+
+**Not tested** (the Orchestrator's account, given to Giorgio with pull request 802).
+
+- No simulated season has yet had a claim that waits. Waiting is tested only in the
+  hermetic and PGlite tests. The Test Lead is building seasons with stocks that have no
+  price; the rubric text for them is the Test Lead's to merge
+  (`planner/rubric-claims-wait-1225`), not part of this branch.
+- No real reply from the price supplier. The tests answer with invented replies made
+  from its documentation. Section 11's two measuring lines and the supplier checks that
+  wait on Giorgio's own runs are still open.
+
+**Going live is Giorgio's, in this order** (planned Tue 2026-12-29, after the 1:00 PM
+Pacific close and before 5:00 PM; section 8 has the commands and the checks):
+
+1. The database: `db push`, the checks SQL, the snapshot.
+2. `record-trade`, then `draft-order-notify`.
+3. `claims-run`, last.
+
+- **`record-trade` must not be deployed before the push.** The merged `record-trade`
+  asks `claims_trade_hold`, which exists only after the push, and the block lets a trade
+  through when its read fails (`claims-hold.ts`, "FAIL-OPEN", read by the Planner). So
+  on the old database the ten-minute hold at the open would stop working with no error
+  shown (the Orchestrator's warning to Giorgio, 2026-12-25).
+- `claims-run` on the old database fails every run and processes no claims until the
+  push (the Orchestrator's account; not read by the Planner). That is why it goes last.
+- After each step, check the effect by data, never by a status (section 8's queries),
+  and again at the first opening with claims.
+
+**A go to build and three merges are not a go to ship.** The switch to the longer hours
+(`price_ready`) is a separate decision of his, after everything in section 8's "Order".
