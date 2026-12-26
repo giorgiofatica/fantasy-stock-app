@@ -107,6 +107,9 @@ export interface ClaimRow {
   placed_at: string;
   /** The claim's place in its manager's own list, 1..5 (claims.claim_order). */
   claim_order: number;
+  /** 'waiting': a pass of this day left it waiting. Absent from a claims_run_state before 20270103000000. */
+  stage?: 'queued' | 'waiting';
+  waiting_since?: string | null;
 }
 
 export interface OrderRow {
