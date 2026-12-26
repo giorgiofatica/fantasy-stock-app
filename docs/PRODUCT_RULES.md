@@ -3337,6 +3337,21 @@ building anything, and don't reopen a rule without him.
         - Accepted by the Design Lead: on the longer hours one Monday can hold Monday
           morning's late fills and Monday evening's run, so two managers can each read
           "Priority: 1st". Each is true for its own run.
+      - **Selling the stock that pays for your own waiting claim** (the same evening,
+        about 5:37 PM Pacific; the Design Lead's message to the Orchestrator, read by the
+        Planner in the Orchestrator's transcript; raised by the Planner). It is refused
+        with "Claims are being processed." alone: the approved line with "Try again in a
+        minute." cut, and no Try again button. The same short line is shown when a cancel
+        or a reorder is refused because the claim is locked.
+        - Why: the full line is his 2026-11-23 exception, for at most ten minutes after
+          the open. This lock can last until the claim fills, up to 23 hours, and "in a
+          minute" would be untrue. The first sentence stays true.
+        - The full line, with Try again, stays for the league-wide ten minutes, which
+          answer first.
+        - A cut of a line he approved, not a new line. The Design Lead's reading, not his
+          pick. **Owed to him in the next copy summary.**
+        - Until the app change ships, a phone says "That trade didn't go through." there
+          (the Design Lead's reading of build 18's code; not run).
       - The Design Lead's board `#call-claims-late` (2026-12-18) is archived. He never
         answered its two open questions; the Design Lead settled them as the report's
         cards staying as built, and the push above, and withdrew its own earlier pick

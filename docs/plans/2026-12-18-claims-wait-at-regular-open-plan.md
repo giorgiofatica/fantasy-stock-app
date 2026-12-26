@@ -601,7 +601,21 @@ minute." A `claims_processing` refusal on one stock for hours would say which st
   none: a contradiction that names no claim and no manager. Someone who knows how the app
   works could infer the stock is claimed. Shown to the security reviewer with pull
   request 2.
-- **The sale block** keeps `claims_processing`: it concerns the caller's own claim.
+- **The sale block answers `{ok:false, reason:'claim_locked'}`** (200), for a sale and for
+  the sale leg of a swap. Not `claims_processing` (the Design Lead, 2026-12-25, taken by the
+  Orchestrator; the server is built so). `claims_processing`'s approved words end "Try again
+  in a minute.", which his 2026-11-23 exception bounds to ten minutes after the open; this
+  lock can last 23 hours. `claim_locked` is what `cancel_claim` already answers for the same
+  claim at the same time, so one reason means one thing, and only the claim's owner can get
+  it. It is a 200 like the other refusals: a 5xx makes the app say it could not confirm the
+  trade.
+  - **The league's hold answers first.** While it is on, every trade in the league is
+    refused `claims_processing`, as today, for at most ten minutes.
+  - **What a phone shows.** Build 18, and any build before pull request 4, knows neither
+    reason on its trade screens and says "That trade didn't go through." with no Try again
+    (the Design Lead's reading of build 18's code, `f1f11424`; not run). True, and less
+    exact, so the server changes first. From pull request 4: "Claims are being processed."
+    alone, with no Try again (section 11).
 - One app fix rides along: `apps/mobile/lib/money/recordTradeOutcome.ts:41-42` keeps
   `symbol` only for `no_price`, and `tests-deno/quote-state-hours.test.ts:111-114` pins
   that it is dropped for `no_live_price`. A swap needs the server's `symbol` to name the
@@ -864,7 +878,8 @@ Hermetic Deno (`claims-run/plan.test.ts`, `run.test.ts`, `open-price.test.ts`, n
 21. The block: `a live buy of a stock whose claim waits for a price is refused no_live_price with its symbol, never claims_processing`;
     `a stock claimed only by a fallback is not blocked, and the fallback sells a QUIET stock with no price`;
     `four such fallbacks behind one quiet first choice block nothing`;
-    `another league is not blocked`; `the claimant's live sale of the claim's sale stock is refused claims_processing`;
+    `another league is not blocked`; `the claimant's live sale of the claim's sale stock is refused claim_locked with a 200, and so is the sale leg of a swap`;
+    `while the league hold is on, the same sale is refused claims_processing: the hold answers first`;
     `a swap is checked on both legs and names the leg`; `a read error lets the trade through and logs`.
     App: `recordTradeOutcome keeps symbol for no_live_price`.
 22. Notify: `a late fill is pushed the same day without "at the open"`; `an open fill's push is unchanged`.
@@ -926,7 +941,7 @@ same new columns, and splitting them leaves a stage nothing clears.
 | 2 | `record-trade`: the block for a claim waiting for a price | one deploy, byte-verified | nothing until a claim waits |
 | 2b | `draft-order-notify`: a late fill's push without "at the open" | one deploy | nothing until a claim fills late |
 | 3 | `claims-run`: waiting, today's price (all three sources), the night quotes, one read per pass, the records. With it, on the Test Lead's branch: the rubric text and the simulator's checks | one deploy, byte-verified | under `regular`, a claim like IX fills at about 9:40 where it ended before, and a claim on a stock that never trades on IEX fills about 16 minutes after its first trade of the day. The night rule cannot be reached under `regular` |
-| 4 | the app: `symbol` kept for `no_live_price`; the waiting row | a build | after the Design Lead's row |
+| 4 | the app: `symbol` kept for `no_live_price`; the waiting row; the short line for `claim_locked` on a trade, a cancel and a reorder (section 11) | a build | after the Design Lead's row |
 
 **Order.** 1 before everything: the functions call its RPCs and read its reply keys. 2 and
 2b before 3: the block and the true push must be live before any claim can wait. Before
@@ -1111,6 +1126,18 @@ items for the Design Lead. No new words.
     Planner).
   - It holds only pull request 4. Pictures for the builder are in the Design Lead's
     capture folder, `local/design-review/claims-wait-1225/`.
+- **A sale refused by the manager's own waiting claim** (the fourth item, raised by the
+  Planner from the rubric's O4 the same evening). The line is "Claims are being
+  processed.", the approved line with "Try again in a minute." cut, and no Try again
+  button. The same short line replaces today's when a cancel or a reorder is refused by
+  the lock, which today also says "Try again in a minute". The Design Lead's reading; a cut
+  of an approved line, owed to him in the next copy summary; it does not hold the build.
+  For pull request 4:
+  - `lib/claims/copy.ts`: the short line beside `claimsProcessing`.
+  - `lib/money/refusals.ts`: `claim_locked` shows it, not retryable.
+  - `lib/claims/refusals.ts`, `writeRefusal`: `claim_locked` shows it too.
+  - A test that `claims_processing` keeps the full line with Try again, and `claim_locked`
+    has neither the second sentence nor the button.
 - **The Claims report: each claim under the Eastern date it filled.** His ruling: "The
   Claims report lists a claim under the day it happened". Today the report groups by
   `run_date` and labels the day by the earliest fill (`20261221500000`), so a claim that
