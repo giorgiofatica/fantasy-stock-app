@@ -1,4 +1,4 @@
-// The current price (current-price.ts, sip-last-trade.ts): the three sources of a price of today, the
+// The current price (current-price.ts, sip-bar-close.ts): the three sources of a price of today, the
 // night quote, what is a failed read and what is not, the caps, and who is read first.
 import { assert, assertEquals } from 'jsr:@std/assert';
 import { alpacaGetter, fetchDataPrice } from '../_shared/price-state.ts';
@@ -7,7 +7,7 @@ import {
 } from './current-price.ts';
 import { deepQuote, FakeSupplier } from './fake_supplier.ts';
 import type { ClaimRow } from './plan.ts';
-import { readSipLastTrade, sipTradeUrl } from './sip-last-trade.ts';
+import { readSipBarClose, sipBarRange } from './sip-bar-close.ts';
 
 const DAY = '2026-12-18'; // a Friday; 9:30 AM ET is 14:30Z
 const et = (hms: string) => `${DAY}T${String(Number(hms.split(':')[0]) + 5).padStart(2, '0')}${hms.slice(hms.indexOf(':'))}${hms.split(':').length === 2 ? ':00' : ''}Z`;
@@ -67,44 +67,48 @@ Deno.test('one read: one trades request and one quotes request for all the stock
 
 // ---- source 3 ------------------------------------------------------------------------------------
 
-Deno.test('source 3: no request before open + 16 min; none asks for data under 16 minutes old', async () => {
+/** An all-exchange minute bar by its start. Its open is another number, never the price. */
+const bar = (c: number, t: string) => ({ t, o: c + 0.5, c });
+
+Deno.test("source 3: the price is the newest minute's close, and only a whole minute at least 16 minutes old", async () => {
   const sup = new FakeSupplier();
-  sup.sip.X = [{ p: 40, t: et('9:30:01') }, { p: 41, t: et('9:50') }, { p: 42, t: et('10:00') }];
-  nothing(await read(sup, et('9:45:59')));
-  assertEquals(sup.askedFor('/trades'), []);
-  assertEquals(priceOf(await read(sup, et('9:46:05'))), [40, 'sip_trade', '14:30:01']);
-  assertEquals(priceOf(await read(sup, et('10:07'))), [41, 'sip_trade', '14:50:00'], 'the newest it may read, not the first of the day');
-  for (const u of sup.asked.filter((x) => x.pathname.endsWith('/X/trades'))) {
-    assertEquals([u.searchParams.get('start'), u.searchParams.get('feed'), u.searchParams.get('sort'), u.searchParams.get('limit')], [new Date(OPEN).toISOString(), 'sip', 'desc', '1']);
-  }
-  assertEquals(new URL(sipTradeUrl('X', OPEN, Date.parse(et('10:07')))).searchParams.get('end'), new Date(Date.parse(et('9:51'))).toISOString());
+  sup.sip.X = [bar(39, et('9:29')), bar(40, et('9:30')), bar(41, et('9:50')), bar(42, et('10:00'))];
+  nothing(await read(sup, et('9:46:59')));
+  assertEquals(sup.askedFor('/bars'), [], 'no request before the first minute can be read');
+  assertEquals(priceOf(await read(sup, et('9:47'))), [40, 'sip_bar_close', '14:30:00'], '9:30 to 9:31, 16 minutes after it ended');
+  nothing(await read(Object.assign(new FakeSupplier(), { sip: { X: [bar(41, et('9:50'))] } }), et('10:06:59')));
+  assertEquals(priceOf(await read(sup, et('10:06:59'))), [40, 'sip_bar_close', '14:30:00'], '9:50 is over, but not for 16 minutes');
+  assertEquals(priceOf(await read(sup, et('10:07'))), [41, 'sip_bar_close', '14:50:00'], 'the newest it may read, not the first of the day');
+  const asked = sup.asked.filter((x) => x.pathname.endsWith('/X/bars')).map((u) => Object.fromEntries(u.searchParams));
+  assertEquals(asked.at(-1), { timeframe: '1Min', feed: 'sip', sort: 'desc', limit: '1', start: new Date(OPEN).toISOString(), end: new Date(Date.parse(et('9:50'))).toISOString() });
+  assert(!sup.asked.some((u) => u.pathname.endsWith('/X/trades')), 'never the last trade: it may be a cancelled, average-price or derivatively priced one');
 });
 
 Deno.test('source 3 is asked only for a leg sources 1 and 2 left without a price', async () => {
   const sup = new FakeSupplier();
   sup.trades.A = { p: 10, t: et('9:31') };
   sup.quotes.iex.B = deepQuote(20, 20.1, et('9:59'));
-  sup.sip = { A: [{ p: 1, t: et('9:31') }], B: [{ p: 2, t: et('9:31') }], C: [{ p: 30, t: et('9:31') }] };
+  sup.sip = { A: [bar(1, et('9:31'))], B: [bar(2, et('9:31'))], C: [bar(30, et('9:31'))] };
   const r = await read(sup, et('10:00'), { symbols: ['A', 'B', 'C', 'D'] });
-  assertEquals(['A', 'B', 'C', 'D'].map((s) => r.facts.get(s)?.source), ['last_trade', 'midpoint', 'sip_trade', undefined]);
-  assertEquals(sup.askedFor('/trades', 'sip'), ['C', 'D']);
+  assertEquals(['A', 'B', 'C', 'D'].map((s) => r.facts.get(s)?.source), ['last_trade', 'midpoint', 'sip_bar_close', undefined]);
+  assertEquals(sup.askedFor('/bars', 'sip'), ['C', 'D']);
   assertEquals([r.fetchFailed.size, r.notRead.size], [0, 0], 'D was asked for everywhere and has no price');
 });
 
-Deno.test('source 3: a trade from before the open is refused; an unreadable one is a failed read', async () => {
-  const answer = (body: unknown, status = 200) => () => Promise.resolve(status === 200 ? { ok: true as const, status, body: body as Record<string, unknown> } : { ok: false as const, status, text: String(body) });
-  const ask = async (get: ReturnType<typeof answer>) => (await readSipLastTrade('X', OPEN, Date.parse(et('10:00')), get)).kind;
-  assertEquals(await ask(answer({ trades: [{ p: 40, t: et('9:29:59') }] })), 'none');
-  assertEquals(await ask(answer({ trades: [{ p: 40, t: et('9:30') }] })), 'trade');
-  assertEquals([await ask(answer({ trades: null })), await ask(answer({ trades: [] }))], ['none', 'none']);
-  for (const body of [{}, [], null, 7, { trades: {} }, { trades: [null] }, { trades: [{ p: 0, t: et('9:31') }] }, { trades: [{ p: '40', t: et('9:31') }] }, { trades: [{ p: 40 }] }, { trades: [{ p: 40, t: et('9:59') }] }]) {
-    assertEquals(await ask(answer(body)), 'failed', JSON.stringify(body));
+Deno.test('source 3: no bar is no price; a reply without its key, an unreadable bar or one outside the range is a failed read', async () => {
+  const answer = (body: unknown) => () => Promise.resolve({ ok: true as const, status: 200, body: body as Record<string, unknown> });
+  const ask = async (body: unknown) => (await readSipBarClose('X', sipBarRange(OPEN, Date.parse(et('10:00')))!, answer(body))).kind;
+  assertEquals([await ask({ bars: [bar(40, et('9:30'))] }), await ask({ bars: [bar(40, et('9:43'))] })], ['price', 'price']);
+  assertEquals([await ask({ bars: null }), await ask({ bars: [] })], ['none', 'none']);
+  const bad = [bar(40, et('9:29')), bar(40, et('9:44')), bar(0, et('9:31')), { ...bar(40, et('9:31')), c: '40' }, { o: 40, c: 40 }, null];
+  for (const body of [{}, { trades: null }, [], null, 7, { bars: {} }, ...bad.map((b) => ({ bars: [b] }))]) {
+    assertEquals(await ask(body), 'failed', JSON.stringify(body));
   }
 });
 
 Deno.test('source 3: the recent-data 403 is not yet, never a failed read; any other 403 is a failed read', async () => {
   const sup = new FakeSupplier();
-  const only = (body: string) => { sup.refuse = (u) => (u.pathname.endsWith('/X/trades') ? { status: 403, body } : null); };
+  const only = (body: string) => { sup.refuse = (u) => (u.pathname.endsWith('/X/bars') ? { status: 403, body } : null); };
   only('{"message":"subscription does not permit querying recent SIP data"}');
   nothing(await read(sup, et('10:00')));
   only('{"message":"forbidden"}');
@@ -116,11 +120,11 @@ Deno.test('source 3: the recent-data 403 is not yet, never a failed read; any ot
 Deno.test('a failed read is fetchFailed, never no price, and no later source is asked for it', async () => {
   for (const step of ['trades/latest', 'quotes/latest']) {
     const sup = new FakeSupplier();
-    sup.sip.X = [{ p: 40, t: et('9:31') }];
+    sup.sip.X = [bar(40, et('9:31'))];
     sup.refuse = (u) => (u.pathname.endsWith(step) ? { status: 500 } : null);
     const r = await read(sup, et('10:00'));
     assertEquals([r.prices.size, [...r.fetchFailed], r.notRead.size], [0, ['X'], 0], step);
-    assertEquals(sup.askedFor('/trades', 'sip'), []);
+    assertEquals(sup.askedFor('/bars', 'sip'), []);
   }
 });
 
@@ -206,7 +210,7 @@ async function passes(n: number, minutes: number[]) {
     const got = await read(sup, new Date(now).toISOString(), { symbols: readOrder([{ claims, detail }], now) });
     const w = waitDetail({ claims, detail }, claims, got, now);
     detail = w.detail;
-    asked.push(sup.askedFor('/trades', 'sip').sort());
+    asked.push(sup.askedFor('/bars', 'sip').sort());
     behind.push(w.behind);
     left.push(detail);
     assertEquals(got.fetchFailed.size, 0);
@@ -287,7 +291,7 @@ Deno.test('night: a stale, wide, thin, one-sided or crossed quote waits', async 
 Deno.test('night: a last trade never fills a claim, and none is asked for', async () => {
   const sup = new FakeSupplier();
   sup.trades.X = { p: 99, t: NIGHT };
-  sup.sip.X = [{ p: 98, t: '2026-12-18T01:40:00Z' }];
+  sup.sip.X = [bar(98, '2026-12-18T01:40:00Z')];
   nothing(await read(sup, NIGHT, { rule: 'night' }));
   assertEquals(sup.asked.map((u) => u.pathname), ['/v2/stocks/quotes/latest', '/v2/stocks/quotes/latest']);
 });

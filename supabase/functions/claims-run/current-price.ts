@@ -3,7 +3,7 @@
 //
 //   night   the latest two-sided quote, `overnight` then `iex`, that judgeQuote passes. Never a trade.
 //   today   1. the latest `iex` trade since the open; 2. from open + 2 min, its `iex` midpoint
-//           (_shared/week-price.ts fetchWeekPrices, one call); 3. sip-last-trade.ts.
+//           (_shared/week-price.ts fetchWeekPrices, one call); 3. from open + 17 min, sip-bar-close.ts.
 //
 // THREE DIFFERENT ANSWERS for a stock with no price, never mixed:
 //   none of the sets   every source that can answer was asked, and has no price yet
@@ -17,14 +17,14 @@ import { type HttpAnswer, alpacaGetter, type HttpGet, judgeQuote, QUOTE_FEEDS } 
 import { alpacaTimeMs, CLOCK_SKEW_MS, type FetchFn, fetchWeekPrices, isFetchFailure, WEEK_PRICE_CHUNK } from '../_shared/week-price.ts';
 import { FALLBACK_AFTER_MS } from './open-price.ts';
 import type { ClaimRow } from './plan.ts';
-import { readSipLastTrade, sipReadable } from './sip-last-trade.ts';
+import { readSipBarClose, sipBarRange } from './sip-bar-close.ts';
 
 export const SINGLES_PER_PASS = 30;
 export const SIP_PER_PASS = 20;
 /** One-stock requests in the air at once. */
 const AT_ONCE = 5;
 
-export type PriceSource = 'bar_open' | 'last_trade' | 'midpoint' | 'quote_mid' | 'sip_trade';
+export type PriceSource = 'bar_open' | 'last_trade' | 'midpoint' | 'quote_mid' | 'sip_bar_close';
 export interface PriceFact {
   source: PriceSource;
   /** The bar's, trade's or quote's own time; null when the reply did not give one. */
@@ -161,7 +161,8 @@ async function readToday(req: CurrentPriceRequest, key: string, secret: string, 
     if (capped) out.notRead.add(s);
   });
 
-  if (!sipReadable(openMs, nowMs)) return out;
+  const range = sipBarRange(openMs, nowMs);
+  if (!range) return out;
   const get = alpacaGetter(key, secret, fetchFn as typeof fetch);
   await inOrder(req.symbols.filter((s) => !out.prices.has(s) && !out.fetchFailed.has(s) && !out.notRead.has(s)), async (s) => {
     if (req.budget.sip <= 0) {
@@ -169,13 +170,13 @@ async function readToday(req: CurrentPriceRequest, key: string, secret: string, 
       return;
     }
     req.budget.sip--;
-    const t = await readSipLastTrade(s, openMs, clock(), get);
-    if (t.kind === 'trade') {
+    const t = await readSipBarClose(s, range, get);
+    if (t.kind === 'price') {
       out.prices.set(s, t.price);
-      out.facts.set(s, { source: 'sip_trade', atMs: t.atMs });
+      out.facts.set(s, { source: 'sip_bar_close', atMs: t.atMs });
     } else if (t.kind === 'failed') {
       out.fetchFailed.add(s);
-      out.errors.push(`sip trade ${t.why}`);
+      out.errors.push(`sip bar ${t.why}`);
     }
   });
   return out;

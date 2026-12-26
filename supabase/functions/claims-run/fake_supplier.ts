@@ -2,6 +2,8 @@
 // requests claims-run makes from the trades, quotes and bars a test gives it, and keeps every address
 // asked. An address it does not know throws.
 export interface Trade { p: number; t: string }
+/** `t`: the minute's start; `c`: its close. */
+export interface SipBar { t: string; o: number; c: number }
 export interface Quote { bp: number; ap: number; bs?: number; as?: number; t: string }
 
 export class FakeSupplier {
@@ -9,8 +11,8 @@ export class FakeSupplier {
   trades: Record<string, Trade> = {};
   quotes: Record<'iex' | 'overnight', Record<string, unknown>> = { iex: {}, overnight: {} };
   bars: Record<string, Array<{ t: string; o: number }>> = {};
-  /** Every trade on every exchange, any order. */
-  sip: Record<string, Trade[]> = {};
+  /** Every all-exchange minute bar, any order. */
+  sip: Record<string, SipBar[]> = {};
   /** A symbol that makes any request naming it answer 400. */
   bad = new Set<string>();
   /** A status (and body) to answer instead, or null to answer normally. */
@@ -35,10 +37,10 @@ export class FakeSupplier {
     if (path === 'bars' && feed === 'iex') {
       return reply({ bars: Object.fromEntries(symbols.map((s) => [s, within(this.bars[s] ?? [])]).filter(([, b]) => b.length)), next_page_token: null });
     }
-    const one = path.match(/^([^/]+)\/trades$/);
-    if (one && feed === 'sip') {
-      const list = within(this.sip[one[1]] ?? []).sort((a, b) => Date.parse(b.t) - Date.parse(a.t)).slice(0, 1);
-      return reply({ symbol: one[1], trades: list.length ? list : null, next_page_token: null });
+    const one = path.match(/^([^/]+)\/bars$/);
+    if (one && feed === 'sip' && url.searchParams.get('timeframe') === '1Min' && url.searchParams.get('sort') === 'desc') {
+      const list = within(this.sip[one[1]] ?? []).sort((a, b) => Date.parse(b.t) - Date.parse(a.t)).slice(0, Number(url.searchParams.get('limit')));
+      return reply({ symbol: one[1], bars: list.length ? list : null, next_page_token: null });
     }
     throw new Error(`the fake supplier does not answer ${address}`);
   };

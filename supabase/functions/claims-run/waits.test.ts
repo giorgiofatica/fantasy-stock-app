@@ -549,9 +549,9 @@ Deno.test('the evening open pass does not hold the league: a busy claim fills in
 Deno.test('a fill records where its prices came from, and when', () => {
   const l = new League(budget(10_000)).holds('A', 'K', 50).claim('A', 'IX', 'K').claim('B', 'NVDA').placed();
   l.pass({ IX: 32, K: 50, NVDA: 180 }, {
-    facts: new Map<string, PriceFact>([['IX', { source: 'sip_trade', atMs: OPEN }], ['K', { source: 'midpoint', atMs: null }], ['NVDA', { source: 'bar_open', atMs: OPEN }]]),
+    facts: new Map<string, PriceFact>([['IX', { source: 'sip_bar_close', atMs: OPEN }], ['K', { source: 'midpoint', atMs: null }], ['NVDA', { source: 'bar_open', atMs: OPEN }]]),
   });
   const { position: _p, ...mine } = l.outcome('IX').detail;
-  assertEquals(mine, { price_source: 'sip_trade', priced_at: '2026-12-14T14:30:00.000Z', sell_price_source: 'midpoint', sell_priced_at: null });
+  assertEquals(mine, { price_source: 'sip_bar_close', priced_at: '2026-12-14T14:30:00.000Z', sell_price_source: 'midpoint', sell_priced_at: null });
   assertEquals(Object.keys(l.outcome('NVDA', 'B').detail).sort(), ['position', 'price_source', 'priced_at']);
 });
