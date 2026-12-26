@@ -349,12 +349,17 @@ A claim waits for one of three reasons. The commit stores the reason on the clai
         sells always waits.
      2. **Places.** The manager's open roster places are at least the number of earlier
         waiting claims with no sale.
-     3. **Slots**, in a league that has them. Every other stock the manager holds sits in
-        the slot it sat in. And the open slots that take any stock at any price (no price
-        range, no category) are at least the number of earlier waiting claims that need
-        one. A claim needs one unless it has a sale whose own slot has no price range and
-        takes the claimed stock's category. **A slot with a price range is never
-        "clearly"**, so in a price-tier league this step never says run.
+     3. **Slots**, in a league that has them. Every stock the manager holds has a
+        recorded slot: if any one's slot is derived (`unattributedHeldSymbols`), wait.
+        And the free capacity of the slots that take any stock at any price (no price
+        range, no category; capacity, since a slot can hold more than one stock) is at
+        least the number of earlier waiting claims that need one. **A claim needs one
+        unless its own sale's slot is itself any-price and any-category.** A sale from a
+        category slot does not exempt it, even when that slot would take the claimed
+        stock: the buy is first-fit by slot number (`decideBuySlot`), so it can land in
+        an any-slot with a lower number and leave its own slot behind. **A slot with a
+        price range is never "clearly"**, so in a price-tier league this step never says
+        run.
      4. **Budget league.** The cash left is at least twice the saved prices of all the
         earlier waiting claims' stocks, added together. No money is counted from those
         claims' own sales. A stock with no saved price: wait.
@@ -812,7 +817,10 @@ Hermetic Deno (`claims-run/plan.test.ts`, `run.test.ts`, `open-price.test.ts`, n
    `budget: two earlier waiting claims: the saved prices are added, and no money is counted from their sales`;
    `clearly room, slots: two open any-price slots, two claims with no sale: the second runs`;
    `slots: the open slot left for the first choice has a price range: waits`; `price tiers: never runs by step 3`;
-   `slots: the first choice is a swap whose own slot takes it at any price: it needs no open slot`;
+   `slots: the first choice is a swap out of an any-price, any-category slot: it needs no open slot`;
+   `slots Health (0), any (1), Tech (2, holding X); first choice sells X for a Tech stock, second choice a Health stock with
+   no sale; a later Health claim with no sale: WAITS` (first-fit puts the first choice in the any-slot; the Orchestrator's case);
+   `a held stock whose slot is derived, not recorded: step 3 waits`; `an any-slot with capacity two counts as two`;
    `category slots: an open slot of another category does not count`;
    `Equal stakes: two never-filled slots, two claims with no sale: the second runs and each is given one stake`;
    `the same sale never runs, however much room`;
@@ -1224,6 +1232,10 @@ lines against `validateTradeAdd` and tightened two toward waiting. Slots: the Or
 asked for "a slot of its own" for each earlier claim; counting open any-price, any-category
 slots is simpler and safe against first-fit, which can give an earlier claim a different
 slot than the one meant for it. Equal stakes: it asked for "the same money or more"; "the
-same" holds in whatever order the earlier claims fill, and "or more" would need that order. Found sound and unchanged: `decideTrade` is pure and can
+same" holds in whatever order the earlier claims fill, and "or more" would need that order.
+The Orchestrator then caught a hole in the Planner's count: a swap out of a CATEGORY slot
+was exempted from needing an any-slot, and first-fit can still put its buy in one. Only a
+swap out of an any-price, any-category slot is exempt now, capacity is counted, and a
+manager with any derived slot waits at step 3 (test 5 has its example by name). Found sound and unchanged: `decideTrade` is pure and can
 be replayed; no loops; the order of the reasons against the live-buy block; the database
 part.
