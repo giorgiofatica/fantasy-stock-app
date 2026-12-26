@@ -2,34 +2,21 @@
   "_comment": "GENERATED — do not hand-edit. Run node scripts/gen-architecture.mjs.",
   "schemaVersion": 1,
   "generated": {
-    "commit": "1e50823c05b4a4d3f28374608b2e2cb97a1150af",
-    "commitShort": "1e50823c",
+    "commit": "492aa093b3bfc2555d0bb8af53c1d5a3a48a9c77",
+    "commitShort": "492aa093",
     "commitMeaning": "The source state this map describes. The map is committed on top of it, so this is the PARENT of the commit containing this file.",
     "branch": "feat/claims-run-waits",
-    "dirty": true,
-    "dirtyPaths": [
-      {
-        "code": "M",
-        "path": "docs/architecture/db-snapshot.json"
-      },
-      {
-        "code": "A",
-        "path": "supabase/migrations/20270103000000_claims_wait_at_open.sql"
-      },
-      {
-        "code": "A",
-        "path": "supabase/migrations/20270103000001_schedule_claims_run_waiting.sql"
-      }
-    ],
-    "timestamp": "2026-12-26T02:28:18Z",
-    "sourceHash": "sha256:f877fd647b4b3e758e155e67b9d79b5555835d0a31c659cb684b4f4e482537bf",
+    "dirty": false,
+    "dirtyPaths": [],
+    "timestamp": "2026-12-26T02:55:13Z",
+    "sourceHash": "sha256:2aed453f4ea545f638d0ae6df61da76236ad57c210d2c8c863f600bb991f45ab",
     "command": "node scripts/gen-architecture.mjs",
     "generatorVersion": 1
   },
   "dbSnapshot": {
     "present": true,
     "capturedAt": "2026-12-26T01:14:47Z",
-    "ageHours": 1.2,
+    "ageHours": 1.7,
     "ageDays": 0.1,
     "staleAfterDays": 14,
     "stale": false,
@@ -956,7 +943,7 @@
           "price-rule.ts",
           "random_leagues.ts",
           "run.ts",
-          "sip-last-trade.ts"
+          "sip-bar-close.ts"
         ],
         "tests": [
           "contract.pglite.test.ts",
@@ -975,7 +962,7 @@
           "SB_SECRET_KEY_INTERNAL",
           "SUPABASE_URL"
         ],
-        "lines": 42
+        "lines": 43
       },
       "db": null,
       "declared": null,
@@ -988,7 +975,7 @@
       "kind": "edge-function",
       "source": {
         "path": "supabase/functions/claims-run/index.ts",
-        "line": 27
+        "line": 28
       }
     },
     {
@@ -19549,7 +19536,7 @@
       "payload": "https://data.alpaca.markets/v2",
       "callSites": [
         "supabase/functions/_shared/week-price.ts:70",
-        "supabase/functions/claims-run/current-price.ts:186",
+        "supabase/functions/claims-run/current-price.ts:203",
         "supabase/functions/claims-run/open-price.ts:31"
       ]
     },
@@ -37351,7 +37338,7 @@
   },
   "sourceIndex": {
     "edgeFunctions": [
-      "claims-run[current-price.ts,deps.ts,fake_supplier.ts,handler.ts,open-price.ts,own-claims.ts,plan.ts,price-rule.ts,random_leagues.ts,run.ts,sip-last-trade.ts]",
+      "claims-run[current-price.ts,deps.ts,fake_supplier.ts,handler.ts,open-price.ts,own-claims.ts,plan.ts,price-rule.ts,random_leagues.ts,run.ts,sip-bar-close.ts]",
       "delete-account[run.ts]",
       "draft-autopick-sweep[]",
       "draft-control[rules.ts]",
