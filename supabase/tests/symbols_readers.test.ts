@@ -219,6 +219,8 @@ const READERS: Record<string, 'caller' | 'service' | 'helper'> = {
   'supabase/functions/record-trade/preview-gate.ts': 'helper',
   // rank-top-movers (cron, no caller): reads the 500 largest with the client index.ts hands it.
   'supabase/functions/rank-top-movers/deps.ts': 'helper',
+  // claims-run (cron, no caller): last_price, only to judge "clearly room" (own-claims.ts), with the client index.ts hands it.
+  'supabase/functions/claims-run/deps.ts': 'helper',
 };
 
 function walk(dir: URL, out: string[] = []): string[] {

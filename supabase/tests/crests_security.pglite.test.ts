@@ -139,7 +139,7 @@ Deno.test({
     await t.step('another manager\'s collection is unreadable; the reveal pair is own-only', async () => {
       await q(`insert into crest_holdings (user_id, crest_id, source) values ($1, 'champion', 'award')`, [B]);
       const mine = await as('authenticated', A, () => q(`select crest_id, is_worn from public.get_my_crests()`));
-      assertEquals(mine.map((r: Row) => r.crest_id).sort(), ['first_draft', 'standard']);
+      assertEquals(mine.map((r: Row) => r.crest_id).sort(), ['first_draft', 'standard', 'standard_navy']);
       assert(mine.find((r: Row) => r.crest_id === 'first_draft').is_worn);
       await assertRejects(() => as('authenticated', A, () => q(`select * from crest_holdings`)), Error, 'permission denied');
       await assertRejects(() => as('anon', null, () => q(`select * from public.get_my_crests()`)), Error, 'permission denied');

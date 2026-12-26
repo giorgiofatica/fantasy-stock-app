@@ -2,8 +2,11 @@
 
 Written by the Planner, 2026-12-25. Code read at `origin/main` `5bc76647`.
 
-**Status: a look and a rule, not a go to build.** Giorgio sees the Crests screen drawn with
-both crests before anything is built.
+**Status: approved to build** (2026-12-25, about 3:10 PM PT: "Yes" to "Do you want me to
+start building the White and Navy crests now?"). The same afternoon he approved the Crests
+screen with both ("Looks good") and picked the brighter Navy edge in Dark ("Brighter
+esge"). All three are in `docs/PRODUCT_RULES.md`, Onboarding. This file was written before
+them, as a look and a rule.
 
 ## 1. What he ruled, and what he did not
 
@@ -15,7 +18,9 @@ keep the green?", he typed: "I think both should be offered. White or navy" (202
 |---|---|
 | Ruled | White and Navy are both offered. |
 | Read from it | The player picks one. Neither is earned. The green crest goes. |
-| The Orchestrator's default, told to him; he has not answered it | Everyone starts on White. People wearing the green crest now are on White. Navy sits beside White under Standard. |
+| Shown with the screen he approved, and not objected to; his words do not name it | Everyone starts on White. People wearing the green crest now are on White. |
+| Approved as drawn ("Looks good") | Navy sits beside White under Standard, and either is worn by tapping it and then Wear. |
+| Picked ("Brighter esge") | Navy's edge is brighter in Dark. |
 | The Planner's readings | Both are named Rookie, with the same line. The collection still counts 20 (21 with Recruiter). Changing between the two plays no reveal. |
 
 The two crests, as drawn on the board (`docs/design/screens/crest-bars-1225.jsx` on
@@ -24,7 +29,7 @@ The two crests, as drawn on the board (`docs/design/screens/crest-bars-1225.jsx`
 | | Shield | Two short bars | Tallest bar | Edge |
 |---|---|---|---|---|
 | White | `#FFFFFF` | `#505B72` | `#00708E` | `rgba(0,0,0,.28)`, as today |
-| Navy | `#060A1F` | `#98A8C5` | `#35EEFF` | `#58698C` |
+| Navy | `#060A1F` | `#98A8C5` | `#35EEFF` | `#58698C` in Light, `#98A8C5` in Dark |
 
 The bars keep the shape and place they have in the app today (`lib/crests/crestArt.ts`
 `STANDARD_BARS`).
@@ -99,14 +104,21 @@ that draws someone else's crest. Its one gain is in section 5.
 - `lib/crests/crestArt.ts` and `components/crests/CrestMark.tsx`: the standard crest's
   shield, bars and edge are looked up by crest id, with the two rows of section 1. The
   green constants go.
+  - **Navy's edge depends on the theme** (his pick on `#call-crest-edge`, 2026-12-25):
+    `#98A8C5` in Dark and `#58698C` in Light. So the edge is looked up by crest id and
+    theme, and `CrestMark` passes the theme in. Nothing else about either crest depends on
+    the theme.
 - `components/crests/CrestReveal.tsx:127` reads the first bar colour for the standard
   reveal. It takes White's.
 - `lib/crests/holdings.ts`: `heldCount` and `collectionTotal` count the standard pair once,
   so the count stays "N of 20". `standard_navy` is never offered to the reveal.
 - The Crests screen: two tiles under Standard. Wearing either goes through the existing
   sheet and `set_worn_crest`.
-- VoiceOver must tell the two tiles apart. The Planner's reading: "Rookie, White" and
-  "Rookie, Navy", his own two words. The Design Lead confirms it on the drawing.
+- VoiceOver must tell the two apart: "Rookie, White" and "Rookie, Navy" (the Planner's
+  reading, his own two words; confirmed by the Design Lead, 2026-12-25). It is spoken in
+  three places: the tile, the large worn crest at the top of the Crests screen, and the
+  name in the sheet. The name shown on screen stays "Rookie" in all three. The spoken words
+  are new, so they go to him in the next copy summary.
 - **If the app meets a server without the Navy row** (the migration not applied yet), the
   manager does not hold Navy. The app then hides the Navy tile, the way Recruiter is hidden
   until the server offers it. It never draws Navy as locked: it has no "what earns it" line.
@@ -138,7 +150,10 @@ The rule (Rules, Onboarding, "A crest is a shield (A)"): two shields differ by m
 colour, through the split of the field, the symbol, or light against dark.
 
 White and Navy have the same symbol and no split, so they differ by **light against dark**
-alone. Measured from the board's colours, as lightness contrast (1 to 1 is identical):
+alone. The shared symbol is an exception to "Every crest has its own icon" (Rules,
+Onboarding, 2026-11-25), recorded with the ruling: every other crest is told apart by its
+icon, and this pair by its shield. Measured from the board's colours, as lightness contrast
+(1 to 1 is identical):
 
 | Pair | Contrast |
 |---|---|
@@ -147,7 +162,7 @@ alone. Measured from the board's colours, as lightness contrast (1 to 1 is ident
 | Navy's bars on its shield | 8.2 to 1, and 13.8 to 1 for the tallest |
 | White's shield on the Light page | 1.1 to 1 |
 | Navy's shield on the Dark page | 1 to 1, the same colour |
-| Navy's edge on the Dark page | 3.6 to 1 |
+| Navy's edge on the Dark page | 8.2 to 1 (3.6 to 1 as first drawn) |
 
 - The pair passes: in grey one shield is white and the other near black.
 - Each crest blends into one theme's page and is held there by its edge and its bars.
@@ -158,8 +173,10 @@ alone. Measured from the board's colours, as lightness contrast (1 to 1 is ident
 - Against the 20 earned crests both stay distinct in grey: three bars, and no gold rim.
 
 For the build: a test holds the two shields at least 7 to 1 apart in lightness, so a later
-recolour cannot bring them together. The Design Lead checks the grey frame at the smallest
-size the app draws (20 pt) and inside the blue ring that marks "you".
+recolour cannot bring them together. The Design Lead checked the grey frame at the smallest
+size the app draws (20 pt) and inside the blue ring that marks "you", and it passed
+(2026-12-25, the Design Lead's account). With the brighter edge he picked (section 4),
+Navy's edge on the Dark page is 8.2 to 1, where the first drawing's was 3.6 to 1.
 
 ## 7. Tests
 
@@ -181,6 +198,8 @@ App (`apps/mobile/tests-deno/crests.test.ts`):
 - The count is "N of 20" whether the manager wears White or Navy.
 - `standard_navy` is never in the list of crests to reveal.
 - A manager without a Navy holding gets no Navy tile.
+- VoiceOver says "Rookie, White" or "Rookie, Navy" on the tile, on the large worn crest
+  and in the sheet, and the visible name is "Rookie" in each.
 - The lightness test of section 6.
 
 ## 8. Order, and Giorgio's steps
@@ -189,13 +208,17 @@ App (`apps/mobile/tests-deno/crests.test.ts`):
    check by data, not by the push's output:
    `select crest_id, count(*) from crest_holdings where crest_id in ('standard',
    'standard_navy') group by 1;` The two counts match.
-2. **The app**, after he has approved the Crests screen with both. It goes out in a build.
+2. **The app.** He approved the Crests screen with both on 2026-12-25. It goes out in a
+   build.
 
 The architecture map is regenerated in the first pull request
 (`node scripts/gen-architecture.mjs`), and the database snapshot re-captured after the push.
 
 ## 9. Still his
 
-- The Crests screen drawn with both tiles (the Design Lead).
-- Whether everyone starts on White. It stands as the Orchestrator's default unless he says
-  Navy.
+- Nothing holds the build.
+- The spoken words "Rookie, White" and "Rookie, Navy" have not been shown to him. They go
+  in the next copy summary.
+- Whether everyone starts on White was shown with the screen he approved and not objected
+  to. It is built that way. If he names Navy, it is one line in the signup trigger and no
+  data moves.

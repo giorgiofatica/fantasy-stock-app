@@ -46,6 +46,10 @@ interface World {
   categories: Record<string, string>;
   window: 'open' | 'closed' | 'error' | 'unknown';
   hold: boolean;
+  /** claims_trade_hold's `waiting`: a claim that waits for a price is ahead of the buy or the sale. */
+  waiting?: 'buy' | 'sale';
+  /** The caller's watchlist in the league (get_league_watchlist). */
+  saved?: string[];
   member: boolean;
   limited: boolean;
   /** PostgREST answers these tables or rpcs with an error. */
@@ -54,6 +58,8 @@ interface World {
   swap: Array<{ status?: number; body: unknown }>;
   /** Runs when record_swap is called: what moved in the meantime. */
   onSwap?: (w: World) => void;
+  /** The wall clock the request starts at (absent: the real one). */
+  now?: string;
   /** The clock jumps this far once a price has been fetched. */
   jumpMs: number;
   /** The schedule trading_window_status names (prod today: `regular`). */
@@ -82,7 +88,8 @@ interface Seen { method: string; path: string; apikey: string | null; authorizat
 function install(w: World, seen: Seen[]): () => void {
   const original = globalThis.fetch;
   const RealDate = globalThis.Date;
-  let shift = 0;
+  const base = w.now ? RealDate.parse(w.now) - RealDate.now() : 0;
+  let shift = base;
   // deno-lint-ignore no-explicit-any
   (globalThis as any).Date = class extends RealDate {
     // deno-lint-ignore no-explicit-any
@@ -110,7 +117,7 @@ function install(w: World, seen: Seen[]): () => void {
     if (url.hostname === 'data.alpaca.markets') {
       const symbol = url.pathname.split('/')[3];
       note(`alpaca/${symbol}`);
-      shift = w.jumpMs;
+      shift = base + w.jumpMs;
       if (w.vendor) {
         const n = (vendorCalls[symbol] = (vendorCalls[symbol] ?? 0) + 1);
         const a = w.vendor(symbol, url.pathname.split('/').slice(4).join('/'), url.searchParams.get('feed'), n);
@@ -146,7 +153,8 @@ function install(w: World, seen: Seen[]): () => void {
           session_open_at: new RealDate(at - 3_600_000).toISOString(), session_close_at: new RealDate(at + 3_600_000).toISOString(),
         }]);
       }
-      case 'rpc/claims_hold_active': return json(w.hold);
+      case 'rpc/get_league_watchlist': return json((w.saved ?? []).map((x) => ({ symbol: x })));
+      case 'rpc/claims_trade_hold': return json({ hold: w.hold, waiting: w.waiting ?? null });
       case 'rpc/record_trade_atomic':
         return json({ ok: true, trade: { id: 'new-trade', symbol: s.args!.p_symbol, action: s.args!.p_action, price: s.args!.p_price } });
       case 'rpc/record_swap': {
@@ -160,7 +168,12 @@ function install(w: World, seen: Seen[]): () => void {
       case 'drafts': return list(w.drafts);
       case 'trades': return list(w.trades);
       case 'league_draft_slots': return list(w.slots);
-      case 'symbols': return one({ symbol, is_draftable: !w.undraftable.includes(symbol), gics_industry: null });
+      case 'symbols':
+        // The list preview's gate asks for several at once (`in.(...)`); everything else names one.
+        if ((q.get('symbol') ?? '').startsWith('in.')) {
+          return list(q.get('symbol')!.slice(4, -1).split(',').map((x) => x.replaceAll('"', '')).map((x) => ({ symbol: x, is_draftable: !w.undraftable.includes(x) })));
+        }
+        return one({ symbol, is_draftable: !w.undraftable.includes(symbol), gics_industry: null });
       case 'symbol_category_overrides': return list(w.categories[symbol] ? [{ symbol, category_id: w.categories[symbol] }] : []);
       case 'category_rules': return one(null);
       // The trading day's regular session (price spec section 4). 12-17's is long past whenever this runs.
@@ -345,7 +358,7 @@ Deno.test({ name: 'swap: the market closes while the prices are read: refused, n
 
 // ---- 5. a buy and a sell are what they were ---------------------------------------------------------
 Deno.test({ name: 'a buy and a sell: reply, reads and write exactly as before the swap', ...opts, async fn() {
-  const GATE = ['rpc/check_and_bump_rate_limit', 'rpc/check_and_bump_rate_limit', 'rpc/trading_window_status', 'leagues', 'matchups', 'league_members', 'rpc/claims_hold_active'];
+  const GATE = ['rpc/check_and_bump_rate_limit', 'rpc/check_and_bump_rate_limit', 'rpc/trading_window_status', 'leagues', 'matchups', 'league_members', 'rpc/claims_trade_hold'];
   const buy = await call(world({ drafts: [TSLA] }), BUY);
   assertEquals(buy.text, '{"ok":true,"trade":{"id":"new-trade","symbol":"AAPL","action":"buy","price":150},"price_source":"trade.p"}');
   assertEquals(paths(buy), [...GATE, 'drafts', 'trades', 'league_draft_slots', 'alpaca/AAPL', 'symbols', 'rpc/record_trade_atomic']);
@@ -365,6 +378,22 @@ Deno.test({ name: 'a buy and a sell: reply, reads and write exactly as before th
   });
   const full = await call(world(), BUY);
   assertEquals(full.text, '{"ok":false,"reason":"roster_full"}', 'no room is still no room for a plain buy');
+}});
+
+// The call site: which leg of the request reaches claims_trade_hold as the buy and which as the sale
+// (a sale sent as the buy leg would refuse the wrong trades and let the claimant sell a locked stock).
+Deno.test({ name: 'claims block: each trade sends its own legs and user, and a refusal writes nothing', ...opts, async fn() {
+  const cases: Array<[unknown, string | null, string | null]> = [
+    [BUY, 'AAPL', null],
+    [{ action: 'sell', league_id: L, symbol: 'nvda', sell_symbol: 'AAPL' }, null, 'NVDA'],
+    [SWAP, 'AAPL', 'NVDA'],
+  ];
+  for (const [body, buy, sell] of cases) {
+    const r = await call(world({ waiting: 'sale' }), body);
+    assertEquals([r.status, r.body], [200, { ok: false, reason: 'claim_locked' }]);
+    assertEquals(r.seen.find((x) => x.path === 'rpc/claims_trade_hold')!.args, { p_league_id: L, p_user_id: U, p_buy_symbol: buy, p_sell_symbol: sell });
+    assertEquals([writes(r), paths(r).filter((p) => p.startsWith('alpaca/'))], [[], []]);
+  }
 }});
 
 // ---- 6. the price state (price spec sections 4 and 5) with another schedule in force -------------
@@ -427,4 +456,157 @@ Deno.test({ name: 'price state: a preview naming a stock carries price_state out
   const reg = await call(world(), { action: 'preview', league_id: L, symbol: 'AAPL' });
   assert(!('price_state' in reg.body));
   assertEquals(paths(reg).filter((x) => x.startsWith('alpaca/')), []);
+}});
+
+// ---- 7. a claim waiting for a price (claims-hold.ts) ---------------------------------------------
+// The claim must not be visible through any refusal: answered early, a swap of a stock the caller does
+// not hold, or a buy with a full roster, would tell anyone for free whether a stock is claimed.
+
+/** Every symbol of `quotes` live with a two-sided quote; a null one has nothing anywhere. */
+const liveFrom = (quotes: World['quotes'], staleFrom = Infinity, at?: string) => (symbol: string, endpoint: string, _feed: string | null, n: number) => {
+  const p = quotes[symbol];
+  if (p == null) return { status: 403, body: { message: 'subscription does not permit' } };
+  if (endpoint === 'quotes/latest') return twoSided(p - 0.01, p + 0.01, n >= staleFrom ? HOURS_AGO : at ?? fresh());
+  if (endpoint === 'trades/latest') return lastTrade(p, HOURS_AGO);
+  if (endpoint === 'trades') return { status: 200, body: { trades: [] } };
+  return { status: 200, body: { bars: [] } };
+};
+const UNDER = ['regular', 'extended'] as const;
+const underRule = (schedule: typeof UNDER[number], over: Partial<World>, staleFrom?: number): World => {
+  const w = world(over);
+  return schedule === 'regular' ? w : { ...w, schedule, vendor: liveFrom(w.quotes, staleFrom) };
+};
+const reasonOf = (r: Result) => r.body.ok === true ? 'ok' : r.body.reason;
+
+Deno.test({ name: 'claims block: every refusal of a buy or a swap is byte for byte the unclaimed stock\'s own', ...opts, async fn() {
+  const MSFT = { id: 'd3', user_id: U, symbol: 'MSFT', entry_price: 10, quantity: 1, pick_number: 3, slot_id: null };
+  const CAT = { id: 's-cat', slot_index: 0, slot_count: 1, price_min: null, price_max: null, category_id: TECH };
+  const fixed = { ...world().league!, stake_mode: 'fixed_notional', notional_per_slot: 1000 };
+  const sold = { ...world().quotes };
+  const cases: Array<[string, Partial<World>, unknown, string]> = [
+    ['not owned', {}, { ...SWAP, sell_symbol: 'TSLA' }, 'not_owned'],
+    ['not draftable, buy', { drafts: [TSLA], undraftable: ['AAPL'] }, BUY, 'not_draftable'],
+    ['not draftable, swap', { undraftable: ['AAPL'] }, SWAP, 'not_draftable'],
+    ['roster full, buy', {}, BUY, 'roster_full'],
+    ['roster full, swap', { drafts: [NVDA_HI, TSLA, MSFT] }, SWAP, 'roster_full'],
+    ['no slot, buy', { slots: [CAT], drafts: [TSLA], league: { ...world().league, stake_mode: 'price_tiers' } }, BUY, 'no_eligible_slot'],
+    ['no slot, swap', { slots: [CAT], drafts: [{ ...NVDA_HI, slot_id: 's-cat' }], league: { ...world().league, stake_mode: 'price_tiers' } }, SWAP, 'no_eligible_slot'],
+    ['over budget, buy', { drafts: [TSLA], quotes: { ...sold, AAPL: 5000 } }, BUY, 'over_budget'],
+    ['over budget, swap', { quotes: { ...sold, AAPL: 5000 } }, SWAP, 'over_budget'],
+    ['no proceeds', { league: fixed, drafts: [TSLA] }, BUY, 'no_proceeds'],
+    ['proceeds unavailable', { league: fixed, drafts: [TSLA] }, { ...BUY, sold_trade_id: 'nope' }, 'proceeds_unavailable'],
+    ['symbol owned, buy', {}, { ...BUY, symbol: 'TSLA' }, 'symbol_owned'],
+    ['symbol owned, swap', {}, { ...SWAP, symbol: 'TSLA' }, 'symbol_owned'],
+    ['market closed at the gate, buy', { window: 'closed' }, BUY, 'market_closed'],
+    ['market closed while pricing, buy', { drafts: [TSLA], jumpMs: 2 * 3_600_000 }, BUY, 'market_closed'],
+    ['market closed while pricing, swap', { jumpMs: 2 * 3_600_000 }, SWAP, 'market_closed'],
+    ['no price, buy', { drafts: [TSLA], quotes: { ...sold, AAPL: null } }, BUY, 'no_price'],
+    ['no price, swap', { quotes: { ...sold, AAPL: null } }, SWAP, 'no_price'],
+    ['no price for the sale', { quotes: { ...sold, NVDA: null } }, SWAP, 'no_price'],
+    ['claims being processed', { hold: true }, SWAP, 'claims_processing'],
+  ];
+  for (const schedule of UNDER) {
+    for (const [name, over, body, reason] of cases) {
+      const why = `${schedule}: ${name}`;
+      const free = await call(underRule(schedule, over), body);
+      const claimed = await call(underRule(schedule, { ...over, waiting: 'buy' }), body);
+      // Under extended a stock with no data may answer as waiting; what matters is that the two agree.
+      if (!(schedule === 'extended' && reason === 'no_price')) assertEquals(reasonOf(free), reason, why);
+      assert(reasonOf(free) !== 'ok', why);
+      assertEquals([claimed.status, claimed.text], [free.status, free.text], why);
+      assertEquals([writes(claimed), writes(free)], [[], []], why);
+    }
+  }
+  // The price gone at the re-read right before the write (only a schedule that re-reads).
+  for (const [body, over] of [[BUY, { drafts: [TSLA] }], [SWAP, {}]] as Array<[unknown, Partial<World>]>) {
+    const free = await call(underRule('extended', over, 2), body);
+    const claimed = await call(underRule('extended', { ...over, waiting: 'buy' }, 2), body);
+    assertEquals(reasonOf(free), 'no_live_price');
+    assertEquals([claimed.status, claimed.text, writes(claimed)], [free.status, free.text, []]);
+  }
+}});
+
+Deno.test({ name: 'claims block: an otherwise valid buy and swap are refused with no write, as a stock with no price under that rule', ...opts, async fn() {
+  for (const schedule of UNDER) {
+    for (const [body, over] of [[BUY, { drafts: [TSLA] }], [SWAP, {}]] as Array<[unknown, Partial<World>]>) {
+      const free = await call(underRule(schedule, over), body);
+      assertEquals([reasonOf(free), writes(free).length], ['ok', 1], `${schedule}: the control trade goes through`);
+      const r = await call(underRule(schedule, { ...over, waiting: 'buy' }), body);
+      assertEquals(writes(r), [], schedule);
+      assertEquals([r.status, r.body], [200, schedule === 'regular'
+        ? { ok: false, reason: 'no_price', symbol: 'AAPL' }
+        : { ok: false, reason: 'no_live_price', symbol: 'AAPL', last_trade_at: null }], schedule);
+      // Everything a buy reads was read first: the claim is answered in place of the write.
+      assertEquals(paths(r), paths(free).filter((p) => p !== 'rpc/record_swap' && p !== 'rpc/record_trade_atomic'), schedule);
+      assert(!/claim/i.test(r.logs), 'the log names no claim');
+    }
+  }
+}});
+
+// A preview is free, so it must never show the block: single, list and price_state alike.
+Deno.test({ name: 'claims block: no preview asks about claims or differs with a claim waiting (single, list, price_state)', ...opts, async fn() {
+  const bodies: Array<[string, Json]> = [
+    ['single', { action: 'preview', league_id: L, symbol: 'AAPL', price: 150 }],
+    ['single, waiting stock', { action: 'preview', league_id: L, symbol: 'NVDA', price: 950 }],
+    ['single with budget fit', { action: 'preview', league_id: L, symbol: 'AAPL', price: 150, budget_fit: true }],
+    ['list', { action: 'preview', league_id: L, rows: [{ symbol: 'AAPL', price: 150 }, { symbol: 'MSFT', price: 10 }] }],
+  ];
+  for (const schedule of UNDER) {
+    // One quote time for both calls, so the replies (as_of included) are compared whole.
+    const at = fresh();
+    for (const [name, body] of bodies) {
+      for (const over of [{ saved: ['AAPL', 'MSFT'] }, { saved: ['AAPL'], drafts: [TSLA] }] as Array<Partial<World>>) {
+        const w = (more: Partial<World>) => {
+          // A slotted league: a slot-less one answers every list row null.
+          const slot = { id: 's1', slot_index: 0, slot_count: 2, price_min: null, price_max: null, category_id: null };
+          const base = underRule(schedule, { slots: [slot], league: { ...world().league, stake_mode: 'price_tiers' }, ...over, ...more });
+          // NVDA has only an old trade (waiting); the rest are live.
+          const live = liveFrom(base.quotes, Infinity, at);
+          return schedule === 'regular' ? base : { ...base, vendor: ((sym, ep, feed, n) => sym === 'NVDA' ? vendor()(sym, ep, feed, n) : live(sym, ep, feed, n)) as World['vendor'] };
+        };
+        const why = `${schedule}: ${name}`;
+        const free = await call(w({}), body);
+        const claimed = await call(w({ waiting: 'buy' }), body);
+        assertEquals(free.status, 200, why);
+        assertEquals([claimed.status, claimed.text], [free.status, free.text], why);
+        assertEquals([...paths(claimed), ...paths(free)].filter((p) => p === 'rpc/claims_trade_hold'), [], why);
+        assertEquals([writes(claimed), writes(free)], [[], []], why);
+        if (name === 'list') assert((free.body.rows as unknown[])[0] !== null, `${why}: the saved row is answered`);
+        else if (schedule === 'extended') assert('price_state' in free.body, why);
+      }
+    }
+  }
+}});
+
+Deno.test({ name: 'claims block: a sale is unaffected by a claimed buy', ...opts, async fn() {
+  for (const schedule of UNDER) {
+    const sell = { action: 'sell', league_id: L, symbol: 'NVDA' };
+    const free = await call(underRule(schedule, {}), sell);
+    const claimed = await call(underRule(schedule, { waiting: 'buy' }), sell);
+    assertEquals([reasonOf(free), writes(free).length], ['ok', 1]);
+    assertEquals([claimed.status, claimed.text, writes(claimed)], [free.status, free.text, writes(free)], schedule);
+  }
+}});
+
+// The reason follows the PRICE RULE at the moment of the refusal, not the schedule in force: inside the
+// regular hours `extended` prices by `regular`, where no real read answers no_live_price. The fake's
+// session is 2026-12-17, 9:30 to 16:00 ET (14:30Z to 21:00Z).
+Deno.test({ name: 'claims block: the reason follows the price rule at the refusal, across 9:30 and 4:00 too', ...opts, async fn() {
+  const cases: Array<[string, 'regular' | 'extended', string, number, 'no_price' | 'no_live_price']> = [
+    ['regular schedule', 'regular', '2026-12-17T17:00:00Z', 0, 'no_price'],
+    ['extended inside the regular hours', 'extended', '2026-12-17T17:00:00Z', 0, 'no_price'],
+    ['extended before them', 'extended', '2026-12-17T13:00:00Z', 0, 'no_live_price'],
+    ['extended after them', 'extended', '2026-12-17T22:00:00Z', 0, 'no_live_price'],
+    ['starts before 9:30, refused after', 'extended', '2026-12-17T14:29:58Z', 4000, 'no_price'],
+    ['starts before 4:00, refused after', 'extended', '2026-12-17T20:59:58Z', 4000, 'no_live_price'],
+  ];
+  for (const [name, schedule, now, jumpMs, reason] of cases) {
+    for (const [body, over] of [[BUY, { drafts: [TSLA] }], [SWAP, {}]] as Array<[unknown, Partial<World>]>) {
+      const w = (more: Partial<World>) => underRule(schedule, { ...over, now, jumpMs, ...more });
+      const control = await call(w({}), body);
+      assertEquals(reasonOf(control), 'ok', `${name}: the control trade goes through`);
+      const r = await call(w({ waiting: 'buy' }), body);
+      assertEquals([reasonOf(r), writes(r)], [reason, []], name);
+    }
+  }
 }});

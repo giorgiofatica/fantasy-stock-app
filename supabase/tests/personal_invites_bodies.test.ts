@@ -285,12 +285,17 @@ for (const r of RECREATED) {
   });
 }
 
-Deno.test(`${MINE}: each source is the newest definition before this file, and this file is the newest`, async () => {
+// Later files that re-create one of these again, on purpose. 20270102000000 (Navy crest) changes only the
+// sweep's step 2; crests_standard_navy.pglite.test.ts diffs its body against this file's.
+const LATER: Record<string, string[]> = { crest_award_sweep: ['20270102000000_standard_crest_navy.sql'] };
+
+Deno.test(`${MINE}: each source is the newest definition before this file, and only the listed files are later`, async () => {
   const files = await migrationFiles();
   for (const r of RECREATED) {
     const re = new RegExp('create or replace function (public\\.)?' + r.fn + '\\(');
     const definers: string[] = [];
     for (const f of files) if (re.test(await readMigration(f))) definers.push(f);
-    assertEquals(definers.slice(-2), [r.source, MINE], r.fn);
+    const at = definers.indexOf(MINE);
+    assertEquals(definers.slice(at - 1), [r.source, MINE, ...(LATER[r.fn] ?? [])], r.fn);
   }
 });

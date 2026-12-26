@@ -715,7 +715,8 @@ Deno.test({
         (await as('authenticated', A, () => one(`select public.crests_awardable() r`))).r as string[];
       const before = await awardable();
       assertFalse(before.includes('friend_joined'), 'before the switch');
-      assertEquals(before.length, 20, 'the other twenty');
+      assertEquals(before.length, 21, 'the other twenty, and Navy (20270102000000)');
+      assert(before.includes('standard_navy'));
       assertEquals(before, (await q(`select id from crests where awardable order by sort, id`)).map((x: Row) => x.id),
         'ids only, in catalogue order');
       // Identical for every caller: the catalogue is not per-user.
@@ -727,7 +728,7 @@ Deno.test({
       await h.db.exec(sw);
       const after = await awardable();
       assert(after.includes('friend_joined'), 'after the switch');
-      assertEquals(after.length, 21);
+      assertEquals(after.length, 22);
       await q(`update crests set awardable = false where id = 'friend_joined'`);
       assertEquals(await awardable(), before, 'and back');
     });

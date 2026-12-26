@@ -2,7 +2,9 @@
 // the hermetic tests in plan.test.ts drive it directly.
 //
 // Plans: docs/plans/2026-10-08-trading-window-and-watchlist.md ("The run (9:30 ET)", "What can go
-// wrong at the open") as changed by docs/plans/2026-11-18-stocks-tab.md part 3.
+// wrong at the open") as changed by docs/plans/2026-11-18-stocks-tab.md part 3, and
+// docs/plans/2026-12-18-claims-wait-at-regular-open-plan.md: a claim waits for a price, it never ends for
+// the want of one.
 //
 // THE RULES IT APPLIES, and where each comes from:
 //   * Order (point 9 of the plan's "Settled during the build", binding): a LIVE queue. Each time,
@@ -27,13 +29,19 @@
 //   * A claim funded by a sale plans the sale first, then the buy on the ledger with the sale in it,
 //     naming that sale as the buy's proceeds (fixed_notional). If either is refused, NEITHER is
 //     planned: the sale never happens without its buy.
-//   * Prices are the run's opening prices (deps.ts: today's bar open, else an in-session trade or
-//     sane midpoint; both the buy and the sale), rounded to cents ONCE, as record-trade rounds a fill
-//     (trades.price is NUMERIC(10,2)). A symbol with no price: the league WAITS (defer) until
-//     PRICE_WAIT_MS after the open (the wait is shared); then THAT claim fails no_price and the rest
-//     proceed (outcomes are per claim). Never a guess.
-//   * A claim due on an EARLIER day that is still pending (the run never ran that day): onMissedDay
-//     (today: fails missed_run, never carried silently into a later day at a later price).
+//   * Prices are the pass's (run.ts), rounded to cents ONCE, as record-trade rounds a fill
+//     (trades.price is NUMERIC(10,2)). In the 9:30 opening a missing price first holds the whole league
+//     for a few minutes (onMissingPrice 'defer'). After that, and in every other pass, only THAT claim
+//     waits and the rest proceed. A failed read waits too; never a guess.
+//   * WHO WAITS (plan section 2.4), one reason each, tested in this order: 'own_claim' (an earlier claim
+//     of the same manager waits, and this one is not shown to leave it what it may need: own-claims.ts),
+//     'claim_ahead' (a manager ahead claimed the same stock and that claim waits for a price), 'price'
+//     (one of its two stocks has none). Only 'price' keeps live buyers and managers behind off a stock.
+//   * ENDINGS COME BEFORE REASONS: refused by the league, void, lost, and the three endings no price can
+//     change (ENDS_AT_ANY_PRICE), even with no price and even behind a waiting claim. And, with no
+//     earlier claim of the manager waiting, three more: a stock no free slot takes, at its price or, with
+//     none yet, because every free slot is of another category; and for a claim with no sale, a full
+//     roster or no money in line (NO_SALE_ENDS).
 //   * The league gate (draft done, season not over by flag or by date: record-trade/gate.ts) fails
 //     every due claim with that reason.
 // Placeholder ids ('ref:<n>') stand for the rows the plan will insert; commit_claims_run maps them
@@ -45,26 +53,21 @@ import {
   expectationFor,
   type LeagueRow,
   type LedgerState,
+  type SlotBody,
   type SlotRow,
   slotBody,
   slotsFromRows,
 } from '../record-trade/commit.ts';
 import { type TradeRow } from '../_shared/draft-validation.ts';
 import { tradeRefusalReason } from '../record-trade/gate.ts';
+import type { PriceFact, WaitDetail } from './current-price.ts';
+import { onOwnEarlierClaimsWaiting } from './own-claims.ts';
+import type { Pass, PriceRule } from './price-rule.ts';
 
-/** How long after the open a league waits for a missing price before failing it as no_price. */
+/** How long after the 9:30 open the whole league waits for a missing opening price. */
 export const PRICE_WAIT_MS = 3 * 60_000;
 /** The hold on live trading lifts this long after the open (claims_hold_active, SQL). */
 export const HOLD_MS = 10 * 60_000;
-
-// ---------------------------------------------------------------------------------------------
-// THE THREE FAILURE SEAMS. Giorgio's rule is coming (2026-11-23, via the Orchestrator): these three
-// failures "really cannot be happening", each will gain an automatic fix. Each lives in ONE function,
-// so the change is one place each:
-//   1. onMissingPrice      a claimed or sold stock has no in-session price yet (here)
-//   2. onMissedDay         a claim whose day passed with no run (here)
-//   3. readClaimDraftability  the is_draftable read the not_draftable test runs on (deps.ts)
-// ---------------------------------------------------------------------------------------------
 
 /**
  * WHICH OF A MANAGER'S CLAIMS GOES FIRST, in ONE place: a comparator over one manager's claims
@@ -79,23 +82,25 @@ export function managerClaimOrder(a: ClaimRow, b: ClaimRow): number {
 }
 
 /**
- * SEAM 1: what a claim does while a stock it needs has no price. 'wait' holds the league's run
- * (the wait is shared); 'fail' fails THAT claim no_price and the rest proceed (outcomes are per
- * claim, plan point 9). A failed price REQUEST (not "no price") waits for the whole hold.
+ * What a missing price does. 'defer': the whole league waits for its opening price, so nothing is
+ * committed yet. Only in the 9:30 opening, for PRICE_WAIT_MS (the hold's length if the READ failed).
+ * 'wait': that claim waits, and the rest of the league is processed now.
  */
-export function onMissingPrice(a: { nowMs: number; sessionOpenMs: number; requestFailed: boolean }): 'wait' | 'fail' {
-  const waitMs = a.requestFailed ? HOLD_MS : PRICE_WAIT_MS;
-  return a.nowMs < a.sessionOpenMs + waitMs ? 'wait' : 'fail';
+export function onMissingPrice(a: { pass: Pass; rule: PriceRule; nowMs: number; openMs: number; requestFailed: boolean }): 'defer' | 'wait' {
+  if (a.pass !== 'open' || a.rule !== 'opening_print') return 'wait';
+  return a.nowMs < a.openMs + (a.requestFailed ? HOLD_MS : PRICE_WAIT_MS) ? 'defer' : 'wait';
 }
 
 /**
- * SEAM 2: a claim due on an EARLIER day, still pending (its day passed with no run). Today: it fails
- * missed_run and is never carried into a later open at a later price (plan point 9).
- * commit_claims_run does not second-guess this outcome: the rule lives here only.
+ * The endings no price can change: the sale stock is not held, the stock left the league's list, someone
+ * owns it. A claim with no price is tried at a stand-in price for these (and for the ones planLeague adds
+ * when no earlier claim of the manager waits); any other answer at a stand-in price is ignored, and the
+ * stand-in is never written anywhere.
  */
-export function onMissedDay(c: ClaimRow): CommitOutcome {
-  return { claim_id: c.id, status: 'failed', reason: 'missed_run', detail: { due_date: c.run_date } };
-}
+const ENDS_AT_ANY_PRICE = { sell: ['not_owned'], buy: ['not_draftable', 'symbol_owned'] };
+/** Of a claim with NO sale: no place on the roster; in Equal stakes, no unspent sale and no never-filled slot. */
+const NO_SALE_ENDS = ['roster_full', 'no_proceeds'];
+const STAND_IN_PRICE = 1;
 
 export interface ClaimRow {
   id: string;
@@ -107,6 +112,9 @@ export interface ClaimRow {
   placed_at: string;
   /** The claim's place in its manager's own list, 1..5 (claims.claim_order). */
   claim_order: number;
+  /** 'waiting': a pass of this day left it waiting. Absent from a claims_run_state before 20270103000000. */
+  stage?: 'queued' | 'waiting';
+  waiting_since?: string | null;
 }
 
 export interface OrderRow {
@@ -115,7 +123,13 @@ export interface OrderRow {
 }
 
 export interface PlanInput {
+  /** The trading day. Every claim given is due: one left on an earlier day by a failed move is not ended for it. */
   runDate: string;
+  /** Absent: the open pass. */
+  pass?: Pass;
+  /** Which rule priced `prices` (price-rule.ts). Absent: the opening print. */
+  rule?: PriceRule;
+  /** The window's opening instant. */
   sessionOpenMs: number;
   nowMs: number;
   league: LeagueRow;
@@ -126,10 +140,14 @@ export interface PlanInput {
   slots: SlotRow[];
   claims: ClaimRow[];
   order: OrderRow[];
-  /** symbol -> opening price (unrounded). A symbol absent here has no price. */
+  /** symbol -> the pass's price (unrounded). A symbol absent here has no price. */
   prices: Map<string, number>;
+  /** symbol -> where its price came from, recorded on a fill. */
+  facts?: Map<string, PriceFact>;
   /** Symbols whose price REQUEST failed (not "no price"): they wait longer (onMissingPrice). */
   fetchFailed?: Set<string>;
+  /** symbols.last_price of the claimed stocks, in a budget league: own-claims.ts's one margin. Never a fill's price. */
+  savedPrices?: ReadonlyMap<string, number>;
   /** symbols.is_draftable for every claimed symbol (absent or false = not draftable). */
   draftable: Set<string>;
   /** Category eligibility per claimed symbol (category-slot leagues; else empty). */
@@ -157,14 +175,23 @@ export interface CommitStep {
   slots: SlotRow[] | null;
 }
 
+export type WaitReason = 'price' | 'claim_ahead' | 'own_claim';
+
 export interface CommitOutcome {
   claim_id: string;
-  status: 'won' | 'lost' | 'failed' | 'void';
+  status: 'won' | 'lost' | 'failed' | 'void' | 'wait';
   reason: string | null;
+  /** 'wait' only: claims.wait_reason. */
+  why?: WaitReason;
   detail: Record<string, unknown>;
 }
 
 export interface CommitPlan {
+  /** run.ts adds these three. `pass`: absent is the open pass. A wait pass must say the other two: were its
+   *  reads bad, and what is left for the next pass. */
+  pass?: Pass;
+  bad_pass?: boolean;
+  wait_detail?: WaitDetail;
   claim_ids: string[];
   /** Every pending claim's place in its manager's order as read: commit_claims_run compares it exactly. */
   claim_orders: Record<string, number>;
@@ -184,47 +211,130 @@ function reasonOf(body: Record<string, unknown>): string {
   return typeof body.reason === 'string' ? body.reason : 'unhandled';
 }
 
+/** What simulateClaim reads besides the claim, the ledger and the prices: PlanInput's own fields. */
+export type SimContext =
+  & Pick<PlanInput, 'league' | 'picks' | 'slots' | 'draftable' | 'eligibility' | 'heldEligibility'>
+  & { /** created_at of the rows it stands in for. */ createdAt: string };
+
+export type SimResult =
+  /** The sale (if the claim names one), then the buy; and the ledger with both in it. */
+  | { ok: true; steps: CommitStep[]; trades: TradeRow[]; refN: number }
+  /** The buy path's own refusal of one leg. Neither leg happens. */
+  | { ok: false; leg: 'sell' | 'buy'; reason: string; detail: Record<string, unknown>; refN: number };
+
+/**
+ * One claim tried on one ledger at the given prices: its sale, then its buy, each decided by the buy
+ * path's own code (decideTrade). PURE: `trades` is not changed. The stand-in rows are named
+ * 'ref:<n>', counting on from `refN`; the last number used comes back (a sale whose buy is then
+ * refused uses one).
+ */
+export function simulateClaim(
+  ctx: SimContext, c: ClaimRow, trades: TradeRow[], prices: ReadonlyMap<string, number>, refN = 0,
+): SimResult {
+  const stateWith = (t: TradeRow[], buy: boolean): LedgerState => ({
+    league: ctx.league,
+    picks: ctx.picks,
+    trades: t,
+    slots: buy ? ctx.slots : null,
+    eligibleCategories: buy ? (ctx.eligibility.get(c.symbol) ?? new Set()) : new Set(),
+    heldEligibility: ctx.heldEligibility,
+  });
+  const steps: CommitStep[] = [];
+  let working = trades;
+  let saleRef: string | undefined;
+
+  if (c.sell_symbol) {
+    const price = round2(Number(prices.get(c.sell_symbol)));
+    const state = stateWith(working, false);
+    const d = decideTrade({ action: 'sell', userId: c.user_id, symbol: c.sell_symbol, price, isDraftable: true }, state);
+    if (!d.ok) return { ok: false, leg: 'sell', reason: reasonOf(d.reply.body), detail: { sell_symbol: c.sell_symbol }, refN };
+    saleRef = `ref:${++refN}`;
+    const exp: Expectation = expectationFor(state);
+    const total = round2(price * d.value.quantity);
+    steps.push({
+      ref: saleRef, claim_id: c.id, action: 'sell', quantity: d.value.quantity, price,
+      total_value: total, funded_by: null, slot_id: null,
+      seen_trade_ids: exp.seenTradeIds, seen_draft_ids: exp.seenDraftIds, rules: null, slots: null,
+    });
+    working = [...working, {
+      id: saleRef, user_id: c.user_id, symbol: c.sell_symbol, action: 'sell', quantity: d.value.quantity,
+      price, total_value: total, created_at: ctx.createdAt, funded_by_trade_id: null, slot_id: null,
+    }];
+  }
+
+  const price = round2(Number(prices.get(c.symbol)));
+  const state = stateWith(working, true);
+  const d = decideTrade({
+    action: 'buy', userId: c.user_id, symbol: c.symbol, price,
+    isDraftable: ctx.draftable.has(c.symbol),
+    // fixed_notional: the buy reinvests THIS claim's sale. Other stake modes ignore it.
+    soldTradeId: saleRef,
+  }, state);
+  if (!d.ok) {
+    const body = d.reply.body;
+    const detail: Record<string, unknown> = { price };
+    if (Array.isArray(body.open_slots)) detail.open_slots = body.open_slots;
+    return { ok: false, leg: 'buy', reason: reasonOf(body), detail, refN };
+  }
+  const buyRef = `ref:${++refN}`;
+  const exp = expectationFor(state);
+  const total = round2(price * d.value.quantity);
+  steps.push({
+    ref: buyRef, claim_id: c.id, action: 'buy', quantity: d.value.quantity, price,
+    total_value: total, funded_by: d.value.fundedByTradeId, slot_id: d.value.slotId,
+    seen_trade_ids: exp.seenTradeIds, seen_draft_ids: exp.seenDraftIds, rules: exp.rules, slots: exp.slots,
+  });
+  return {
+    ok: true,
+    steps,
+    refN,
+    trades: [...working, {
+      id: buyRef, user_id: c.user_id, symbol: c.symbol, action: 'buy', quantity: d.value.quantity,
+      price, total_value: total, created_at: ctx.createdAt,
+      funded_by_trade_id: d.value.fundedByTradeId, slot_id: d.value.slotId,
+    }],
+  };
+}
+
 export function planLeague(input: PlanInput): PlanResult {
-  const due = input.claims.filter((c) => c.run_date >= input.runDate);
-  const missed = input.claims.filter((c) => c.run_date < input.runDate);
+  const pass = input.pass ?? 'open', rule = input.rule ?? 'opening_print';
   const forced = input.forced ?? new Map<string, string>();
 
   // The league gate, once (the same refusal record-trade gives a live trade).
   const leagueRefusal = input.forcedLeague ??
     tradeRefusalReason(input.league, input.seasonEnd, new Date(input.nowMs));
 
-  // A missing price holds the whole league's run while onMissingPrice says 'wait' (seam 1).
-  const fetchFailed = input.fetchFailed ?? new Set<string>();
   const priced = (s: string) => Number(input.prices.get(s)) > 0 && Math.round(Number(input.prices.get(s)) * 100) > 0;
+  const unpricedLegs = (c: ClaimRow) => [c.symbol, c.sell_symbol].filter((s): s is string => s !== null && !priced(s));
   if (!leagueRefusal) {
     const missing = new Set<string>();
-    for (const c of due) {
+    for (const c of input.claims) {
       if (forced.has(c.id)) continue;
-      for (const s of [c.symbol, c.sell_symbol]) {
-        if (s && !priced(s) && onMissingPrice({ nowMs: input.nowMs, sessionOpenMs: input.sessionOpenMs, requestFailed: fetchFailed.has(s) }) === 'wait') {
-          missing.add(s);
-        }
+      for (const s of unpricedLegs(c)) {
+        const requestFailed = input.fetchFailed?.has(s) ?? false;
+        if (onMissingPrice({ pass, rule, nowMs: input.nowMs, openMs: input.sessionOpenMs, requestFailed }) === 'defer') missing.add(s);
       }
     }
     if (missing.size > 0) return { kind: 'defer', missing: [...missing].sort() };
   }
 
   // THE ROLLING ORDER (plan part 3, "Settled during the build" point 9, binding): a live queue,
-  // front first. Each time, the manager nearest the front who still has a claim waiting has the
-  // first claim in their own order processed (managerClaimOrder); a claim that FILLS sends them to the back AT ONCE, so their
-  // next claim is judged from the back. A claim that fails or loses moves nobody. A claimant
-  // missing from the order (never expected: the run heals the order first) queues behind it, by id.
+  // front first. Each time, the manager nearest the front who still has a claim to process has the
+  // first claim in their own order processed (managerClaimOrder); a claim that FILLS sends them to the
+  // back AT ONCE, so their next claim is judged from the back. A claim that fails, loses or waits moves
+  // nobody. A claimant missing from the order (never expected: the run heals the order first) queues
+  // behind it, by id.
   const queue: string[] = [...input.order].sort((a, b) => a.position - b.position).map((o) => o.user_id);
-  for (const u of [...new Set(due.map((c) => c.user_id))].sort()) if (!queue.includes(u)) queue.push(u);
-  const waiting = new Map<string, ClaimRow[]>();
-  for (const c of [...due].sort(managerClaimOrder)) {
-    const list = waiting.get(c.user_id);
+  for (const u of [...new Set(input.claims.map((c) => c.user_id))].sort()) if (!queue.includes(u)) queue.push(u);
+  const toProcess = new Map<string, ClaimRow[]>();
+  for (const c of [...input.claims].sort(managerClaimOrder)) {
+    const list = toProcess.get(c.user_id);
     if (list) list.push(c);
-    else waiting.set(c.user_id, [c]);
+    else toProcess.set(c.user_id, [c]);
   }
   const nextClaim = (): ClaimRow | undefined => {
     for (const u of queue) {
-      const list = waiting.get(u);
+      const list = toProcess.get(u);
       if (list && list.length > 0) return list.shift();
     }
     return undefined;
@@ -236,146 +346,127 @@ export function planLeague(input: PlanInput): PlanResult {
     queue.push(u);
   };
 
-  const outcomes: CommitOutcome[] = [];
   const steps: CommitStep[] = [];
+  /** In win order: commit_claims_run moves winners to the back in the order it is given. */
+  const won: CommitOutcome[] = [];
+  const others: CommitOutcome[] = [];
   const wonBy = new Map<string, string>(); // symbol -> winning user
   /** user -> (named sale -> the claim that FILLED with it in this run): point 10's void rule. */
   const salesUsed = new Map<string, Map<string, string>>();
+  /** The claims this pass has left waiting so far, each with its outcome in `others`. */
+  let waiting: Array<{ claim: ClaimRow; outcome: CommitOutcome }> = [];
   let trades: TradeRow[] = [...input.trades];
-  const picks = input.picks;
-  const slots = input.slots;
+  const simCtx: SimContext = { ...input, createdAt: new Date(input.nowMs).toISOString() };
   let refN = 0;
-  const runIso = new Date(input.nowMs).toISOString();
 
-  for (const c of missed) outcomes.push(onMissedDay(c));
-
-  const stateWith = (t: TradeRow[], buy: boolean, symbol: string): LedgerState => ({
-    league: input.league,
-    picks,
-    trades: t,
-    slots: buy ? slots : null,
-    eligibleCategories: buy ? (input.eligibility.get(symbol) ?? new Set()) : new Set(),
-    heldEligibility: input.heldEligibility,
-  });
   const fail = (c: ClaimRow, reason: string, detail: Record<string, unknown> = {}) =>
-    outcomes.push({ claim_id: c.id, status: 'failed', reason, detail });
-
-  const wonOutcomes: CommitOutcome[] = [];
-  const otherOutcomes: CommitOutcome[] = [];
+    others.push({ claim_id: c.id, status: 'failed', reason, detail });
+  const lost = (c: ClaimRow, winner: string): CommitOutcome =>
+    ({ claim_id: c.id, status: 'lost', reason: 'waiver_order', detail: { winner_user_id: winner, position: placeOf(c.user_id) } });
+  const wait = (c: ClaimRow, why: WaitReason) => {
+    const outcome: CommitOutcome = { claim_id: c.id, status: 'wait', reason: null, why, detail: {} };
+    others.push(outcome);
+    waiting.push({ claim: c, outcome });
+  };
+  /** A manager ahead, at this moment of the queue, claimed the same stock and waits for a price. */
+  const contestedByWaiting = (c: ClaimRow) =>
+    waiting.some((w) => w.claim.symbol === c.symbol && w.outcome.why === 'price' && placeOf(w.claim.user_id) < placeOf(c.user_id));
+  /** Where a fill's prices came from, so it can be checked against the supplier's history later. */
+  const facts = (c: ClaimRow): Record<string, unknown> => {
+    const of = (s: string | null, source: string, at: string) => {
+      const f = s === null ? undefined : input.facts?.get(s);
+      return f ? { [source]: f.source, [at]: f.atMs === null ? null : new Date(f.atMs).toISOString() } : {};
+    };
+    return { ...of(c.symbol, 'price_source', 'priced_at'), ...of(c.sell_symbol, 'sell_price_source', 'sell_priced_at') };
+  };
 
   for (let c = nextClaim(); c !== undefined; c = nextClaim()) {
-    const before = outcomes.length;
-    const winner = wonBy.get(c.symbol);
     if (leagueRefusal) {
       fail(c, leagueRefusal);
-    } else if (forced.has(c.id)) {
+      continue;
+    }
+    if (forced.has(c.id)) {
       fail(c, forced.get(c.id)!);
-    } else if (c.sell_symbol && salesUsed.get(c.user_id)?.has(c.sell_symbol)) {
+      continue;
+    }
+    const usedBy = c.sell_symbol ? salesUsed.get(c.user_id)?.get(c.sell_symbol) : undefined;
+    if (usedBy !== undefined) {
       // VOID: an earlier claim of this manager filled with this same sale. Nothing is bought or sold,
       // the order does not move, and nothing is told (only a fill notifies).
-      outcomes.push({
-        claim_id: c.id,
-        status: 'void',
-        reason: 'sale_used',
-        detail: { sell_symbol: c.sell_symbol, used_by_claim_id: salesUsed.get(c.user_id)!.get(c.sell_symbol)! },
-      });
-    } else if (winner !== undefined) {
-      outcomes.push({
-        claim_id: c.id,
-        status: 'lost',
-        reason: 'waiver_order',
-        detail: { winner_user_id: winner, position: placeOf(c.user_id) },
-      });
-    } else {
-      const buyPriceRaw = input.prices.get(c.symbol);
-      const sellPriceRaw = c.sell_symbol ? input.prices.get(c.sell_symbol) : undefined;
-      // Past the wait (seam 1 said 'fail'): THIS claim fails no_price; the rest proceed.
-      if (!priced(c.symbol)) {
-        fail(c, 'no_price', { price_symbol: c.symbol });
-      } else if (c.sell_symbol && !priced(c.sell_symbol)) {
-        fail(c, 'no_price', { price_symbol: c.sell_symbol });
-      } else {
-        const buyPrice = round2(Number(buyPriceRaw));
-        let working = trades;
-        const planned: CommitStep[] = [];
-        let saleRef: string | undefined;
-        let refused: { reason: string; detail: Record<string, unknown> } | null = null;
+      others.push({ claim_id: c.id, status: 'void', reason: 'sale_used', detail: { sell_symbol: c.sell_symbol, used_by_claim_id: usedBy } });
+      continue;
+    }
+    const winner = wonBy.get(c.symbol);
+    if (winner !== undefined) {
+      others.push(lost(c, winner));
+      continue;
+    }
 
-        if (c.sell_symbol) {
-          const sellPrice = round2(Number(sellPriceRaw));
-          const state = stateWith(working, false, c.sell_symbol);
-          const d = decideTrade({ action: 'sell', userId: c.user_id, symbol: c.sell_symbol, price: sellPrice, isDraftable: true }, state);
-          if (!d.ok) {
-            refused = { reason: reasonOf(d.reply.body), detail: { sell_symbol: c.sell_symbol } };
-          } else {
-            saleRef = `ref:${++refN}`;
-            const exp: Expectation = expectationFor(state);
-            const total = round2(sellPrice * d.value.quantity);
-            planned.push({
-              ref: saleRef, claim_id: c.id, action: 'sell', quantity: d.value.quantity, price: sellPrice,
-              total_value: total, funded_by: null, slot_id: null,
-              seen_trade_ids: exp.seenTradeIds, seen_draft_ids: exp.seenDraftIds, rules: null, slots: null,
-            });
-            working = [...working, {
-              id: saleRef, user_id: c.user_id, symbol: c.sell_symbol, action: 'sell', quantity: d.value.quantity,
-              price: sellPrice, total_value: total, created_at: runIso, funded_by_trade_id: null, slot_id: null,
-            }];
-          }
-        }
+    const unpriced = unpricedLegs(c);
+    const prices = unpriced.length === 0 ? input.prices : new Map([...input.prices, ...unpriced.map((s) => [s, STAND_IN_PRICE] as const)]);
+    const sim = simulateClaim(simCtx, c, trades, prices, refN);
+    const earlier = waiting.filter((w) => w.claim.user_id === c.user_id).map((w) => w.claim);
+    // No price could change these, so the claim ends now: waiting, it would keep the whole league off the
+    // stock at no cost to its manager. With an earlier claim waiting, that claim's sale may still make room.
+    // The slot is judged from the BUY's price, before the money, and with the sale's slot free. With no price
+    // for the buy, only its category can rule out every free slot (open_slots: all of them).
+    const wrongCategory = (open: unknown) => {
+      const mine = input.eligibility.get(c.symbol);
+      return Array.isArray(open) && open.every((s: SlotBody) => s.category_id !== null && mine !== undefined && !mine.has(s.category_id));
+    };
+    const endsAlone = (reason: string, detail: Record<string, unknown>) =>
+      reason === 'no_eligible_slot' ? priced(c.symbol) || wrongCategory(detail.open_slots) : c.sell_symbol === null && NO_SALE_ENDS.includes(reason);
+    if (!sim.ok && (ENDS_AT_ANY_PRICE[sim.leg].includes(sim.reason) || (earlier.length === 0 && endsAlone(sim.reason, sim.detail)))) {
+      const { price: _standIn, ...unpricedDetail } = sim.detail;
+      fail(c, sim.reason, priced(c.symbol) ? sim.detail : unpricedDetail);
+      refN = sim.refN;
+      continue;
+    }
 
-        if (!refused) {
-          const state = stateWith(working, true, c.symbol);
-          const d = decideTrade({
-            action: 'buy', userId: c.user_id, symbol: c.symbol, price: buyPrice,
-            isDraftable: input.draftable.has(c.symbol),
-            // fixed_notional: the buy reinvests THIS claim's sale. Other stake modes ignore it.
-            soldTradeId: saleRef,
-          }, state);
-          if (!d.ok) {
-            const body = d.reply.body;
-            const detail: Record<string, unknown> = { price: buyPrice };
-            if (Array.isArray(body.open_slots)) detail.open_slots = body.open_slots;
-            refused = { reason: reasonOf(body), detail };
-          } else {
-            const buyRef = `ref:${++refN}`;
-            const exp = expectationFor(state);
-            const total = round2(buyPrice * d.value.quantity);
-            planned.push({
-              ref: buyRef, claim_id: c.id, action: 'buy', quantity: d.value.quantity, price: buyPrice,
-              total_value: total, funded_by: d.value.fundedByTradeId, slot_id: d.value.slotId,
-              seen_trade_ids: exp.seenTradeIds, seen_draft_ids: exp.seenDraftIds, rules: exp.rules, slots: exp.slots,
-            });
-            const slot = d.value.slotId ? slotsFromRows(slots).find((s) => s.id === d.value.slotId) : undefined;
-            working = [...working, {
-              id: buyRef, user_id: c.user_id, symbol: c.symbol, action: 'buy', quantity: d.value.quantity,
-              price: buyPrice, total_value: total, created_at: runIso,
-              funded_by_trade_id: d.value.fundedByTradeId, slot_id: d.value.slotId,
-            }];
-            steps.push(...planned);
-            trades = working;
-            wonBy.set(c.symbol, c.user_id);
-            if (c.sell_symbol) {
-              const used = salesUsed.get(c.user_id) ?? new Map<string, string>();
-              used.set(c.sell_symbol, c.id);
-              salesUsed.set(c.user_id, used);
-            }
-            outcomes.push({
-              claim_id: c.id, status: 'won', reason: null,
-              detail: { position: placeOf(c.user_id), ...(slot ? { slot: slotBody(slot) } : {}) },
-            });
-            toBack(c.user_id); // the moment the claim fills (point 9)
-          }
-        }
-        if (refused) fail(c, refused.reason, refused.detail);
+    if (earlier.length > 0) {
+      const after = sim.ok && unpriced.length === 0 ? { ...simCtx, trades: sim.trades } : null;
+      if (onOwnEarlierClaimsWaiting(c, earlier, { ...simCtx, trades }, after, input.savedPrices ?? new Map()) === 'wait') {
+        wait(c, 'own_claim');
+        continue;
       }
     }
-    const o = outcomes[before];
-    if (o && o.status === 'won') wonOutcomes.push(o);
-    else if (o) otherOutcomes.push(o);
+    if (contestedByWaiting(c)) {
+      wait(c, 'claim_ahead');
+      continue;
+    }
+    if (unpriced.length > 0) {
+      wait(c, 'price');
+      continue;
+    }
+
+    refN = sim.refN;
+    if (!sim.ok) {
+      fail(c, sim.reason, sim.detail);
+      continue;
+    }
+    steps.push(...sim.steps);
+    trades = sim.trades;
+    wonBy.set(c.symbol, c.user_id);
+    if (c.sell_symbol) {
+      const used = salesUsed.get(c.user_id) ?? new Map<string, string>();
+      used.set(c.sell_symbol, c.id);
+      salesUsed.set(c.user_id, used);
+    }
+    const slotId = sim.steps[sim.steps.length - 1].slot_id;
+    const slot = slotId ? slotsFromRows(input.slots).find((s) => s.id === slotId) : undefined;
+    won.push({
+      claim_id: c.id, status: 'won', reason: null,
+      detail: { position: placeOf(c.user_id), ...(slot ? { slot: slotBody(slot) } : {}), ...facts(c) },
+    });
+    toBack(c.user_id); // the moment the claim fills (point 9)
+    // A claim already left waiting for this same stock has lost it, now.
+    for (const w of waiting.filter((w) => w.claim.symbol === c.symbol)) {
+      delete w.outcome.why;
+      Object.assign(w.outcome, lost(w.claim, c.user_id));
+    }
+    waiting = waiting.filter((w) => w.claim.symbol !== c.symbol);
   }
 
-  // Won outcomes first, in WIN order (commit_claims_run moves winners to the back in this order).
-  const missedOutcomes = outcomes.slice(0, missed.length);
   return {
     kind: 'plan',
     plan: {
@@ -383,7 +474,7 @@ export function planLeague(input: PlanInput): PlanResult {
       claim_orders: Object.fromEntries(input.claims.map((c) => [c.id, c.claim_order])),
       order: [...input.order].sort((a, b) => a.position - b.position),
       steps,
-      outcomes: [...wonOutcomes, ...otherOutcomes, ...missedOutcomes],
+      outcomes: [...won, ...others],
     },
   };
 }

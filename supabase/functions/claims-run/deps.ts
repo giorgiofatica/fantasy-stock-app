@@ -13,14 +13,17 @@
 // failed read is never "no bar": the symbol is fetchFailed and the league waits (plan.ts). So a
 // claim fills at today's first regular-session print, and a stock that has not traded yet has no
 // price.
+// Every pass but the 9:30 opening prices by current-price.ts instead.
 import { fetchEligibleCategoryIdsBatch } from '../_shared/category-eligibility.ts';
 import { unattributedHeldSymbols, type TradeRow } from '../_shared/draft-validation.ts';
 import type { FetchFn } from '../_shared/week-price.ts';
 import { type DraftRow, type LeagueRow, readAllPages, type SlotRow, slotsFromRows } from '../record-trade/commit.ts';
 import { seasonEndFromMatchups, type SeasonMatchupRow } from '../record-trade/gate.ts';
 import { fetchDraftableAmong } from '../record-trade/preview-gate.ts';
+import { type PriceFact, type PriceSource, readCurrentPrices, readWaitDetail, watched } from './current-price.ts';
 import { fetchSessionOpenPrices } from './open-price.ts';
 import type { ClaimRow, CommitPlan, OrderRow } from './plan.ts';
+import { readRunSchedule } from './price-rule.ts';
 import type { CommitReply, Ledger, LeagueState, Prices, R, RunDay, RunDeps } from './run.ts';
 
 /** The leagues columns record-trade reads (index.ts LEAGUE_COLUMNS). */
@@ -39,6 +42,24 @@ export function readClaimDraftability(
   symbols: string[],
 ): Promise<{ ok: true; draftable: Set<string> } | { ok: false }> {
   return fetchDraftableAmong(admin, symbols);
+}
+
+/**
+ * symbols.last_price of these stocks, for own-claims.ts's one margin ("clearly room"); never a price of a
+ * fill, and never shown. A failed read is an unknown price, which waits: it must not cost the league its run.
+ */
+export async function readSavedPrices(
+  // deno-lint-ignore no-explicit-any
+  admin: any,
+  symbols: string[],
+): Promise<Map<string, number>> {
+  const { data, error } = await admin.from('symbols').select('symbol, last_price').in('symbol', symbols);
+  if (error) {
+    console.warn('claims-run: saved price read failed', errText(error));
+    return new Map();
+  }
+  const rows = (data ?? []) as Array<{ symbol: unknown; last_price: unknown }>;
+  return new Map(rows.filter((r) => Number(r.last_price) > 0).map((r) => [String(r.symbol), Number(r.last_price)]));
 }
 
 const errText = (e: unknown) => {
@@ -60,8 +81,11 @@ export function makeRunDeps(
     async runDay(): Promise<R<RunDay>> {
       const { data, error } = await admin.rpc('claims_run_day');
       if (error) return { ok: false, error: errText(error) };
-      const d = data as { open?: unknown; session_date?: unknown; session_open_at?: unknown; due?: unknown } | null;
-      if (!d || typeof d.open !== 'boolean' || !Array.isArray(d.due)) return { ok: false, error: 'unexpected reply' };
+      const d = data as Record<string, unknown> | null;
+      if (!d || typeof d.open !== 'boolean' || !Array.isArray(d.due) || !Array.isArray(d.waiting)) return { ok: false, error: 'unexpected reply' };
+      // An open day whose schedule or regular session cannot be read: no price rule is guessed.
+      const schedule = readRunSchedule(d);
+      if (d.open && !schedule) return { ok: false, error: 'no schedule or regular session' };
       const openMs = typeof d.session_open_at === 'string' ? Date.parse(d.session_open_at) : NaN;
       return {
         ok: true,
@@ -70,6 +94,8 @@ export function makeRunDeps(
           sessionDate: typeof d.session_date === 'string' ? d.session_date : null,
           sessionOpenMs: Number.isFinite(openMs) ? openMs : null,
           due: d.due.map(String),
+          waiting: d.waiting.map(String),
+          schedule,
         },
       };
     },
@@ -77,11 +103,14 @@ export function makeRunDeps(
     async leagueState(leagueId, runDate): Promise<R<LeagueState>> {
       const { data, error } = await admin.rpc('claims_run_state', { p_league_id: leagueId, p_run_date: runDate });
       if (error) return { ok: false, error: errText(error) };
-      const d = data as { already_ran?: unknown; claims?: unknown; order?: unknown } | null;
+      const d = data as { already_ran?: unknown; claims?: unknown; order?: unknown; wait_detail?: unknown } | null;
       if (!d || typeof d.already_ran !== 'boolean' || !Array.isArray(d.claims) || !Array.isArray(d.order)) {
         return { ok: false, error: 'unexpected reply' };
       }
-      return { ok: true, value: { alreadyRan: d.already_ran, claims: d.claims as ClaimRow[], order: d.order as OrderRow[] } };
+      return {
+        ok: true,
+        value: { alreadyRan: d.already_ran, claims: d.claims as ClaimRow[], order: d.order as OrderRow[], detail: readWaitDetail(d.wait_detail) },
+      };
     },
 
     async ledger(leagueId, claims): Promise<R<Ledger>> {
@@ -153,17 +182,28 @@ export function makeRunDeps(
           draftable: dr.draftable,
           eligibility,
           heldEligibility,
+          savedPrices: (league as LeagueRow).stake_mode === 'budget_cap' ? await readSavedPrices(admin, claimed) : undefined,
         },
       };
     },
 
     // sessionDate is not needed: the session open instant fixes the bar window (open-price.ts).
     async prices(symbols, _sessionDate, sessionOpenMs): Promise<R<Prices>> {
-      const p = await fetchSessionOpenPrices({ symbols, sessionOpenMs, nowMs: now().getTime() }, alpacaKey, alpacaSecret, fetchFn);
+      const seen = watched(fetchFn);
+      const p = await fetchSessionOpenPrices({ symbols, sessionOpenMs, nowMs: now().getTime() }, alpacaKey, alpacaSecret, seen.fetch);
       if (p.errors.length > 0) console.warn('claims-run: price errors', JSON.stringify(p.errors.slice(0, 5)));
       const late = [...p.sources].filter(([, src]) => src !== 'session_open_bar').map(([s, src]) => `${s}:${src}`);
       if (late.length > 0) console.warn('claims-run: priced without an opening minute bar', JSON.stringify(late.slice(0, 20)));
-      return { ok: true, value: { prices: p.prices, fetchFailed: p.fetchFailed } };
+      const fact = (s: string, source: string): PriceFact =>
+        source === 'session_open_bar' ? { source: 'bar_open', atMs: seen.firstBarAt(s, sessionOpenMs) }
+          : { source: source as PriceSource, atMs: source === 'midpoint' ? seen.quoteAt(s) : seen.tradeAt(s) };
+      return { ok: true, value: { prices: p.prices, facts: new Map([...p.sources].map(([s, source]) => [s, fact(s, source)])), fetchFailed: p.fetchFailed } };
+    },
+
+    async currentPrices(req) {
+      const p = await readCurrentPrices(req, alpacaKey, alpacaSecret, () => now().getTime(), fetchFn);
+      if (p.errors.length > 0) console.warn('claims-run: price errors', JSON.stringify(p.errors.slice(0, 5)));
+      return { ok: true, value: p };
     },
 
     async commit(leagueId, runDate, plan: CommitPlan): Promise<R<CommitReply>> {

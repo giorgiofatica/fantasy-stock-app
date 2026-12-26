@@ -1,13 +1,14 @@
 // Hermetic tests for the claims resolver (plan.ts): the waiver order, ties, a failed top claimant,
 // the fail reasons (not_draftable by the buy path's own test, no_eligible_slot, roster_full, a sale
-// gone), the league gate (a finished season), a missed day, the price wait, and the steps the commit
+// gone), the league gate (a finished season), the opening's wait for a price, and the steps the commit
 // will run (sale before buy, placeholder ids, CAS expectations that see the earlier steps); point 10:
-// the manager's own order (claim_order) and the void rule for one sale named by two claims.
+// the manager's own order (claim_order) and the void rule for one sale named by two claims. Claims that
+// wait: waits.test.ts.
 //   deno test supabase/functions/claims-run/plan.test.ts
 import { assert, assertEquals } from 'jsr:@std/assert';
 import type { DraftRow, LeagueRow, SlotRow } from '../record-trade/commit.ts';
 import type { TradeRow } from '../_shared/draft-validation.ts';
-import { type ClaimRow, HOLD_MS, managerClaimOrder, onMissedDay, onMissingPrice, type PlanInput, PRICE_WAIT_MS, planLeague } from './plan.ts';
+import { type ClaimRow, HOLD_MS, managerClaimOrder, onMissingPrice, type PlanInput, PRICE_WAIT_MS, planLeague } from './plan.ts';
 
 const A = 'aaaaaaaa-0000-4000-8000-000000000001';
 const B = 'bbbbbbbb-0000-4000-8000-000000000002';
@@ -239,22 +240,22 @@ Deno.test('a finished season (by date) fails every due claim with season_complet
   assertEquals(outcomeOf(flagged, c.id).reason, 'season_completed');
 });
 
-Deno.test('a claim due on an earlier day still pending fails missed_run, never carried to today', () => {
+Deno.test('a claim left on an earlier day by a failed move is due, never missed', () => {
   const old = claim(B, 'AAPL', null, { run_date: '2026-12-11' });
   const today = claim(C, 'MSFT');
   const p = plan({ claims: [old, today] });
-  assertEquals(outcomeOf(p, old.id), { claim_id: old.id, status: 'failed', reason: 'missed_run', detail: { due_date: '2026-12-11' } });
-  assertEquals(outcomeOf(p, today.id).status, 'won');
-  assertEquals(p.steps.filter((s) => s.claim_id === old.id), []);
+  assertEquals([outcomeOf(p, old.id).status, outcomeOf(p, today.id).status], ['won', 'won']);
+  const quiet = plan({ claims: [old, today], prices: new Map([['MSFT', 400]]), nowMs: OPEN + PRICE_WAIT_MS });
+  assertEquals(outcomeOf(quiet, old.id).status, 'wait', 'with no price it waits like any other');
 });
 
-Deno.test('a missing price WAITS while the wait lasts, then fails no_price (never a guess)', () => {
+Deno.test('the 9:30 opening: a missing price holds the whole league for 3 minutes, then that claim waits', () => {
   const c = claim(B, 'AAPL', 'BBB');
   const prices = new Map([['BBB', 90]]);
   const early = planLeague(input({ claims: [c], prices, nowMs: OPEN + PRICE_WAIT_MS - 1 }));
   assertEquals(early, { kind: 'defer', missing: ['AAPL'] });
   const late = plan({ claims: [c], prices, nowMs: OPEN + PRICE_WAIT_MS });
-  assertEquals(outcomeOf(late, c.id).reason, 'no_price');
+  assertEquals(outcomeOf(late, c.id), { claim_id: c.id, status: 'wait', reason: null, why: 'price', detail: {} });
   assertEquals(late.steps, [], 'not the sale either');
 });
 
@@ -276,24 +277,20 @@ Deno.test('the plan carries the order and claim set it was made on (the commit c
   assertEquals(p.claim_ids, [c.id]);
 });
 
-Deno.test('SEAM 1 onMissingPrice: wait 3 min for "no price", the whole hold for a failed request, then fail', () => {
-  const at = (ms: number, requestFailed: boolean) => onMissingPrice({ nowMs: OPEN + ms, sessionOpenMs: OPEN, requestFailed });
-  assertEquals([at(PRICE_WAIT_MS - 1, false), at(PRICE_WAIT_MS, false)], ['wait', 'fail']);
-  assertEquals([at(HOLD_MS - 1, true), at(HOLD_MS, true)], ['wait', 'fail']);
+Deno.test("onMissingPrice: only the 9:30 opening holds the league, 3 minutes, or the hold's 10 when the read failed", () => {
+  const at = (ms: number, requestFailed: boolean, pass: 'open' | 'wait' = 'open', rule: 'opening_print' | 'today' | 'night' = 'opening_print') =>
+    onMissingPrice({ pass, rule, nowMs: OPEN + ms, openMs: OPEN, requestFailed });
+  assertEquals([at(PRICE_WAIT_MS - 1, false), at(PRICE_WAIT_MS, false)], ['defer', 'wait']);
+  assertEquals([at(HOLD_MS - 1, true), at(HOLD_MS, true)], ['defer', 'wait']);
+  for (const failed of [false, true]) assertEquals([at(0, failed, 'open', 'night'), at(0, failed, 'wait', 'today'), at(0, failed, 'wait', 'night'), at(0, failed, 'wait')], ['wait', 'wait', 'wait', 'wait']);
 });
 
-Deno.test('SEAM 1 in the plan: past the wait only THAT claim fails no_price; the rest of the league proceeds', () => {
+Deno.test('a failed read holds the opening past 3 minutes, where a missing price does not', () => {
   const c1 = claim(A, 'AAPL');
   const c2 = claim(B, 'MSFT');
-  const p = plan({ claims: [c1, c2], prices: new Map([['MSFT', 400]]), nowMs: OPEN + PRICE_WAIT_MS });
-  assertEquals([outcomeOf(p, c1.id).reason, outcomeOf(p, c2.id).status], ['no_price', 'won']);
-  const early = planLeague(input({ claims: [c1, c2], prices: new Map([['MSFT', 400]]), fetchFailed: new Set(['AAPL']), nowMs: OPEN + PRICE_WAIT_MS }));
-  assertEquals(early.kind, 'defer', 'a failed request keeps waiting past 3 minutes');
-});
-
-Deno.test('SEAM 2 onMissedDay: today, failed missed_run with the day it was due', () => {
-  const c = claim(B, 'AAPL', null, { run_date: '2026-12-11' });
-  assertEquals(onMissedDay(c), { claim_id: c.id, status: 'failed', reason: 'missed_run', detail: { due_date: '2026-12-11' } });
+  const over = { claims: [c1, c2], prices: new Map([['MSFT', 400]]), nowMs: OPEN + PRICE_WAIT_MS };
+  assertEquals(planLeague(input({ ...over, fetchFailed: new Set(['AAPL']) })).kind, 'defer');
+  assertEquals(planLeague(input(over)).kind, 'plan');
 });
 
 Deno.test('managerClaimOrder: one manager\'s claims in THEIR order (claim_order), whatever the placed time', () => {
