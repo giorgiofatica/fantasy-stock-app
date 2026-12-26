@@ -182,8 +182,9 @@ export interface CommitOutcome {
 }
 
 export interface CommitPlan {
-  pass: Pass;
-  /** A wait pass must say both (run.ts adds them): were its reads bad, and what is left for the next pass. */
+  /** run.ts adds these three. `pass`: absent is the open pass. A wait pass must say the other two: were its
+   *  reads bad, and what is left for the next pass. */
+  pass?: Pass;
   bad_pass?: boolean;
   wait_detail?: WaitDetail;
   claim_ids: string[];
@@ -461,7 +462,6 @@ export function planLeague(input: PlanInput): PlanResult {
   return {
     kind: 'plan',
     plan: {
-      pass,
       claim_ids: input.claims.map((c) => c.id).sort(),
       claim_orders: Object.fromEntries(input.claims.map((c) => [c.id, c.claim_order])),
       order: [...input.order].sort((a, b) => a.position - b.position),

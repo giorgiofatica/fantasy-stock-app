@@ -2,6 +2,7 @@
 // and one terminal status; a refused commit re-plans (bounded); a claim-specific refusal fails only
 // that claim; a league-wide refusal fails them all; a deferred league is not a failure; a late commit
 // is reported 'failed'; one league's failure never stops another's.
+// The 9:30 opening; every other pass is in passes.test.ts.
 //   deno test supabase/functions/claims-run/run.test.ts
 import { assert, assertEquals } from 'jsr:@std/assert';
 import type { LeagueRow } from '../record-trade/commit.ts';
@@ -38,7 +39,10 @@ function harness(s: Script) {
     now: () => new Date(s.now ?? OPEN + 60_000),
     runDay: () => Promise.resolve({
       ok: true,
-      value: { open: s.open ?? true, sessionDate: DAY, sessionOpenMs: OPEN, due: s.due ?? ['L1'] },
+      value: {
+        open: s.open ?? true, sessionDate: DAY, sessionOpenMs: OPEN, due: s.due ?? ['L1'], waiting: [],
+        schedule: { schedule: 'regular', regularOpenMs: OPEN, regularCloseMs: OPEN + 6.5 * 3600_000 },
+      },
     }),
     leagueState: (id) => Promise.resolve({
       ok: true,
@@ -55,6 +59,7 @@ function harness(s: Script) {
       ok: true,
       value: { prices: s.prices ?? new Map([['AAPL', 187.2], ['MSFT', 400]]), fetchFailed: s.fetchFailed ?? new Set() },
     }),
+    currentPrices: () => Promise.reject(new Error('the 9:30 opening never reads the current price')),
     commit: (leagueId, _d, plan) => {
       commits.push({ league: leagueId, plan });
       const r = replies.shift() ?? { ok: true, won: 2, lost: 0, failed: 0, missed: 0 };
@@ -81,11 +86,11 @@ Deno.test('no claims due: success "no claims due"', async () => {
   assertEquals(h.writes[1], ['success', 'no claims due', 0]);
 });
 
-Deno.test('a clean run: one commit per league, success with work = leagues committed', async () => {
+Deno.test('a clean run: one commit per league, success with work = the claims it ended (2 leagues of 2)', async () => {
   const h = harness({ due: ['L1', 'L2'] });
   const r = await h.run();
   assertEquals(h.commits.map((c) => c.league), ['L1', 'L2']);
-  assertEquals(h.writes[1], ['success', 'committed 2; deferred 0; failed 0 of 2 due', 2]);
+  assertEquals(h.writes[1], ['success', 'committed 2; deferred 0; failed 0 of 2 due', 4]);
   assert(r.ok);
 });
 
@@ -140,7 +145,7 @@ Deno.test('bad_plan is our bug: the league fails, the job ends failed, the next 
   const h = harness({ due: ['L1', 'L2'], commits: [{ ok: false, reason: 'bad_plan', detail: 'outcomes' }] });
   const r = await h.run();
   assertEquals(r.leagues.map((l) => l.result), ['failed', 'committed']);
-  assertEquals(h.writes[1], ['failed', 'committed 1; deferred 0; failed 1 of 2 due', 1]);
+  assertEquals(h.writes[1], ['failed', 'committed 1; deferred 0; failed 1 of 2 due', 2]);
 });
 
 Deno.test('a read error in one league never stops another (per participant)', async () => {
@@ -154,7 +159,7 @@ Deno.test('a price not printed yet DEFERS the league (no commit), and that is no
   const h = harness({ prices: new Map([['MSFT', 400]]) });
   const r = await h.run();
   assertEquals(h.commits, []);
-  assertEquals(r.leagues[0], { league_id: 'L1', result: 'deferred', missing: ['AAPL'] });
+  assertEquals(r.leagues[0], { league_id: 'L1', result: 'deferred', missing: ['AAPL'], readsFailed: [] });
   assertEquals(h.writes[1], ['success', 'committed 0; deferred 1; failed 0 of 1 due', 0]);
 });
 
@@ -163,6 +168,7 @@ Deno.test('a FAILED price request holds the league for the whole hold, then that
   const prices = new Map([['MSFT', 400]]);
   const early = harness({ prices, fetchFailed, now: OPEN + HOLD_MS - 1 });
   assertEquals((await early.run()).leagues[0].result, 'deferred');
+  assertEquals(early.writes[1], ['failed', 'committed 0; deferred 1; failed 0 of 1 due; price reads failed: 1 stocks', 0], 'our read failed: never a success');
   const after = harness({ prices, fetchFailed, now: OPEN + HOLD_MS + 1 });
   await after.run();
   assertEquals(after.commits[0].plan.outcomes.map((o) => [o.claim_id, o.status, o.why]), [['c-b', 'won', undefined], ['c-a', 'wait', 'price']]);
@@ -172,7 +178,7 @@ Deno.test('a commit after the hold lifted is reported failed ("late"), with the 
   const h = harness({ now: OPEN + HOLD_MS + 5_000 });
   const r = await h.run();
   assertEquals(h.commits.length, 1, 'the late run still resolves the claims');
-  assertEquals(h.writes[1], ['failed', 'committed 1; deferred 0; failed 0; late 1 (after the hold lifted) of 1 due', 1]);
+  assertEquals(h.writes[1], ['failed', 'committed 1; deferred 0; failed 0; late 1 (after the hold lifted) of 1 due', 2]);
   assert(!r.ok);
 });
 
@@ -185,6 +191,7 @@ Deno.test('a throw anywhere still ends with a terminal status (runJob)', async (
     leagueState: () => Promise.reject(new Error('x')),
     ledger: () => Promise.reject(new Error('x')),
     prices: () => Promise.reject(new Error('x')),
+    currentPrices: () => Promise.reject(new Error('x')),
     commit: () => Promise.reject(new Error('x')),
   };
   await runClaimsJob(throwing, (s) => {

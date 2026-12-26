@@ -123,9 +123,9 @@ Deno.test('a claim with no price after the opening wait WAITS, never no_price', 
   const l = new League(budget(10_000)).claim('A', 'IX').placed();
   const opening: Partial<PlanInput> = { pass: 'open', rule: 'opening_print', nowMs: OPEN + PRICE_WAIT_MS };
   assertEquals(l.pass({}, opening), { 'A:IX': 'wait price' });
-  assertEquals([l.last.pass, l.last.steps, l.outcome('IX')?.why], ['open', [], 'price']);
+  assertEquals([l.last.steps, l.outcome('IX')?.why], [[], 'price']);
   assertEquals(l.pass({ IX: 32.7 }), { 'A:IX': 'won' });
-  assertEquals([l.last.pass, l.last.steps[0].price], ['wait', 32.7]);
+  assertEquals(l.last.steps[0].price, 32.7);
 });
 
 Deno.test('a price of zero, or under half a cent, is no price', () => {
@@ -466,8 +466,9 @@ Deno.test('X has no price and fits no slot at the stand-in: waits', () => {
 });
 
 Deno.test('a first choice lost to another manager no longer holds back the claims after it', () => {
-  const l = new League(equalStakes()).holds('A', 'K', 50).holds('A', 'J', 50).skipped('A').holds('B', 'Q', 50).claim('A', 'IX', 'K').claim('A', 'TCOM', 'J').claim('A', 'AMD').claim('B', 'IX', 'Q');
-  assertEquals(l.pass({ IX: 32, Q: 50, TCOM: 70, J: 50, AMD: 80 }), { 'A:IX': 'lost waiver_order', 'A:TCOM': 'won', 'A:AMD': 'won', 'B:IX': 'won' });
+  // A budget with no saved price for IX: while IX waited, AMD (no sale) would have to wait too.
+  const l = new League(budget(1000)).holds('A', 'K', 50).holds('A', 'J', 50).holds('B', 'Q', 50).claim('A', 'IX', 'K').claim('A', 'TCOM', 'J').claim('A', 'AMD').claim('B', 'IX', 'Q');
+  assertEquals(l.pass({ IX: 32, Q: 50, TCOM: 65, J: 70, AMD: 80 }), { 'A:IX': 'lost waiver_order', 'A:TCOM': 'won', 'A:AMD': 'won', 'B:IX': 'won' });
 });
 
 Deno.test("the five, on their own: one more stock held, or an older sale's money spent, is not the same position", () => {

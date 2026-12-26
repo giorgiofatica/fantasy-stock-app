@@ -273,7 +273,20 @@ export interface LeagueReads {
   detail: Partial<WaitDetail>;
 }
 
-const stocksOf = (claims: ClaimRow[]) => [...new Set(claims.flatMap((c) => (c.sell_symbol ? [c.symbol, c.sell_symbol] : [c.symbol])))].sort();
+/** claims_run_state's wait_detail, whatever it holds: a list this cannot read is an empty one, and its stocks are then read in name order. */
+export function readWaitDetail(x: unknown): Partial<WaitDetail> {
+  const d = (x && typeof x === 'object' ? x : {}) as Record<string, unknown>;
+  const list = (v: unknown): StockRead[] =>
+    (Array.isArray(v) ? v : []).filter((r) => typeof r?.symbol === 'string')
+      .map((r) => ({ symbol: r.symbol, last_read_at: typeof r.last_read_at === 'string' ? r.last_read_at : null }));
+  return {
+    ...(typeof d.read_at === 'string' ? { read_at: d.read_at } : {}),
+    no_price: list(d.no_price), fetch_failed: list(d.fetch_failed), not_read: list(d.not_read),
+  };
+}
+
+/** Every stock these claims buy or sell, by name. */
+export const stocksOf = (claims: ClaimRow[]) => [...new Set(claims.flatMap((c) => (c.sell_symbol ? [c.symbol, c.sell_symbol] : [c.symbol])))].sort();
 const ms = (iso: string | null | undefined): number | null => {
   const t = iso ? Date.parse(iso) : NaN;
   return Number.isFinite(t) ? t : null;
