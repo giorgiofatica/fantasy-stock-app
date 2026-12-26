@@ -2,13 +2,13 @@
   "_comment": "GENERATED — do not hand-edit. Run node scripts/gen-architecture.mjs.",
   "schemaVersion": 1,
   "generated": {
-    "commit": "1356512c431fd9a3ade9dbf9aaae0b2f11f23dd2",
-    "commitShort": "1356512c",
+    "commit": "58da7233b749159d776e6c444fc92dd325c6c545",
+    "commitShort": "58da7233",
     "commitMeaning": "The source state this map describes. The map is committed on top of it, so this is the PARENT of the commit containing this file.",
     "branch": "feat/claims-wait-app",
     "dirty": false,
     "dirtyPaths": [],
-    "timestamp": "2026-12-26T07:01:25Z",
+    "timestamp": "2026-12-26T07:10:52Z",
     "sourceHash": "sha256:2d71949302b14be4abba229fdf20c37072b1e2e3c26557bc97217363c2230a5d",
     "command": "node scripts/gen-architecture.mjs",
     "generatorVersion": 1
@@ -16,7 +16,7 @@
   "dbSnapshot": {
     "present": true,
     "capturedAt": "2026-12-26T01:14:47Z",
-    "ageHours": 5.8,
+    "ageHours": 5.9,
     "ageDays": 0.2,
     "staleAfterDays": 14,
     "stale": false,
