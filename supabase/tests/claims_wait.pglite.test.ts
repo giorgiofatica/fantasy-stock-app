@@ -631,6 +631,84 @@ Deno.test({
         assertEquals(await check('16:00'), [0, true, 'no_pass', 2, 3]);
       });
 
+      /** B's claim waits from 9:31 in L1 and in L2, and at 9:36 the check logs both as stalled. */
+      const stalled = async () => {
+        await reset(et('08:00'));
+        const id = await claim(L1, B, 'XB', WED);
+        const other = await claim(L2, B, 'XB', WED);
+        clock.freeze(et('09:31'));
+        for (const [lg, c] of [[L1, id], [L2, other]]) await commit(lg, WED, await plan(lg, WED, {}, { [c]: 'price' }));
+        const check = async (at: string) => {
+          clock.freeze(at);
+          await q(`select public.claims_run_check($1::timestamptz)`, [at]); // not now(): inside trial() it stands still
+          return (await q(`select worked from repair_log where kind = 'claims_wait_stale' and trading_day = $1 order by league_id`, [WED])).map((x: Row) => x.worked);
+        };
+        assertEquals(await check(et('09:36')), [null, null]);
+        return { id, check };
+      };
+
+      await t.step('32. a stall still open when its day is over did not work; one still going today stays open', async () => {
+        const { check } = await stalled();
+        assertEquals(await check(et('15:59')), [null, null], 'claims-run is still down, and the claims still wait');
+        await trial(async () => assertEquals(await check(et('16:00')), [false, false], 'closed, whether or not the move has run'));
+        // The next morning, had nothing checked in between, with that day's window open.
+        await q(`select public.claims_move_unrun($1::timestamptz)`, [et('16:05')]);
+        assertEquals(await check('2027-02-04T15:00:00Z'), [false, false]);
+        assertEquals(await check('2027-02-04T15:01:00Z'), [false, false], 'and stays settled');
+      });
+
+      await t.step('32. extended: the stall is over at its own window\'s close, not at midnight', async () => {
+        await reset('2027-02-02T12:00:00Z', 'extended');
+        const id = await claim(L1, B, 'XB', WED);
+        clock.freeze('2027-02-03T02:01:00Z');
+        await commit(L1, WED, await plan(L1, WED, {}, { [id]: 'price' }));
+        const check = async (at: string) => {
+          clock.freeze(at);
+          await q(`select public.claims_run_check($1::timestamptz)`, [at]); // not now(): inside trial() it stands still
+          return (await q(`select worked from repair_log where kind = 'claims_wait_stale'`)).map((x: Row) => x.worked);
+        };
+        assertEquals(await check('2027-02-03T02:06:00Z'), [null]);
+        assertEquals(await check('2027-02-03T05:30:00Z'), [null], 'past midnight in New York');
+        assertEquals(await check('2027-02-04T00:59:00Z'), [null]);
+        assertEquals(await check('2027-02-04T01:00:00Z'), [false]);
+      });
+
+      await t.step('32. the last pass ends the last waiting claim: a bad one did not work, a clean one did', async () => {
+        for (const [bad, want] of [[true, false], [false, true]]) {
+          const { id, check } = await stalled();
+          clock.freeze(et('09:37'));
+          const p = await waitPlan(L1, WED, {}, { [id]: 'price' }, bad);
+          p.outcomes = [{ claim_id: id, status: 'failed', reason: 'symbol_owned' }];
+          assertEquals(await commit(L1, WED, p), { ...OK, failed: 1 });
+          assertEquals(await check(et('09:38')), [want, null], `bad: ${bad}; the other league is still stalled`);
+        }
+      });
+
+      await t.step('32. the only waiting claim goes with its account: settled, and the other league stays open', async () => {
+        const first = await stalled();
+        await q(`delete from claims where id = $1`, [first.id]); // what scrub_deleted_manager does to it
+        assertEquals(await first.check(et('09:37')), [false, null]);
+        // A queued claim is not a waiting one, and does not hold the stall open.
+        const again = await stalled();
+        await q(`delete from claims where id = $1`, [again.id]);
+        await claim(L1, C, 'XC', WED);
+        assertEquals(await again.check(et('09:37')), [false, null]);
+      });
+
+      await t.step('32. a malformed checked_at raises nothing and holds nothing up', async () => {
+        for (const v of [`"2027-13-45T99:99:99Z"`, `"soon"`, `17`, `null`, `{"a": 1}`, `""`, '(gone)']) {
+          const { id, check } = await stalled();
+          await claim(L3, C, 'XC', WED);
+          if (v === '(gone)') await q(`update repair_log set detail = detail - 'checked_at' where league_id = $1`, [L1]);
+          else await q(`update repair_log set detail = jsonb_set(detail, '{checked_at}', '${v}'::jsonb) where league_id = $1`, [L1]);
+          await q(`delete from claims where id = $1`, [id]);
+          const [mine, other] = await check(et('09:50'));
+          assertEquals([mine !== null, other], [true, null], v);
+          assertEquals((await one(`select count(*)::int n from repair_log where kind = 'claims_run_late' and league_id = $1`, [L3])).n, 1, `${v}: the late arm ran`);
+          assertEquals(await check(et('16:00')), [mine, false], v);
+        }
+      });
+
       // ---- the block on live trades -----------------------------------------------------------------
       await t.step('33. claims_trade_hold: who is blocked, by what', async () => {
         await reset(et('08:00'));
@@ -650,7 +728,7 @@ Deno.test({
           [L1, A, null, 'AAA', 'sale', 'the claimant\'s sale, whatever the claim waits for'],
           [L1, C, null, 'ccc', 'sale', 'the same'],
           [L1, B, null, 'AAA', null, 'another manager\'s sale of it'],
-          [L1, C, 'XB', 'CCC', 'buy', 'both legs of a swap: the buy is named'],
+          [L1, B, 'XB', 'CCC', 'buy', 'a swap by someone whose claim does not sell that stock'],
           [L1, C, 'XE', 'CCC', 'sale', 'the sale leg alone'],
           [L1, B, null, 'XB', null, 'selling the stock claimed'],
           [L1, A, 'AAA', null, null, 'buying the stock to be sold'],
@@ -661,6 +739,18 @@ Deno.test({
         }
         clock.set(et('16:01'));
         assertEquals(await h.tradeHold(L1, C, 'XB', null), { hold: false, waiting: null }, 'closed: it blocks nothing');
+      });
+
+      await t.step('33. blind: a manager whose waiting claim sells K learns nothing by trying to swap K for a stock', async () => {
+        await reset(et('08:00'));
+        const theirs = await claim(L1, B, 'XB', WED);
+        const mine = await claim(L1, C, 'XD', WED, 'CCC');
+        clock.set(et('09:31'));
+        await commit(L1, WED, await plan(L1, WED, {}, { [theirs]: 'price', [mine]: 'price' }));
+        const claimed = await h.tradeHold(L1, C, 'XB', 'CCC');
+        assertEquals(claimed, { hold: false, waiting: 'sale' }, 'both are true: the sale');
+        assertEquals(await h.tradeHold(L1, C, 'XE', 'CCC'), claimed, 'a stock nobody claimed: the same answer');
+        assertEquals(await h.tradeHold(L1, C, 'XD', 'CCC'), claimed, 'their own claimed stock: the same');
       });
 
       // ---- grants, the day, the cron ----------------------------------------------------------------

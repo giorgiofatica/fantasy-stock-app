@@ -1,5 +1,5 @@
 -- Claims wait for a price: the database part (pull request 1).
--- Plan: docs/plans/2026-12-18-claims-wait-at-regular-open-plan.md, revision 9, sections 3, 4 and 6.
+-- Plan: docs/plans/2026-12-18-claims-wait-at-regular-open-plan.md, revision 10, sections 3, 4 and 6.
 --
 -- WHY. Ruled 2026-12-18: a claim whose stock has no price at the open keeps waiting and fills the minute
 --   a price appears; with no price all day it is carried to the next open. Today it ends no_price.
@@ -36,6 +36,7 @@
 --      20270103000001.
 --      WHEN: the market closed under the regular schedule, Tuesday to Thursday, after 1:00 PM PT and
 --      before 5:00 PM PT. Never near an open, the claims run, or the Friday close and Saturday heal.
+--      A push stopped by a deadlock (40P01) with the every-minute jobs has changed nothing: run it again.
 --   2. docs/security/2027-01-03-claims-wait-checks.sql. Then re-capture docs/architecture/db-snapshot.json.
 --   No function deploy, secret or vault change.
 
@@ -707,6 +708,7 @@ as $$
 declare
   v_n integer;
   v_stale integer;   -- 20270103000000
+  v_day   date;
 begin
   perform public._claims_repair_settle();
   insert into public.repair_log (kind, league_id, trading_day, happened_at, detail)
@@ -725,19 +727,32 @@ begin
      and public._claims_post_due((g.detail ->> 'last_post_at')::timestamptz, p_now);
   get diagnostics v_n = row_count;
 
-  -- 20270103000000: the stale arm. A stall is over when a pass has run since it was logged (checked_at
-  -- moved) and that pass was clean.
+  -- 20270103000000: the stale arm. First the open stalls that are over:
+  --   its day's window is not open now       false: nothing more can be tried that day
+  --   a clean pass has run since it was logged (checked_at moved)   true
+  --   no claim of the league waits any more  false, unless that clean pass ran
+  -- checked_at is compared as fixed-width UTC text, never cast: a malformed one cannot raise in here, which
+  -- would take the late arm down too.
+  select s.trading_day into v_day from public.trading_window_status(p_now) s where s.status = 'open';
   update public.repair_log g
-     set worked = true
-    from public.claims_runs r
-   where g.kind = 'claims_wait_stale' and g.worked is null
-     and r.league_id = g.league_id and r.run_date = g.trading_day
-     and coalesce(r.wait_checked_at, r.finished_at) > (g.detail ->> 'checked_at')::timestamptz
-     and r.wait_bad_since is null;
+     set worked = x.today and x.clean_pass
+    from (select o.id,
+                 o.trading_day is not distinct from v_day as today,
+                 coalesce(r.wait_bad_since is null
+                   and to_char(coalesce(r.wait_checked_at, r.finished_at) at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')
+                       > (o.detail ->> 'checked_at') collate "C", false) as clean_pass,
+                 exists (select 1 from public.claims c
+                          where c.league_id = o.league_id and c.status = 'pending' and c.stage = 'waiting'
+                            and c.run_date <= o.trading_day) as waits
+            from public.repair_log o
+            left join public.claims_runs r on r.league_id = o.league_id and r.run_date = o.trading_day
+           where o.kind = 'claims_wait_stale' and o.worked is null) x
+   where g.id = x.id and (not x.today or x.clean_pass or not x.waits);
   -- One row per league and day: a second stall reopens it and is counted.
   insert into public.repair_log as g (kind, league_id, trading_day, happened_at, detail)
   select 'claims_wait_stale', l.league_id, l.trading_day, p_now,
-         jsonb_build_object('cause', l.cause, 'checked_at', l.checked_at, 'stalls', 1)
+         jsonb_build_object('cause', l.cause, 'stalls', 1,
+                            'checked_at', to_char(l.checked_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"'))
     from public._claims_wait_stale_leagues(p_now) l
    order by l.league_id
   on conflict (kind, league_id, trading_day) do update
@@ -763,9 +778,11 @@ $$;
 
 -- claims_trade_hold(league, user, buy symbol, sell symbol) -> {hold, waiting}. Either symbol may be null.
 --   hold     the league hold (claims_hold_active)
---   waiting  'buy'  a claim in this league, anyone's, waits for a price to buy that stock
---            'sale' the caller's own waiting claim, whatever its reason, sells that stock
---            null   neither. When both are true, 'buy'.
+--   waiting  'sale' the caller's own waiting claim, whatever its reason, sells that stock
+--            'buy'  a claim in this league, anyone's, waits for a price to buy that stock
+--            null   neither
+--            When both are true, 'sale': claims are blind. With 'buy' first, a manager whose waiting claim
+--            sells K could try swapping K for any stock and learn from the refusal which ones are claimed.
 -- Only claims of the trading day whose window is open count: one left on an old date blocks nothing.
 create or replace function public.claims_trade_hold(p_league_id uuid, p_user_id text, p_buy_symbol text, p_sell_symbol text)
 returns jsonb
@@ -781,14 +798,14 @@ begin
   select s.trading_day into v_day from public.trading_window_status(now()) s where s.status = 'open';
   if exists (select 1 from public.claims c
               where c.league_id = p_league_id and c.status = 'pending' and c.run_date = v_day
-                and c.stage = 'waiting' and c.wait_reason = 'price'
-                and c.symbol = upper(btrim(p_buy_symbol))) then
-    v_waiting := 'buy';
+                and c.stage = 'waiting' and c.user_id = p_user_id
+                and c.sell_symbol = upper(btrim(p_sell_symbol))) then
+    v_waiting := 'sale';
   elsif exists (select 1 from public.claims c
                  where c.league_id = p_league_id and c.status = 'pending' and c.run_date = v_day
-                   and c.stage = 'waiting' and c.user_id = p_user_id
-                   and c.sell_symbol = upper(btrim(p_sell_symbol))) then
-    v_waiting := 'sale';
+                   and c.stage = 'waiting' and c.wait_reason = 'price'
+                   and c.symbol = upper(btrim(p_buy_symbol))) then
+    v_waiting := 'buy';
   end if;
   return jsonb_build_object('hold', public.claims_hold_active(p_league_id), 'waiting', v_waiting);
 end;
