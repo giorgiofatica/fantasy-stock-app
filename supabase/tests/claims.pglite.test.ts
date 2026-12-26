@@ -30,7 +30,10 @@
  *   - PARTIAL STATE: a commit refused at its SECOND step writes NOTHING (the first claim's sale and
  *     buy roll back; no claims_runs row; every claim still pending) and the re-plan on fresh reads
  *     then commits whole; a cancel between plan and commit is claims_changed; a reset between them is
- *     order_changed; a missed day's claim is moved by the run's read (20261224000000), and the commit still writes a missed_run a plan sends (onMissedDay, now a guard); bad plans are refused;
+ *     order_changed; a missed day's claim is moved by the run's read (20261224000000); the resolver
+ *     no longer has a missed_run, and the commit still writes one a plan sends; bad plans are refused;
+ *   - a claim with no price after the hold WAITS (20270103000000): pending, reason price, no notice, and it
+ *     fills at a later pass's price or is carried to the next opening, an ordinary claim again;
  *   - the hold: true only while open < 10 min, claims due, and no row; it lifts by the row, by the
  *     clock (open + 10 min), and is false with no claims or a closed market;
  *   - the weekly reset: reverse standings after a fully scored week; a half-scored week does not
@@ -402,7 +405,7 @@ async function suite(t: Deno.TestContext, clock: VirtualClock) {
         already_ran: boolean; claims: ClaimRow[]; order: OrderRow[];
       };
     }
-    async function makePlan(lg: string, runDate: string, prices: Record<string, number>, openAgoMs = 60_000): Promise<CommitPlan> {
+    async function makePlan(lg: string, runDate: string, prices: Record<string, number>, openAgoMs = 60_000, pass: 'open' | 'wait' = 'open'): Promise<CommitPlan> {
       const st = await state(lg, runDate);
       const ld = await ledgerOf(lg);
       const r = planLeague({
@@ -411,14 +414,15 @@ async function suite(t: Deno.TestContext, clock: VirtualClock) {
         prices: new Map(Object.entries(prices)),
         draftable: new Set(SYMS.filter(([, d]) => d).map(([s]) => s)),
         eligibility: new Map(),
+        ...(pass === 'wait' ? { pass, rule: 'today' as const } : {}),
       });
       assert(r.kind === 'plan');
-      return r.plan;
+      return pass === 'wait' ? { ...r.plan, pass, bad_pass: false, wait_detail: { read_at: new Date(Date.now()).toISOString(), no_price: [], fetch_failed: [], not_read: [] } } : r.plan;
     }
     const commit = async (lg: string, runDate: string, plan: unknown) =>
       (await as('service_role', null, () => one(`select public.commit_claims_run($1, $2::date, $3) r`, [lg, runDate, JSON.stringify(plan)]))).r;
 
-    await t.step('the run: a contested stock, a failed claim, winners to the back, a notice ONLY per fill, the row', async () => {
+    await t.step('the run: a contested stock, a failed claim, one that waits for a price, winners to the back, a notice ONLY per fill, the row', async () => {
       await marketClosed();
       const run = await tomorrow();
       // Order is D, H, bot-1, C, B, A: C before B before A.
@@ -426,19 +430,27 @@ async function suite(t: Deno.TestContext, clock: VirtualClock) {
       assertEquals(pa.ok, true, JSON.stringify(pa));
       assertEquals((await place(C, L, 'NVDA')).ok, true);
       assertEquals((await place(B, L, 'MSFT', 'BBB')).ok, true);
-      // A's second claim never prints a price; the plan runs past the shared wait, so it fails no_price.
+      // A's second claim costs more than the league's budget: it fails. A's third never prints a price; the
+      // plan runs past the shared wait, so it waits.
+      assertEquals((await place(A, L, 'XE')).ok, true);
       assertEquals((await place(A, L, 'XF')).ok, true);
       // All three watch the stock they claimed (option A, 20261210500000: a stock you come to own
       // leaves your watchlist, by its trigger on trades; the claims run builds no removal of its own).
       await q(`insert into watchlist (league_id, user_id, symbol) values ($1, $2, 'NVDA'), ($1, $3, 'NVDA'), ($1, $4, 'MSFT')`, [L, A, C, B]);
-      const plan = await makePlan(L, run, { NVDA: 120.004, MSFT: 400, BBB: 101.5 }, 4 * 60_000);
+      const plan = await makePlan(L, run, { NVDA: 120.004, MSFT: 400, BBB: 101.5, XE: 1_000_000 }, 4 * 60_000);
       const res = await commit(L, run, plan);
       assertEquals(res, { ok: true, won: 2, lost: 1, failed: 1, missed: 0, void: 0 });
-      const rows = await q(`select user_id, symbol, status, reason, outcome, buy_trade_id is not null hb, sell_trade_id is not null hs, pending_slot from claims where league_id = $1 and symbol <> 'XF' order by user_id`, [L]);
+      const rows = await q(`select user_id, symbol, status, reason, outcome, buy_trade_id is not null hb, sell_trade_id is not null hs, pending_slot from claims where league_id = $1 and symbol not in ('XE', 'XF') order by user_id`, [L]);
       const byUser = Object.fromEntries(rows.map((r: Row) => [r.user_id, r]));
       // The claim that failed keeps its status and reason on its row (the only record of it).
-      const xf = await one(`select status, reason, outcome->>'price_symbol' ps, pending_slot from claims where league_id = $1 and symbol = 'XF'`, [L]);
-      assertEquals(xf, { status: 'failed', reason: 'no_price', ps: 'XF', pending_slot: null });
+      const xe = await one(`select status, reason, pending_slot, resolved_at is not null done from claims where league_id = $1 and symbol = 'XE'`, [L]);
+      assertEquals(xe, { status: 'failed', reason: 'over_budget', pending_slot: null, done: true });
+      // The claim with no price is not over: still pending, in its place (its manager's only one now), and it says why.
+      const waits = () => one(`select status, stage, wait_reason, waiting_since is not null since, reason, outcome, pending_slot is not null slot, claim_order, resolved_at, run_date::text run_date
+                                 from claims where league_id = $1 and symbol = 'XF'`, [L]);
+      assertEquals(await waits(), {
+        status: 'pending', stage: 'waiting', wait_reason: 'price', since: true, reason: null, outcome: {}, slot: true, claim_order: 1, resolved_at: null, run_date: run,
+      });
       assertEquals([byUser[C].status, byUser[C].hb, Number(byUser[C].outcome.price)], ['won', true, 120]);
       assertEquals([byUser[A].status, byUser[A].reason, byUser[A].outcome.winner_user_id], ['lost', 'waiver_order', C]);
       assertEquals([byUser[B].status, byUser[B].hb, byUser[B].hs, Number(byUser[B].outcome.sell_price)], ['won', true, true, 101.5]);
@@ -448,14 +460,14 @@ async function suite(t: Deno.TestContext, clock: VirtualClock) {
       assertEquals(tr.map((r: Row) => [r.u, r.symbol, r.action, r.p]).sort(), [[B, 'BBB', 'sell', 101.5], [B, 'MSFT', 'buy', 400], [C, 'NVDA', 'buy', 120]].sort());
       // Winners to the back, in WIN order (C won before B: C's position is better).
       assertEquals(await order(L), [D, H, 'bot-1', A, C, B]);
-      // Notices (point 11): ONLY the claims that filled, one each, to the claimant. The loser (A, NVDA)
-      // and the failed claim (A, XF) get nothing at all: not a claim_ row, not any row of any kind.
+      // Notices (point 11): ONLY the claims that filled, one each, to the claimant. The loser (A, NVDA),
+      // the failed claim (A, XE) and the waiting one (A, XF) get nothing at all: not a claim_ row, not any row of any kind.
       const ns = await q(`select user_id, kind, subject_user_id, detail->>'symbol' s, detail ? 'reason' has_reason, detail ? 'winner_user_id' has_winner, push_status
                             from league_notifications where league_id = $1 and kind like 'claim_%' order by user_id`, [L]);
       assertEquals(ns.map((r: Row) => [r.user_id, r.kind, r.subject_user_id, r.s, r.has_reason, r.has_winner, r.push_status]), [
         [B, 'claim_won', null, 'MSFT', false, false, 'pending'], [C, 'claim_won', null, 'NVDA', false, false, 'pending'],
       ]);
-      assertEquals((await one(`select count(*)::int n from league_notifications where league_id = $1 and user_id = $2`, [L, A])).n, 0, 'A lost one claim and failed one: no notice of any kind');
+      assertEquals((await one(`select count(*)::int n from league_notifications where league_id = $1 and user_id = $2`, [L, A])).n, 0, 'A lost one claim, failed one and has one waiting: no notice of any kind');
       // The claim_won detail is an ALLOW-LIST: the claimant's own claim and fill, nothing about anyone else.
       const keys = await q(`select user_id, (select array_agg(k order by k) from jsonb_object_keys(detail) k) ks from league_notifications where league_id = $1 and kind = 'claim_won' order by user_id`, [L]);
       // ('slot' joins them in a slotted league: the claimant's own slot.) A new key must be added here on purpose.
@@ -465,14 +477,54 @@ async function suite(t: Deno.TestContext, clock: VirtualClock) {
       assertEquals((await one(`select count(*)::int n from league_notifications where league_id = $1 and (detail->>'claim_id')::uuid in (select id from claims where league_id = $1 and status <> 'won')`, [L])).n, 0, 'no notice names a claim that did not fill');
       assertEquals((await as('authenticated', C, () => q(`select kind, detail->>'symbol' s from league_notifications where kind like 'claim_%'`))).map((r: Row) => [r.kind, r.s]), [['claim_won', 'NVDA']], 'owner-only notices');
       assertEquals((await as('authenticated', A, () => q(`select kind from league_notifications where kind like 'claim_%'`))), [], 'the loser reads nothing');
-      const runRow = await one(`select claims_won, claims_lost, claims_failed, claims_missed from claims_runs where league_id = $1 and run_date = $2::date`, [L, run]);
-      assertEquals([runRow.claims_won, runRow.claims_lost, runRow.claims_failed, runRow.claims_missed], [2, 1, 1, 0]);
+      const runRow = () => one(`select claims_won, claims_lost, claims_failed, claims_missed, claims_waiting, wait_passes from claims_runs where league_id = $1 and run_date = $2::date`, [L, run]);
+      assertEquals(await runRow(), { claims_won: 2, claims_lost: 1, claims_failed: 1, claims_missed: 0, claims_waiting: 1, wait_passes: 0 });
       // The claim FILL removed the winners' watched rows; the loser still watches the stock.
       const watched = await q(`select user_id, symbol from watchlist where league_id = $1 order by user_id, symbol`, [L]);
       assertEquals(watched.map((r: Row) => [r.user_id, r.symbol]), [[A, 'NVDA']], 'won: gone (B MSFT, C NVDA); lost: kept (A NVDA)');
       // A retry is a no-op.
       assertEquals(await commit(L, run, plan), { ok: false, reason: 'already_ran' });
       assertEquals((await state(L, run)).already_ran, true);
+
+      // What becomes of the claim that waits: each ending from here, undone afterwards.
+      const later = async (at: string, fn: () => Promise<void>) => {
+        const back = Date.now(); // not ANCHOR: the clock never runs backwards past a row already written
+        clock.set(at);
+        await db.exec('begin');
+        try {
+          await fn();
+        } finally {
+          await db.exec('rollback');
+          clock.set(new Date(back).toISOString());
+        }
+      };
+      const xfTrades = () => q(`select user_id::text u, action, price::float8 p from trades where league_id = $1 and symbol = 'XF'`, [L]);
+      await later(`${run}T17:00:00Z`, async () => {
+        await marketOpen(60);
+        const still = await makePlan(L, run, {}, 60 * 60_000, 'wait');
+        assertEquals(await commit(L, run, still), { ok: true, won: 0, lost: 0, failed: 0, missed: 0, void: 0 });
+        assertEquals([(await waits()).stage, (await runRow()).claims_waiting, (await xfTrades()).length], ['waiting', 1, 0], 'no price yet: it goes on waiting');
+        const fills = await makePlan(L, run, { XF: 42 }, 60 * 60_000, 'wait');
+        assertEquals(await commit(L, run, fills), { ok: true, won: 1, lost: 0, failed: 0, missed: 0, void: 0 });
+        assertEquals([(await waits()).status, await xfTrades()], ['won', [{ u: A, action: 'buy', p: 42 }]], "it fills at the later pass's price");
+        const told = await one(`select detail->>'fill' fill, detail->>'waited_since' is not null waited from league_notifications where league_id = $1 and user_id = $2 and kind = 'claim_won'`, [L, A]);
+        assertEquals(told, { fill: 'late', waited: true });
+        assertEquals(await runRow(), { claims_won: 3, claims_lost: 1, claims_failed: 1, claims_missed: 0, claims_waiting: 0, wait_passes: 2 });
+        assertEquals((await order(L)).at(-1), A, 'and moves its manager to the back');
+      });
+      await later(`${run}T21:30:00Z`, async () => { // 4:30 PM ET: the day of the run closed at 4:00 PM
+        await marketClosed();
+        await q(`insert into market_calendar (session_date, open_et, close_et) values ($1::date, '09:30', '16:00')`, [run]);
+        await q(`select public.claims_move_unrun(now())`);
+        const next = await tomorrow();
+        const w = await waits();
+        assertEquals([w.status, w.stage, w.wait_reason, w.since, w.run_date], ['pending', 'queued', null, false, next], 'no price all day: carried to the next opening, an ordinary claim again');
+        assertEquals((await xfTrades()).length, 0);
+        assertEquals((await commit(L, next, await makePlan(L, next, { XF: 43 }))).won, 1);
+        assertEquals(await xfTrades(), [{ u: A, action: 'buy', p: 43 }], 'and it fills there');
+      });
+      assertEquals([(await waits()).stage, (await waits()).run_date], ['waiting', run]);
+      await q(`delete from claims where league_id = $1 and symbol = 'XF'`, [L]); // the steps below start with nothing pending
     });
 
     await t.step('THE ROLLING ORDER end to end (point 9): C (ahead) claims X and Y, B claims Y -> C gets X, B gets Y', async () => {
@@ -544,7 +596,7 @@ async function suite(t: Deno.TestContext, clock: VirtualClock) {
       assertEquals((await one(`select count(*)::int n from trades where league_id = $1`, [L])).n, tradesBefore + 2);
     });
 
-    await t.step('the commit refuses a changed order and bad plans; a missed day is moved by the read, and a missed_run outcome is still written (plan.ts onMissedDay)', async () => {
+    await t.step('the commit refuses a changed order and bad plans; a missed day is moved by the read, the resolver never says missed_run, and the commit still writes one', async () => {
       await q(`delete from claims_runs where league_id = $1`, [L]);
       await marketClosed();
       const run = await tomorrow();
@@ -579,17 +631,18 @@ async function suite(t: Deno.TestContext, clock: VirtualClock) {
       await q(`update claims set run_date = run_date - 3 where league_id = $1 and status = 'pending'`, [L]);
       const read = await state(L, run);
       assertEquals(read.claims.map((c) => [c.symbol, c.run_date]), [['XC', run]], 'the read moved it to the next trading day');
-      // plan.ts onMissedDay stays as a guard nothing reaches; if a plan ever carries its outcome, the
-      // commit writes what the plan says. The claim is fed to the real resolver as if still dated 3 days back.
+      // A claim the move somehow left on its old day is an ordinary due claim to the resolver. It is fed here
+      // as if still dated in the past.
       const ld = await ledgerOf(L);
       const pr = planLeague({
         runDate: run, sessionOpenMs: Date.now() - 60_000, nowMs: Date.now(), seasonEnd: null,
         ...ld, claims: read.claims.map((c) => ({ ...c, run_date: '2000-01-01' })), order: read.order,
-        prices: new Map(), draftable: new Set(SYMS.filter(([, d]) => d).map(([s]) => s)), eligibility: new Map(),
+        prices: new Map([['XC', 70]]), draftable: new Set(SYMS.filter(([, d]) => d).map(([s]) => s)), eligibility: new Map(),
       });
       assert(pr.kind === 'plan');
-      const missed = pr.plan;
-      assertEquals(missed.outcomes.map((o) => o.reason), ['missed_run']);
+      assertEquals(pr.plan.outcomes.map((o) => [o.status, o.reason]), [['won', null]], 'due, never missed');
+      // The commit still counts and writes a missed_run if a plan carries one. No claims-run sends it.
+      const missed: CommitPlan = { ...pr.plan, steps: [], outcomes: [{ claim_id: pr.plan.claim_ids[0], status: 'failed', reason: 'missed_run', detail: {} }] };
       assertEquals(await commit(L, run, missed), { ok: true, won: 0, lost: 0, failed: 0, missed: 1, void: 0 });
       assertEquals((await one(`select status, reason from claims where league_id = $1 and symbol = 'XC'`, [L])), { status: 'failed', reason: 'missed_run' });
       assertEquals((await one(`select count(*)::int n from league_notifications where league_id = $1 and detail->>'symbol' = 'XC'`, [L])).n, 0, 'a missed claim writes no notice (point 11)');

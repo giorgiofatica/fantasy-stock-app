@@ -2,38 +2,21 @@
   "_comment": "GENERATED — do not hand-edit. Run node scripts/gen-architecture.mjs.",
   "schemaVersion": 1,
   "generated": {
-    "commit": "8ff470d91bf30a451edc9781fa5a6340852b5fc7",
-    "commitShort": "8ff470d9",
+    "commit": "524604df120c94f6e528b235a6203b48077b5db6",
+    "commitShort": "524604df",
     "commitMeaning": "The source state this map describes. The map is committed on top of it, so this is the PARENT of the commit containing this file.",
-    "branch": "feat/claims-hold-reason",
-    "dirty": true,
-    "dirtyPaths": [
-      {
-        "code": "M",
-        "path": "supabase/functions/record-trade/claims-hold.test.ts"
-      },
-      {
-        "code": "M",
-        "path": "supabase/functions/record-trade/claims-hold.ts"
-      },
-      {
-        "code": "M",
-        "path": "supabase/functions/record-trade/index.ts"
-      },
-      {
-        "code": "M",
-        "path": "supabase/functions/record-trade/swap.ts"
-      }
-    ],
-    "timestamp": "2026-12-26T02:36:19Z",
-    "sourceHash": "sha256:a8816343af7d2e6450d19c77899d31b5e02f6bb86a366da6d1c1eeeee2cdad1a",
+    "branch": "feat/claims-run-waits",
+    "dirty": false,
+    "dirtyPaths": [],
+    "timestamp": "2026-12-26T03:23:34Z",
+    "sourceHash": "sha256:2d71949302b14be4abba229fdf20c37072b1e2e3c26557bc97217363c2230a5d",
     "command": "node scripts/gen-architecture.mjs",
     "generatorVersion": 1
   },
   "dbSnapshot": {
     "present": true,
     "capturedAt": "2026-12-26T01:14:47Z",
-    "ageHours": 1.4,
+    "ageHours": 2.1,
     "ageDays": 0.1,
     "staleAfterDays": 14,
     "stale": false,
@@ -950,23 +933,36 @@
         "authGuard": null,
         "userGuard": null,
         "localModules": [
+          "current-price.ts",
           "deps.ts",
+          "fake_supplier.ts",
           "handler.ts",
           "open-price.ts",
+          "own-claims.ts",
           "plan.ts",
-          "run.ts"
+          "price-rule.ts",
+          "random_leagues.ts",
+          "run.ts",
+          "sip-bar-close.ts"
         ],
         "tests": [
+          "contract.pglite.test.ts",
+          "current-price.test.ts",
           "handler.test.ts",
           "open-price.test.ts",
+          "opening.test.ts",
+          "own-claims.test.ts",
+          "passes.test.ts",
           "plan.test.ts",
-          "run.test.ts"
+          "price-rule.test.ts",
+          "run.test.ts",
+          "waits.test.ts"
         ],
         "envVars": [
           "SB_SECRET_KEY_INTERNAL",
           "SUPABASE_URL"
         ],
-        "lines": 42
+        "lines": 43
       },
       "db": null,
       "declared": null,
@@ -979,7 +975,7 @@
       "kind": "edge-function",
       "source": {
         "path": "supabase/functions/claims-run/index.ts",
-        "line": 27
+        "line": 28
       }
     },
     {
@@ -19540,6 +19536,7 @@
       "payload": "https://data.alpaca.markets/v2",
       "callSites": [
         "supabase/functions/_shared/week-price.ts:70",
+        "supabase/functions/claims-run/current-price.ts:203",
         "supabase/functions/claims-run/open-price.ts:31"
       ]
     },
@@ -19588,7 +19585,7 @@
       "protocol": "postgrest-rpc",
       "payload": "rpc('claims_run_day')",
       "callSites": [
-        "supabase/functions/claims-run/deps.ts:61"
+        "supabase/functions/claims-run/deps.ts:82"
       ]
     },
     {
@@ -19600,7 +19597,7 @@
       "protocol": "postgrest-rpc",
       "payload": "rpc('claims_run_state')",
       "callSites": [
-        "supabase/functions/claims-run/deps.ts:78"
+        "supabase/functions/claims-run/deps.ts:104"
       ]
     },
     {
@@ -19612,7 +19609,7 @@
       "protocol": "postgrest-rpc",
       "payload": "rpc('commit_claims_run')",
       "callSites": [
-        "supabase/functions/claims-run/deps.ts:170"
+        "supabase/functions/claims-run/deps.ts:210"
       ]
     },
     {
@@ -19668,7 +19665,7 @@
         "id, user_id, symbol, entry_price, quantity, pick_number, slot_id"
       ],
       "callSites": [
-        "supabase/functions/claims-run/deps.ts:99"
+        "supabase/functions/claims-run/deps.ts:128"
       ]
     },
     {
@@ -19683,7 +19680,7 @@
         "id, slot_index, slot_count, price_min, price_max, category_id"
       ],
       "callSites": [
-        "supabase/functions/claims-run/deps.ts:119"
+        "supabase/functions/claims-run/deps.ts:148"
       ]
     },
     {
@@ -19696,7 +19693,7 @@
       "payload": ".from('leagues').select()",
       "columns": [],
       "callSites": [
-        "supabase/functions/claims-run/deps.ts:88"
+        "supabase/functions/claims-run/deps.ts:117"
       ]
     },
     {
@@ -19711,7 +19708,22 @@
         "week_end, is_playoff"
       ],
       "callSites": [
-        "supabase/functions/claims-run/deps.ts:93"
+        "supabase/functions/claims-run/deps.ts:122"
+      ]
+    },
+    {
+      "annotation": null,
+      "verified": true,
+      "id": "e.fn.claims-run->tbl.symbols",
+      "from": "fn.claims-run",
+      "to": "tbl.symbols",
+      "protocol": "postgrest-select",
+      "payload": ".from('symbols').select('symbol, last_price')",
+      "columns": [
+        "symbol, last_price"
+      ],
+      "callSites": [
+        "supabase/functions/claims-run/deps.ts:56"
       ]
     },
     {
@@ -19726,7 +19738,7 @@
         "id, user_id, symbol, action, quantity, price, total_value, created_at, funded_by_trade_id, slot_id"
       ],
       "callSites": [
-        "supabase/functions/claims-run/deps.ts:108"
+        "supabase/functions/claims-run/deps.ts:137"
       ]
     },
     {
@@ -37318,7 +37330,7 @@
   "orphanAnnotations": [],
   "stats": {
     "nodes": 472,
-    "edges": 1098,
+    "edges": 1099,
     "flows": 7,
     "drift": 53,
     "driftHigh": 2,
@@ -37327,7 +37339,7 @@
   },
   "sourceIndex": {
     "edgeFunctions": [
-      "claims-run[deps.ts,handler.ts,open-price.ts,plan.ts,run.ts]",
+      "claims-run[current-price.ts,deps.ts,fake_supplier.ts,handler.ts,open-price.ts,own-claims.ts,plan.ts,price-rule.ts,random_leagues.ts,run.ts,sip-bar-close.ts]",
       "delete-account[run.ts]",
       "draft-autopick-sweep[]",
       "draft-control[rules.ts]",
@@ -37493,9 +37505,9 @@
       "supabase/functions/_shared/market-hours.ts:105 -> trading_window_status",
       "supabase/functions/_shared/trading-calendar.ts:101 -> trading_calendar_windows",
       "supabase/functions/_shared/turn-lease.ts:54 -> claim_draft_turn_lease",
-      "supabase/functions/claims-run/deps.ts:170 -> commit_claims_run",
-      "supabase/functions/claims-run/deps.ts:61 -> claims_run_day",
-      "supabase/functions/claims-run/deps.ts:78 -> claims_run_state",
+      "supabase/functions/claims-run/deps.ts:104 -> claims_run_state",
+      "supabase/functions/claims-run/deps.ts:210 -> commit_claims_run",
+      "supabase/functions/claims-run/deps.ts:82 -> claims_run_day",
       "supabase/functions/delete-account/index.ts:47 -> check_and_bump_rate_limit",
       "supabase/functions/delete-account/index.ts:50 -> check_and_bump_rate_limit",
       "supabase/functions/delete-account/index.ts:89 -> check_and_bump_rate_limit",
@@ -37727,11 +37739,12 @@
       "supabase/functions/_shared/push.ts:62 -> user_profiles.select",
       "supabase/functions/_shared/trading-calendar.ts:102 -> market_calendar_coverage.select",
       "supabase/functions/_shared/turn-lease.ts:78 -> draft_turn_leases.delete",
-      "supabase/functions/claims-run/deps.ts:108 -> trades.select",
-      "supabase/functions/claims-run/deps.ts:119 -> league_draft_slots.select",
-      "supabase/functions/claims-run/deps.ts:88 -> leagues.select",
-      "supabase/functions/claims-run/deps.ts:93 -> matchups.select",
-      "supabase/functions/claims-run/deps.ts:99 -> drafts.select",
+      "supabase/functions/claims-run/deps.ts:117 -> leagues.select",
+      "supabase/functions/claims-run/deps.ts:122 -> matchups.select",
+      "supabase/functions/claims-run/deps.ts:128 -> drafts.select",
+      "supabase/functions/claims-run/deps.ts:137 -> trades.select",
+      "supabase/functions/claims-run/deps.ts:148 -> league_draft_slots.select",
+      "supabase/functions/claims-run/deps.ts:56 -> symbols.select",
       "supabase/functions/delete-account/index.ts:71 -> rate_limit_counters.select",
       "supabase/functions/draft-control/index.ts:174 -> leagues.select",
       "supabase/functions/draft-control/index.ts:182 -> league_members.select",

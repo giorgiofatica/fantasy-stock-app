@@ -93,6 +93,9 @@ Deno.test({
         clock.set(et('09:31'));
         const before = await h.runDay();
         const plan = await h.plan(lg, WED, { XA: 50, XC: 60, BBB: 90 });
+        // This test stands for the claims-run that was in prod when the migration was pushed. It never made a
+        // claim wait: one with no price at the end of the hold failed no_price. Today's resolver says 'wait'.
+        plan.outcomes = plan.outcomes.map((o: Row) => (o.status === 'wait' ? { claim_id: o.claim_id, status: 'failed', reason: 'no_price', detail: {} } : o));
         assert(!('pass' in plan), 'an old-shape plan');
         const reply = await h.commit(lg, WED, plan);
         const claims = await q(`select symbol, user_id, status, reason, outcome, pending_slot, claim_order, resolved_at is not null done, buy_trade_id is not null buy,
@@ -141,8 +144,12 @@ Deno.test({
           }),
         };
         const deps = makeRunDeps(admin, '', '');
-        // L2 has its row: today's run is told of nothing due, though the reply lists the league under waiting.
-        assertEquals(await deps.runDay(), { ok: true, value: { open: true, sessionDate: WED, sessionOpenMs: Date.parse(et('09:30')), due: [] } });
+        // L2 has its row: that run is told of nothing due, though the reply lists the league under waiting. Its
+        // reader took open, sessionDate, sessionOpenMs and due from the reply; today's also takes the last two.
+        assertEquals(await deps.runDay(), { ok: true, value: {
+          open: true, sessionDate: WED, sessionOpenMs: Date.parse(et('09:30')), due: [],
+          waiting: [L2], schedule: { schedule: 'regular', regularOpenMs: Date.parse(et('09:30')), regularCloseMs: Date.parse(et('16:00')) },
+        } });
         const st = await deps.leagueState(L2, WED);
         assert(st.ok);
         assertEquals([st.value.alreadyRan, st.value.claims.map((c) => c.id)], [true, [id]]);
