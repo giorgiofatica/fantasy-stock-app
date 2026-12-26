@@ -24,11 +24,11 @@ WITH expected(name, sig, returns, code) AS (
   VALUES
     ('get_claims_report', 'public.get_claims_report(uuid,date)',
       'TABLE(served integer, "position" integer, user_id text, symbol text, quantity numeric, price numeric, sell_symbol text, sell_quantity numeric, sell_price numeric)',
-      ARRAY['and (c.resolved_at at time zone ''America/New_York'')::date = p_run_date', 'and c.status = ''won''',
+      ARRAY['and (c.resolved_at at time zone ''America/New_York'')::date = p_run_date', 'where c.league_id = p_league_id', 'and c.status = ''won''',
             'and public._is_active_member(p_league_id)', 'order by c.run_date, 1 nulls last, 2 nulls last, c.id;']),
     ('get_claims_report_days', 'public.get_claims_report_days(uuid)',
       'TABLE(run_date date, filled_at timestamp with time zone)',
-      ARRAY['select (c.resolved_at at time zone ''America/New_York'')::date, min(c.resolved_at)', 'and c.status = ''won''',
+      ARRAY['select (c.resolved_at at time zone ''America/New_York'')::date, min(c.resolved_at)', 'where c.league_id = p_league_id', 'and c.status = ''won''',
             'and public._is_active_member(p_league_id)', 'group by 1 order by 1 desc;'])
 ),
 functions AS (
