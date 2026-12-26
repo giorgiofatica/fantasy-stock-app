@@ -2757,15 +2757,22 @@ building anything, and don't reopen a rule without him.
       of the official close start as the Planner's proposals and are set by the runs.
     - Not approved by these words: making the switch, the statement that marks the longer
       hours as ready for it, any supplier, any payment.
-    - **A discussion he asked for is still owed, and the claims part waits for it** (the
-      same day, earlier, typed in the Planner's chat): "conversation about when things
+    - **A discussion he asked for, owed until 2026-12-25; the claims part waited for it**
+      (the same day, earlier, typed in the Planner's chat): "conversation about when things
       should fail is a little irrelevant, seeing as though a lot of stocks are going to be
       trading on a 23-hour window. So I need you to familiarize yourself with the changes
       to the expanded trading hours, and then we can have a discussion about when things
       should fail and when not, because most of this I think is just not applicable to
-      reality." The Planner read up and answered the same day; the discussion itself has
-      not been had. Until it is, what a claim does at an opening with no live price is
-      built from his 2026-12-09 rule and nothing newer.
+      reality." The Planner read up and answered the same day; the discussion itself had
+      not been had. Until 2026-12-25, what a claim does at an opening with no live price
+      was built from his 2026-12-09 rule and nothing newer.
+      - **Lifted 2026-12-25** by his go to build claims: "yes start building claims" (under
+        Trading, "Go to build claims", which has what he was shown and what he was not).
+        Earlier that afternoon the Orchestrator had given him the rules for when a claim
+        waits and when it ends, and told him "I think that covers the talk you wanted
+        before anything got built, so claims can start." He did not say in words that the
+        discussion is had; he said to start. That it settles the discussion is the
+        Orchestrator's reading, and the Planner's.
   - Plan: [`plans/2026-12-02-follow-the-markets-hours.md`](plans/2026-12-02-follow-the-markets-hours.md)
     (server work approved to build, 2026-12-02; price source picked, 2026-12-03).
 - **Trading window** (2026-10-08): the market-hours rule stays. Giorgio considered a
@@ -3208,6 +3215,7 @@ building anything, and don't reopen a rule without him.
         (`plan/claims-wait-at-regular-open`, the Orchestrator's, local) is not approved and
         no worker starts on it. See "Getting the app onto the 23-hour window is the main
         thing", under "The app follows the market's hours".
+        - No longer so since 2026-12-25: see "Go to build claims" below.
       - The Planner's note, not his words: the same waiting is what his 2026-12-09 rule
         needs at the Sunday evening opening, so the plan is kept for the switch and not
         thrown away.
@@ -3238,8 +3246,229 @@ building anything, and don't reopen a rule without him.
         on its own still moves its manager to the back of the order, so someone else who
         claimed the first choice could then be ahead for it.
       - Not built. The design is in the claims plan
-        (`plans/2026-12-18-claims-wait-at-regular-open-plan.md`, revision 9, local), which
-        still waits for the discussion he asked for.
+        (`plans/2026-12-18-claims-wait-at-regular-open-plan.md`, revision 9). When this was
+        written the plan still waited for the discussion he asked for; his go came the
+        same evening, next.
+        - Since: the server part was built and merged that evening and is not live. See
+          "Built and merged, not live" under "Go to build claims".
+    - **Go to build claims** (2026-12-25, about 5:20 PM Pacific; typed in the Orchestrator's
+      chat; relayed to the Planner and checked against that chat's transcript). His words:
+      "yes start building claims"
+      - What he was answering, the Orchestrator's words a minute before: "Claims still
+        needs your yes or no. Your first choice goes first, a backup waits only when it
+        competes with that first choice, and a claim never fails just because we couldn't
+        find a price. Do you want me to start building claims this way?"
+      - The fuller wording, about five minutes earlier in the same chat: "Your first choice
+        comes first, and we go with it as soon as we can get its price."; "A backup claim
+        waits only if filling it would stop an earlier choice from going through, like
+        your example where IX and TCOM both drop stock A."; "A claim never fails just
+        because we couldn't find a price."; "It stays on the free price source. Nothing
+        goes live until you've merged and deployed it yourself."
+      - The fullest wording, at about 3:12 PM the same day, with the same question, which
+        he did not answer then: "A backup waits if filling it would use the drop, the slot
+        or the cash your first choice needs. If we can't tell, it waits."; "Claims that
+        don't compete fill as soon as each has a price."; "We check every free price we
+        can get, every minute. For a stock that trades at the 6:30 open, that means a
+        price by about 6:46 at the latest. In the evening, a quiet stock will usually fill
+        the next morning."; "No price all day means the claim tries again at the next
+        open. It never fails just because we couldn't find a price."; and "I think that
+        covers the talk you wanted before anything got built, so claims can start."
+      - What the go covers: building the claims plan
+        (`plans/2026-12-18-claims-wait-at-regular-open-plan.md`, revision 9) on the free
+        price source. It lifts the hold of 2026-12-18 ("A discussion he asked for", under
+        "The app follows the market's hours").
+      - The rule of "A manager's first choice comes first", above, began as the
+        Orchestrator's reading of his reply. His yes here is to building it as these lines
+        word it.
+      - **Not put to him: the plan's full table of when a claim waits and when it ends**
+        (its section 10). These lines of it were in none of the wordings above. Each is a
+        reading, his to overrule, and this go does not approve it:
+        - A manager behind in the order who claimed the same stock waits while the claim
+          ahead of them waits for a price, so a missing price never changes who gets the
+          stock (the Planner's reading of his 2026-11-23 words on the order).
+          - Told to him since, as a note and not a question (the Orchestrator, about 5:24
+            PM the same day, read by the Planner in its transcript): "if someone ahead of
+            you in the order claimed the same stock and their claim is waiting for a
+            price, yours waits behind it. That way a missing price never changes who gets
+            the stock." No answer when this was written. Told, not approved.
+        - How "can't tell" is judged: at the waiting stock's last saved price, 10% either
+          way, and a stock with no saved price counts as "can't tell" (the Planner's).
+          - Replaced the same evening, after a review found that guess could be wrong
+            (the claims plan, revision 10). A later claim goes through while the first
+            choice waits in two cases. One: it leaves the manager's slots, cash and
+            holdings no worse (a swap that puts its stock where the sold one was and, in
+            a budget league, costs no more than its sale brings in). Two, the
+            Orchestrator's addition: there is clearly room for the first choice as well.
+            "Clearly" means a free place and a slot that takes any price for each earlier
+            claim, the same money for each in an Equal stakes league, and in a budget
+            league cash for twice the earlier claims' last saved prices.
+          - Otherwise it waits: a slot with a price range, a budget nearer than twice the
+            saved prices, Equal stakes money that would differ for the first choice, a
+            stock with no saved price. These are "If we can't tell, it waits". "Twice"
+            is the Orchestrator's number. A stock that more than doubles from its saved
+            price can still find the cash gone.
+          - With the second case the rule matches the line he said yes to ("a backup
+            waits only when it competes with that first choice"), in the Orchestrator's
+            judgement and the Planner's. For a few minutes that evening the plan had
+            every later claim with no sale wait; that was the Planner's and is gone.
+        - A later claim that would be refused at that moment (no slot, over budget) waits
+          while an earlier claim of the same manager waits, and is not failed: the
+          earlier claim's sale may free what it needs (the Planner's, from the same
+          review).
+        - A backup that waits behind its owner's first choice reserves nothing: another
+          manager's claim or a live buy can take its stock meanwhile (the Planner's).
+          - Told to him in the same message, the same way: "while your backup waits on
+            your first choice, someone else can still get that backup stock." With both:
+            "If either sounds wrong, tell me now, because the part that uses them isn't
+            written yet." No answer when this was written. Told, not approved.
+        - A claim on a stock that stops trading for good ends as failed at the first pass
+          after the stock leaves the league's list (no ruling; the simplest reading).
+        - A claim whose stock has a price, and fits none of its manager's slots whatever
+          its sale brings in, ends as failed at once and does not wait for the sale's
+          price. Otherwise it would keep everyone in the league from buying that stock
+          until the sale stock trades, and then fail anyway. From the security review of
+          the same evening; the Orchestrator's reading and the Planner's. It does not go
+          against "a claim never fails just because we couldn't find a price": no price
+          could have saved it, and it is the ending the open gives such a claim today.
+        - Two more of the same kind, from the review of the built claims run later that
+          evening, for a claim that sells nothing: the manager's roster is already full
+          (one open place, and their first choice filled it), or, in an Equal stakes
+          league, they have no money in line for it. Each ends as failed at once and
+          does not wait for a price, when no earlier claim of that manager is waiting.
+          The Orchestrator's reading and the Planner's, for the same reason. One more
+          from the re-check: a claim on a stock with no price yet whose category fits
+          none of the manager's free slots, counting the slot its own sale frees.
+      - Told to him once, at about 3:05 PM, and in none of the later wordings: a claim that
+        fills on its own still moves its manager to the back of the order. He has not
+        spoken to it. It stands as told, not as his ruling.
+      - **Told to him during the build, the same evening. None was a question, and none
+        was answered** (the Orchestrator's messages in its own chat, read by the Planner
+        in that chat's transcript). From his go until a minute after the last merge, every
+        line he typed there is "merged 799", "merged 800", "merged 801", "merged 802",
+        and a yes to a question about something else (starting the iPhone simulator for
+        the crest pictures). So each line below stands as told, not as approved, and is his to
+        overrule. The two notes of about 5:24 PM, above, are the same: still no answer.
+        - About 5:25 PM, on the refusal a buyer gets for a claimed stock: "they see the
+          app's normal 'no live price right now' message. It doesn't mention a claim
+          or a manager. If the app is showing a price for that stock at the time, a sharp
+          player could guess it's been claimed. The plan accepts that small risk".
+        - About 5:34 PM, the first-choice rule in three lines: "They compete: the backup
+          waits for your first choice."; "There's clearly room for both: the backup goes
+          through as soon as it has a price."; "We can't tell: the backup waits."; and
+          that "We can't tell" mostly means "the first choice has no price yet, so we
+          can't be sure there's enough money or the right open slot for both."
+        - About 5:39 PM, a case where a backup that took a category slot left a higher
+          choice with nowhere to go: "The fix: the backup waits in cases like that." And
+          about 6:27 PM, for holdings with no saved slot: "Backups now wait in that case
+          too."
+        - About 5:50 PM, marked "no answer needed": "suppose your claim keeps waiting on a
+          stock you can see trading normally. You could work out that someone ahead of
+          you in the waiver order claimed it too. That comes from the rule that the
+          person ahead keeps their place while their claim waits."
+          - This is a limit on "claims are blind" (2026-11-23) that follows from the
+            first note above. He has been told of it. He has not accepted it.
+        - About 5:50 and 5:53 PM, on the block that keeps a live buy off a waiting
+          claim's stock: it is checked last, so "A trade that fails for any other reason
+          now gets the same answer whether or not the stock is claimed"; and "The
+          database will now always say your own stock is locked, whatever you try to
+          swap it for."
+        - About 5:51, 6:49 and 7:21 PM, the claims that end at once, which are the
+          readings listed above: "a claim that can never go through ends right away.";
+          "That's what already happens at the open today, so nobody will notice a
+          difference."
+        - About 6:28 PM: a claim whose stock went to another claim is recorded as lost,
+          and one whose stock was taken another way as failed because someone already
+          owns it. "You get no notification either way, just as you decided." (That is
+          his "No notification, no message", under the claims order.)
+        - About 6:46 PM: in an Equal stakes league a backup that swaps one stock for
+          another no longer waits when there is clearly room for both. And the last
+          price source: "the closing price of the most recent minute of trading".
+          - The Orchestrator first said this "leaves those out", of cancelled trades. It
+            corrected that to him at about 7:21 PM: "A trade cancelled just minutes
+            earlier might still be counted, because the price source sometimes only
+            removes those overnight."; "This should be rare, and it only affects stocks
+            that hardly trade, so I'm leaving it as is and correcting the notes."
+            Leaving it as it is was the Orchestrator's call, told to him and not asked.
+      - **Built and merged, not live** (2026-12-25). The server part went in as three
+        pull requests, each merged by him that evening. His typed lines in the
+        Orchestrator's chat: "merged 800", "merged 801", "merged 802".
+        - Nothing is pushed or deployed. The database push and the three deploys are
+          his, planned for Tue 2026-12-29 between 1 and 5 PM Pacific, in this order: the
+          database, then `record-trade` and `draft-order-notify`, then `claims-run`.
+          `record-trade` must not be deployed before the push (the claims plan, section
+          13, has why).
+        - The app's side is not built: what a waiting claim shows, and the words for a
+          trade its lock refuses. Until then every rule above is in the server only, and
+          no manager can meet any of it before the deploys.
+        - Not yet tested: a whole simulated season with a claim that waits, and real
+          replies from the price supplier.
+      - A go to build, not a go to ship. Every merge, `db push` and deploy is his. It is
+        not the switch to the longer hours, and it is no word on any price supplier (his
+        "No" of the same afternoon stands).
+    - **What a waiting claim shows, its push, and the report's day: settled by the Design
+      Lead from his rulings. Not his picks** (2026-12-25, about 5:24 PM Pacific; the
+      Design Lead's message to the Orchestrator, read by the Planner in the Orchestrator's
+      transcript; `0cc94b7a` on `design/lean-last-1212`, local, not for main). These were
+      the claims plan's three items for the Design Lead. No new words are written. The
+      Design Lead checked drawings and code; nothing was run in the app.
+      - **The push for a claim that fills later.** "$187.20", or "$187.20 · paid by
+        selling KO". The title stays "IX is yours". "at the open" is said only when the
+        fill is recorded as made at the open; anything else, a missing mark included,
+        gets the shorter line.
+        - For the build: on the longer hours a first run that happens 10 minutes or more
+          after the opening fills at that minute's price, so it is recorded as late and
+          its push does not say "at the open". On the regular hours the first run always
+          fills at the opening price, however late it runs.
+      - **The claim's own row.** The grey line "Selling KO · fills by Mon 6:30 AM PT" (the
+        row he called good on 2026-12-09) left the row with his "yes" of 2026-12-12
+        (`#call-lean-stocks`): the time is said once, in the row labelled "Fills". So the
+        change goes there:
+        - Before claims run: "Mon 6:30 AM PT", as built.
+        - On the longer hours, from the evening opening to the regular open: "by Mon 6:30
+          AM PT". "by" is his approved word of 2026-12-09.
+        - From the regular open on, under either set of hours: the "Fills" row goes and
+          nothing replaces it. The claim stays listed. From his 2026-12-18 words: never
+          "Once it has a price", and "Why do we have to show?"
+      - **Top movers and Watching** follow the same time: "Claimed · fills by Mon 6:30 AM
+        PT", then "Claimed" alone, so neither names a time that has passed. VoiceOver
+        reads the same text.
+      - **Every waiting claim looks the same, whatever it waits for.** Showing a claim
+        that waits behind another manager's differently would tell its owner that someone
+        else claimed the stock. Claims are blind (2026-11-23). The app does not read the
+        reason.
+      - **The Claims report lists each claim under the Eastern date it filled.** From his
+        2026-12-05 pick ("under the day it happened") and the 2026-12-07 reading on
+        Eastern time. A claim that fills Sunday evening is under Sunday; one that waits
+        and fills Monday morning is under Monday. The day label looks as it does now.
+        - It needs a server change to how the report groups claims, the same result on
+          the regular hours, proved by a test. Needed only before the switch; its own
+          small pull request, not part of the claims build.
+        - Accepted by the Design Lead: on the longer hours one Monday can hold Monday
+          morning's late fills and Monday evening's run, so two managers can each read
+          "Priority: 1st". Each is true for its own run.
+      - **Selling the stock that pays for your own waiting claim** (the same evening,
+        about 5:37 PM Pacific; the Design Lead's message to the Orchestrator, read by the
+        Planner in the Orchestrator's transcript; raised by the Planner). It is refused
+        with "Claims are being processed." alone: the approved line with "Try again in a
+        minute." cut, and no Try again button. The same short line is shown when a cancel
+        or a reorder is refused because the claim is locked.
+        - Why: the full line is his 2026-11-23 exception, for at most ten minutes after
+          the open. This lock can last until the claim fills, up to 23 hours, and "in a
+          minute" would be untrue. The first sentence stays true.
+        - The full line, with Try again, stays for the league-wide ten minutes, which
+          answer first.
+        - A cut of a line he approved, not a new line. The Design Lead's reading, not his
+          pick. **Owed to him in the next copy summary.**
+        - Until the app change ships, a phone says "That trade didn't go through." there
+          (the Design Lead's reading of build 18's code; not run).
+      - The Design Lead's board `#call-claims-late` (2026-12-18) is archived. He never
+        answered its two open questions; the Design Lead settled them as the report's
+        cards staying as built, and the push above, and withdrew its own earlier pick
+        because it added one more small line.
+      - Told to him by the Orchestrator the same evening, as news and not a question: "a
+        claim still waiting after the open stays listed, with no time shown", and "if it
+        fills later, the message gives the price without saying "at the open"." No answer
+        when this was written.
     - His yes was to the words. Two things the board drew and explained without asking,
       which are the Design Lead's rulings and not his picks:
       - A claim is the palette's rust brown (the Retail category's colour). His
