@@ -207,7 +207,9 @@ League lifecycle, "League size").
     behind someone ahead of you" says that someone else claimed the stock. The plan keeps
     that reason out of every read a manager's session can make (its section 3). What no
     rule can hide: a manager whose only claim sells nothing, on a stock that visibly
-    trades, and which stays pending, can work it out.
+    trades, and which stays pending, can work it out. A preview of a stock that a waiting
+    claim blocks answers exactly as it does when nobody has claimed it: a preview is
+    free, so a block shown there would tell anyone who asked.
 - **C6, the endings** (2026-12-22). Raised by the Test Lead. The first text named four
   endings and the app has six. `failed` is a claim the buy itself would refuse when its
   turn came, since the run decides each claim with the buy's own code. That covers: over
