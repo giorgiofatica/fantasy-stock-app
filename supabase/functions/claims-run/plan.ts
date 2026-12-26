@@ -184,6 +184,91 @@ function reasonOf(body: Record<string, unknown>): string {
   return typeof body.reason === 'string' ? body.reason : 'unhandled';
 }
 
+/** What simulateClaim reads besides the claim, the ledger and the prices: PlanInput's own fields. */
+export type SimContext =
+  & Pick<PlanInput, 'league' | 'picks' | 'slots' | 'draftable' | 'eligibility' | 'heldEligibility'>
+  & { /** created_at of the rows it stands in for. */ createdAt: string };
+
+export type SimResult =
+  /** The sale (if the claim names one), then the buy; and the ledger with both in it. */
+  | { ok: true; steps: CommitStep[]; trades: TradeRow[]; refN: number }
+  /** The buy path's own refusal of one leg. Neither leg happens. */
+  | { ok: false; leg: 'sell' | 'buy'; reason: string; detail: Record<string, unknown>; refN: number };
+
+/**
+ * One claim tried on one ledger at the given prices: its sale, then its buy, each decided by the buy
+ * path's own code (decideTrade). PURE: `trades` is not changed. The stand-in rows are named
+ * 'ref:<n>', counting on from `refN`; the last number used comes back (a sale whose buy is then
+ * refused uses one).
+ */
+export function simulateClaim(
+  ctx: SimContext, c: ClaimRow, trades: TradeRow[], prices: ReadonlyMap<string, number>, refN = 0,
+): SimResult {
+  const stateWith = (t: TradeRow[], buy: boolean): LedgerState => ({
+    league: ctx.league,
+    picks: ctx.picks,
+    trades: t,
+    slots: buy ? ctx.slots : null,
+    eligibleCategories: buy ? (ctx.eligibility.get(c.symbol) ?? new Set()) : new Set(),
+    heldEligibility: ctx.heldEligibility,
+  });
+  const steps: CommitStep[] = [];
+  let working = trades;
+  let saleRef: string | undefined;
+
+  if (c.sell_symbol) {
+    const price = round2(Number(prices.get(c.sell_symbol)));
+    const state = stateWith(working, false);
+    const d = decideTrade({ action: 'sell', userId: c.user_id, symbol: c.sell_symbol, price, isDraftable: true }, state);
+    if (!d.ok) return { ok: false, leg: 'sell', reason: reasonOf(d.reply.body), detail: { sell_symbol: c.sell_symbol }, refN };
+    saleRef = `ref:${++refN}`;
+    const exp: Expectation = expectationFor(state);
+    const total = round2(price * d.value.quantity);
+    steps.push({
+      ref: saleRef, claim_id: c.id, action: 'sell', quantity: d.value.quantity, price,
+      total_value: total, funded_by: null, slot_id: null,
+      seen_trade_ids: exp.seenTradeIds, seen_draft_ids: exp.seenDraftIds, rules: null, slots: null,
+    });
+    working = [...working, {
+      id: saleRef, user_id: c.user_id, symbol: c.sell_symbol, action: 'sell', quantity: d.value.quantity,
+      price, total_value: total, created_at: ctx.createdAt, funded_by_trade_id: null, slot_id: null,
+    }];
+  }
+
+  const price = round2(Number(prices.get(c.symbol)));
+  const state = stateWith(working, true);
+  const d = decideTrade({
+    action: 'buy', userId: c.user_id, symbol: c.symbol, price,
+    isDraftable: ctx.draftable.has(c.symbol),
+    // fixed_notional: the buy reinvests THIS claim's sale. Other stake modes ignore it.
+    soldTradeId: saleRef,
+  }, state);
+  if (!d.ok) {
+    const body = d.reply.body;
+    const detail: Record<string, unknown> = { price };
+    if (Array.isArray(body.open_slots)) detail.open_slots = body.open_slots;
+    return { ok: false, leg: 'buy', reason: reasonOf(body), detail, refN };
+  }
+  const buyRef = `ref:${++refN}`;
+  const exp = expectationFor(state);
+  const total = round2(price * d.value.quantity);
+  steps.push({
+    ref: buyRef, claim_id: c.id, action: 'buy', quantity: d.value.quantity, price,
+    total_value: total, funded_by: d.value.fundedByTradeId, slot_id: d.value.slotId,
+    seen_trade_ids: exp.seenTradeIds, seen_draft_ids: exp.seenDraftIds, rules: exp.rules, slots: exp.slots,
+  });
+  return {
+    ok: true,
+    steps,
+    refN,
+    trades: [...working, {
+      id: buyRef, user_id: c.user_id, symbol: c.symbol, action: 'buy', quantity: d.value.quantity,
+      price, total_value: total, created_at: ctx.createdAt,
+      funded_by_trade_id: d.value.fundedByTradeId, slot_id: d.value.slotId,
+    }],
+  };
+}
+
 export function planLeague(input: PlanInput): PlanResult {
   const due = input.claims.filter((c) => c.run_date >= input.runDate);
   const missed = input.claims.filter((c) => c.run_date < input.runDate);
@@ -242,21 +327,11 @@ export function planLeague(input: PlanInput): PlanResult {
   /** user -> (named sale -> the claim that FILLED with it in this run): point 10's void rule. */
   const salesUsed = new Map<string, Map<string, string>>();
   let trades: TradeRow[] = [...input.trades];
-  const picks = input.picks;
-  const slots = input.slots;
+  const simCtx: SimContext = { ...input, createdAt: new Date(input.nowMs).toISOString() };
   let refN = 0;
-  const runIso = new Date(input.nowMs).toISOString();
 
   for (const c of missed) outcomes.push(onMissedDay(c));
 
-  const stateWith = (t: TradeRow[], buy: boolean, symbol: string): LedgerState => ({
-    league: input.league,
-    picks,
-    trades: t,
-    slots: buy ? slots : null,
-    eligibleCategories: buy ? (input.eligibility.get(symbol) ?? new Set()) : new Set(),
-    heldEligibility: input.heldEligibility,
-  });
   const fail = (c: ClaimRow, reason: string, detail: Record<string, unknown> = {}) =>
     outcomes.push({ claim_id: c.id, status: 'failed', reason, detail });
 
@@ -287,86 +362,33 @@ export function planLeague(input: PlanInput): PlanResult {
         detail: { winner_user_id: winner, position: placeOf(c.user_id) },
       });
     } else {
-      const buyPriceRaw = input.prices.get(c.symbol);
-      const sellPriceRaw = c.sell_symbol ? input.prices.get(c.sell_symbol) : undefined;
       // Past the wait (seam 1 said 'fail'): THIS claim fails no_price; the rest proceed.
       if (!priced(c.symbol)) {
         fail(c, 'no_price', { price_symbol: c.symbol });
       } else if (c.sell_symbol && !priced(c.sell_symbol)) {
         fail(c, 'no_price', { price_symbol: c.sell_symbol });
       } else {
-        const buyPrice = round2(Number(buyPriceRaw));
-        let working = trades;
-        const planned: CommitStep[] = [];
-        let saleRef: string | undefined;
-        let refused: { reason: string; detail: Record<string, unknown> } | null = null;
-
-        if (c.sell_symbol) {
-          const sellPrice = round2(Number(sellPriceRaw));
-          const state = stateWith(working, false, c.sell_symbol);
-          const d = decideTrade({ action: 'sell', userId: c.user_id, symbol: c.sell_symbol, price: sellPrice, isDraftable: true }, state);
-          if (!d.ok) {
-            refused = { reason: reasonOf(d.reply.body), detail: { sell_symbol: c.sell_symbol } };
-          } else {
-            saleRef = `ref:${++refN}`;
-            const exp: Expectation = expectationFor(state);
-            const total = round2(sellPrice * d.value.quantity);
-            planned.push({
-              ref: saleRef, claim_id: c.id, action: 'sell', quantity: d.value.quantity, price: sellPrice,
-              total_value: total, funded_by: null, slot_id: null,
-              seen_trade_ids: exp.seenTradeIds, seen_draft_ids: exp.seenDraftIds, rules: null, slots: null,
-            });
-            working = [...working, {
-              id: saleRef, user_id: c.user_id, symbol: c.sell_symbol, action: 'sell', quantity: d.value.quantity,
-              price: sellPrice, total_value: total, created_at: runIso, funded_by_trade_id: null, slot_id: null,
-            }];
+        const sim = simulateClaim(simCtx, c, trades, input.prices, refN);
+        refN = sim.refN;
+        if (!sim.ok) {
+          fail(c, sim.reason, sim.detail);
+        } else {
+          steps.push(...sim.steps);
+          trades = sim.trades;
+          wonBy.set(c.symbol, c.user_id);
+          if (c.sell_symbol) {
+            const used = salesUsed.get(c.user_id) ?? new Map<string, string>();
+            used.set(c.sell_symbol, c.id);
+            salesUsed.set(c.user_id, used);
           }
+          const slotId = sim.steps[sim.steps.length - 1].slot_id;
+          const slot = slotId ? slotsFromRows(input.slots).find((s) => s.id === slotId) : undefined;
+          outcomes.push({
+            claim_id: c.id, status: 'won', reason: null,
+            detail: { position: placeOf(c.user_id), ...(slot ? { slot: slotBody(slot) } : {}) },
+          });
+          toBack(c.user_id); // the moment the claim fills (point 9)
         }
-
-        if (!refused) {
-          const state = stateWith(working, true, c.symbol);
-          const d = decideTrade({
-            action: 'buy', userId: c.user_id, symbol: c.symbol, price: buyPrice,
-            isDraftable: input.draftable.has(c.symbol),
-            // fixed_notional: the buy reinvests THIS claim's sale. Other stake modes ignore it.
-            soldTradeId: saleRef,
-          }, state);
-          if (!d.ok) {
-            const body = d.reply.body;
-            const detail: Record<string, unknown> = { price: buyPrice };
-            if (Array.isArray(body.open_slots)) detail.open_slots = body.open_slots;
-            refused = { reason: reasonOf(body), detail };
-          } else {
-            const buyRef = `ref:${++refN}`;
-            const exp = expectationFor(state);
-            const total = round2(buyPrice * d.value.quantity);
-            planned.push({
-              ref: buyRef, claim_id: c.id, action: 'buy', quantity: d.value.quantity, price: buyPrice,
-              total_value: total, funded_by: d.value.fundedByTradeId, slot_id: d.value.slotId,
-              seen_trade_ids: exp.seenTradeIds, seen_draft_ids: exp.seenDraftIds, rules: exp.rules, slots: exp.slots,
-            });
-            const slot = d.value.slotId ? slotsFromRows(slots).find((s) => s.id === d.value.slotId) : undefined;
-            working = [...working, {
-              id: buyRef, user_id: c.user_id, symbol: c.symbol, action: 'buy', quantity: d.value.quantity,
-              price: buyPrice, total_value: total, created_at: runIso,
-              funded_by_trade_id: d.value.fundedByTradeId, slot_id: d.value.slotId,
-            }];
-            steps.push(...planned);
-            trades = working;
-            wonBy.set(c.symbol, c.user_id);
-            if (c.sell_symbol) {
-              const used = salesUsed.get(c.user_id) ?? new Map<string, string>();
-              used.set(c.sell_symbol, c.id);
-              salesUsed.set(c.user_id, used);
-            }
-            outcomes.push({
-              claim_id: c.id, status: 'won', reason: null,
-              detail: { position: placeOf(c.user_id), ...(slot ? { slot: slotBody(slot) } : {}) },
-            });
-            toBack(c.user_id); // the moment the claim fills (point 9)
-          }
-        }
-        if (refused) fail(c, refused.reason, refused.detail);
       }
     }
     const o = outcomes[before];
