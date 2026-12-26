@@ -395,6 +395,29 @@ Deno.test('the open pass comes before the wait passes, and one post does both', 
   assertEquals(w.fills(), [['L2', 'buy', 71], ['L1', 'buy', 72]]);
 });
 
+Deno.test('the wait passes start from the next league each minute, all of them in every pass; a due league still goes first', async () => {
+  const w = new World();
+  for (const id of ['L1', 'L2', 'L3', 'L4']) w.league(id).claim(id, 'A', 'X');
+  const order: string[] = [];
+  for (const m of [0, 1, 2, 3, 4]) {
+    w.at(T(`15:0${m}:07`)).commits = [];
+    await w.run();
+    order.push(w.commits.map((c) => c.league).join(' '));
+  }
+  assertEquals(order.slice(0, 4).map((o) => o.slice(0, 2)).sort(), ['L1', 'L2', 'L3', 'L4'], 'four minutes, four first leagues');
+  assertEquals(order[4], order[0]);
+  const ring = 'L1 L2 L3 L4 L1 L2 L3 L4';
+  assert(order.every((o) => o.length === 11 && ring.includes(o)), order.join(' | '));
+  w.league('L5', false).claim('L5', 'A', 'X').sup.bars.X = [{ t: REGULAR_OPEN, o: 71 }];
+  for (const m of [5, 6]) {
+    w.at(T(`15:0${m}:07`)).commits = [];
+    w.leagues.L5.ran = false;
+    await w.run();
+    assertEquals([w.commits[0].league, w.commits.length], ['L5', 5]);
+    w.claim('L5', 'A', 'X');
+  }
+});
+
 // ---- deps.ts: the replies ------------------------------------------------------------------------------
 
 Deno.test("a claims_run_day reply without the regular session's instants fails the run and guesses no rule", async () => {

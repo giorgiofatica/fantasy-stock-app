@@ -355,7 +355,10 @@ export async function runClaims(deps: RunDeps): Promise<JobRun<RunResult>> {
   }
 
   const day = { date: sessionDate, openMs: sessionOpenMs };
-  const waits = waiting.map((id) => ({ id, pass: 'wait' as const }));
+  // The wait passes start one league further on each minute, so a run the platform stops partway does not
+  // leave the same leagues out every time.
+  const from = waiting.length ? Math.floor(deps.now().getTime() / 60_000) % waiting.length : 0;
+  const waits = [...waiting.slice(from), ...waiting.slice(0, from)].map((id) => ({ id, pass: 'wait' as const }));
   if (schedule.schedule === 'regular') {
     // The 9:30 opening first: live trading is held until each of these commits.
     for (const id of due) {
