@@ -81,7 +81,7 @@ Deno.test("source 3: the price is the newest minute's close, and only a whole mi
   assertEquals(priceOf(await read(sup, et('10:07'))), [41, 'sip_bar_close', '14:50:00'], 'the newest it may read, not the first of the day');
   const asked = sup.asked.filter((x) => x.pathname.endsWith('/X/bars')).map((u) => Object.fromEntries(u.searchParams));
   assertEquals(asked.at(-1), { timeframe: '1Min', feed: 'sip', sort: 'desc', limit: '1', start: new Date(OPEN).toISOString(), end: new Date(Date.parse(et('9:50'))).toISOString() });
-  assert(!sup.asked.some((u) => u.pathname.endsWith('/X/trades')), 'never the last trade: it may be a cancelled, average-price or derivatively priced one');
+  assert(!sup.asked.some((u) => u.pathname.endsWith('/X/trades')), 'never the last trade: it may be an average-price or derivatively priced one');
 });
 
 Deno.test('source 3 is asked only for a leg sources 1 and 2 left without a price', async () => {

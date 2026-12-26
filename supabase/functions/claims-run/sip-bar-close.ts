@@ -2,11 +2,13 @@
 // exchanges since the regular open, once the whole minute is 16 minutes old. For a stock that trades all
 // day and never on IEX.
 //
-// WHY NOT ITS LAST TRADE. The newest print can be one that is no market price: cancelled or corrected
-// later, average-price, derivatively priced, prior-reference, contingent. The supplier builds a bar's close
-// only from trades that may set a price, so reading the bar applies its rule and this file keeps no list of
-// trade conditions (as _shared/week-edge-price.ts, whose request and bar check these are). A minute with no
-// such trade has no bar: the claim waits.
+// WHY NOT ITS LAST TRADE. The newest print can be one that is no market price: average-price, derivatively
+// priced, prior-reference, contingent. The supplier never sets a bar's close from a trade whose conditions
+// may not set a price, so reading the bar applies its rule and this file keeps no list of trade conditions
+// (as _shared/week-edge-price.ts, whose request and bar check these are). A minute with no such trade has no
+// bar: the claim waits.
+// A CANCELLED trade is less sure: one cancelled before the bar is read may or may not still be in it (the
+// supplier's staff say late cancellations are taken out of the bars overnight).
 //
 // A bar is stamped with its minute's START, so the newest one asked for starts 17 minutes ago, and nothing is
 // asked before open + 17 min. `atMs` is that stamp: the trade is from the minute that follows it.
