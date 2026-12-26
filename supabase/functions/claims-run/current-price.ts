@@ -11,8 +11,8 @@
 //   notRead            a cap left it out. It goes first in the next pass (readOrder)
 //
 // CAPS. A many-stock request refused 4xx, or whose reply one row spoils, is asked again stock by stock, so
-// one bad symbol costs only itself: SINGLES_PER_PASS requests a pass. Source 3 is one request a stock: SIP_PER_PASS. Both are spent
-// in the order the symbols are given.
+// one bad symbol costs only itself: SINGLES_PER_PASS requests a pass. Source 3 is one request a stock:
+// SIP_PER_PASS. Both are spent in the order the symbols are given.
 import { type HttpAnswer, alpacaGetter, type HttpGet, judgeQuote, QUOTE_FEEDS } from '../_shared/price-state.ts';
 import { alpacaTimeMs, CLOCK_SKEW_MS, type FetchFn, fetchWeekPrices, isFetchFailure, WEEK_PRICE_CHUNK } from '../_shared/week-price.ts';
 import { FALLBACK_AFTER_MS } from './open-price.ts';

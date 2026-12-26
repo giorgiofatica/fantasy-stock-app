@@ -158,14 +158,14 @@ Deno.test('a price not printed yet DEFERS the league (no commit), and that is no
   assertEquals(h.writes[1], ['success', 'committed 0; deferred 1; failed 0 of 1 due', 0]);
 });
 
-Deno.test('a FAILED price request waits for the whole hold, then the claim fails no_price', async () => {
+Deno.test('a FAILED price request holds the league for the whole hold, then that claim waits', async () => {
   const fetchFailed = new Set(['AAPL']);
   const prices = new Map([['MSFT', 400]]);
   const early = harness({ prices, fetchFailed, now: OPEN + HOLD_MS - 1 });
   assertEquals((await early.run()).leagues[0].result, 'deferred');
   const after = harness({ prices, fetchFailed, now: OPEN + HOLD_MS + 1 });
   await after.run();
-  assertEquals(after.commits[0].plan.outcomes.find((o) => o.claim_id === 'c-a')!.reason, 'no_price');
+  assertEquals(after.commits[0].plan.outcomes.map((o) => [o.claim_id, o.status, o.why]), [['c-b', 'won', undefined], ['c-a', 'wait', 'price']]);
 });
 
 Deno.test('a commit after the hold lifted is reported failed ("late"), with the work counted', async () => {
