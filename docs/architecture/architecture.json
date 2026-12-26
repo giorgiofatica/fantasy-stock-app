@@ -2,25 +2,30 @@
   "_comment": "GENERATED — do not hand-edit. Run node scripts/gen-architecture.mjs.",
   "schemaVersion": 1,
   "generated": {
-    "commit": "b260b5dd8d5da1564f33a7fd05ebcf7ab1cac1c6",
-    "commitShort": "b260b5dd",
+    "commit": "c1e3d14f629fd57b46ab835f993834506ccaef4d",
+    "commitShort": "c1e3d14f",
     "commitMeaning": "The source state this map describes. The map is committed on top of it, so this is the PARENT of the commit containing this file.",
-    "branch": "feat/standard-crest-navy-db",
-    "dirty": false,
-    "dirtyPaths": [],
-    "timestamp": "2026-12-25T23:15:20Z",
-    "sourceHash": "sha256:8da0f4275456c3979529cd897953d6188270dae737baa230015132315c5160f0",
+    "branch": "docs/navy-crest-live-1226",
+    "dirty": true,
+    "dirtyPaths": [
+      {
+        "code": "M",
+        "path": "docs/architecture/db-snapshot.json"
+      }
+    ],
+    "timestamp": "2026-12-26T01:18:33Z",
+    "sourceHash": "sha256:6c63a811248f820ab195c3e82c7f1e6ccd532aa15cd1088a061f645086af2266",
     "command": "node scripts/gen-architecture.mjs",
     "generatorVersion": 1
   },
   "dbSnapshot": {
     "present": true,
-    "capturedAt": "2026-12-25T20:05:44Z",
-    "ageHours": 3.2,
-    "ageDays": 0.1,
+    "capturedAt": "2026-12-26T01:14:47Z",
+    "ageHours": 0.1,
+    "ageDays": 0,
     "staleAfterDays": 14,
     "stale": false,
-    "hash": "sha256:b9b9286fc7a7aebe9e3a694c00efb752b2d252c74b34de3b504bb4a3680cc811",
+    "hash": "sha256:0f31a635f6920de0a41471697b4bd3b72fc9904aca7bdc1b0bd66c0e565320c0",
     "database": "postgres",
     "postgresVersion": "17.4",
     "counts": {
@@ -37811,7 +37816,7 @@
       "ticker-quotes=false",
       "validate-and-record-pick=false"
     ],
-    "dbSnapshot": "sha256:b9b9286fc7a7aebe9e3a694c00efb752b2d252c74b34de3b504bb4a3680cc811",
+    "dbSnapshot": "sha256:0f31a635f6920de0a41471697b4bd3b72fc9904aca7bdc1b0bd66c0e565320c0",
     "indexClaims": [
       "apps/mobile/lib/pushTokenStore.ts:63 on_conflict push_tokens (user_id)",
       "apps/mobile/lib/pushTokenStore.ts:66 on_conflict push_tokens (user_id)",
