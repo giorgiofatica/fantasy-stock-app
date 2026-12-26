@@ -1,7 +1,8 @@
 # Claims wait for a price, at both openings: implementation plan
 
 Status: PLAN, **approved to build 2026-12-25**, in build (the Orchestrator's account, that
-evening: the database part, pull request 800, is merged, main `d92546ee`; `claims-run` is built on
+evening: the database part, pull request 800, and pull request 801 are merged, main
+`3039a66b`; `claims-run` is built on
 `feat/claims-run-waits` @ `1e50823c` and in review; nothing is deployed). Docs only. **Revision 10
 (2026-12-25, the Planner).** Base:
 `origin/main` @ `d5e525ed`. One design for the regular 9:30 opening and the evening opening
@@ -204,7 +205,12 @@ Two rules.
   2. else, from open + 2 min on, its two-sided `iex` quote stamped since the open, sides
      no more than 2% apart, at the midpoint;
   3. else the close of its newest one-minute bar on all exchanges (`sip` history) that
-     is at least 16 minutes old and from at or after the open. **The minute's close, not
+     is wholly at least 16 minutes old and starts at or after the REGULAR open. A bar is
+     stamped with the START of its minute, so the newest bar asked for starts 17 minutes
+     ago (`sip-bar-close.ts` `sipBarRange`, read by the Planner at `8a370696`). A minute
+     with no trade that may set a price has no bar, and the claim waits. Under `extended`
+     the window is the same, and this source is asked only in passes between the regular
+     open and close; outside those, live quotes only. **The minute's close, not
      the last trade** (the independent review of `claims-run`, 2026-12-25; the
      Orchestrator's account): the last trade can be a cancelled print, or an
      average-price or derivatively priced one, and it would have been a fill price. A
@@ -214,8 +220,10 @@ Two rules.
   the window [session open, now + 5 s]. It is the read `open-price.ts` makes after open +
   2 min, without its 10-minute end. Source 3 reads one-minute bars of the all-exchange
   history from the session's open (first written as the request `historyTradeUrl` makes
-  for the newest trade; changed in the build, above). It is not asked before open + 16 min, when
-  nothing it could return exists. The supplier's "recent data" 403 is "not yet", never a
+  for the newest trade; changed in the build, above). It is not asked before open + 17 min
+  (9:47 Eastern), when nothing it could return exists. `_shared/price-state.ts` and the
+  rest of `_shared` are not edited: the bar request and its reply check are imported from
+  `_shared/week-edge-price.ts`. The supplier's "recent data" 403 is "not yet", never a
   failed read (`_shared/week-edge-price.ts` `isRecentDataRefusal`, imported).
 
   A quote is not used before open + 2 min (`open-price.ts:45` `FALLBACK_AFTER_MS`, the
@@ -258,11 +266,11 @@ source makes it wait, with one exception that is ours and is kept.
 | The opening print (the 9:30 open pass) | the first pass after the stock's first `iex` bar | the stock must trade on the one exchange the app reads live |
 | 1, an `iex` trade since the open | the pass after that trade | the same |
 | 2, an `iex` quote within 2% | open + 2 min | **ours**: a quote in the first two minutes is often wide, and the opening already has this rule |
-| 3, the newest all-exchange minute | **open + 16 min, and no sooner** | the supplier. On the free plan it refuses all-exchange data newer than 15 minutes (403, measured 2026-12-18; price spec, section 2). The 16th minute is the first pass that can read a trade made at the open |
+| 3, the newest all-exchange minute | **open + 17 min, and no sooner** | the supplier. On the free plan it refuses all-exchange data newer than 15 minutes (403, measured 2026-12-18; price spec, section 2). A bar is stamped with its minute's start and must be whole, so the 17th minute is the first pass that can read the 9:30 minute |
 | At night, a live quote | the pass after a quote that passes the live-buy test | the stock must be quoted on `overnight` or `iex`; a quiet stock often is not until morning |
 
 - So a stock that trades at the open on other exchanges and not on `iex`, as IX did on
-  2026-12-18, is priced at about 9:46 at the latest. It was 9:40 that day, from source 2.
+  2026-12-18, is priced at about 9:47 at the latest. It was 9:40 that day, from source 2.
 - **Sooner than that needs the live all-exchange feed, which is a paid plan.** No free
   source has it: `sip` and `boats` live answer 403 on every measuring run. Asked on
   2026-12-25 whether to write to a supplier, he said "No" (section 11), so the table above
@@ -456,8 +464,9 @@ A claim waits for one of three reasons. The commit stores the reason on the clai
      - `roster_full`, for a claim with no sale. The count of stocks held is no price's
        business (`validateTradeAdd`, `holdings.size >= numRounds`, before any slot or
        money). The case: one open place, the manager's first choice fills it, and the
-       second has no sale. (A claim with a sale sells first, so it cannot get this
-       answer; that is why the first writing of this ending left it out.)
+       second has no sale. (A claim with a sale sells first, so it gets this answer
+       only when its manager holds more stocks than the league has places. That claim
+       WAITS, as built and pinned by a test: this ending is for claims with no sale.)
      - `no_proceeds`, in an Equal stakes league, for a claim with no sale: no unspent
        sale proceeds and no never-filled slot (`resolveFunding`). No price makes money
        appear.
@@ -533,7 +542,7 @@ rule".
 
 Two stretches can carry a claim whose stock did trade. Both are accepted as rare, and
 both show in the repair log: a stock that never trades on IEX and whose first trade
-anywhere falls in the regular session's last 16 minutes; and, under `extended`, the hours
+anywhere falls in the regular session's last 17 minutes; and, under `extended`, the hours
 from 4:00 to 8:00 PM, when the free data has no live price for any stock.
 
 ## 3. The data model and the commit
@@ -608,8 +617,9 @@ rollout) and the outcome status `'wait'` with its `why`.
 - Every won outcome records `fill: 'open'|'late'` from the PASS (the commit's knowledge,
   not the plan's word): `'late'` from a wait pass, and from an open pass under `extended`
   that commits 10 minutes or more after the window's opening (section 6), `waited_since`, and the price's own facts: `price_source`
-  (`bar_open`, `last_trade`, `midpoint`, `quote_mid`, `sip_trade`) and `priced_at` (the
-  bar's, trade's or quote's own time), so any fill can be checked against the supplier's
+  (`bar_open`, `last_trade`, `midpoint`, `quote_mid`, `sip_bar_close`) and `priced_at` (the
+  bar's, trade's or quote's own time; for `sip_bar_close` the bar's stamp, which is the
+  START of its minute, so the trade is from the minute that follows it), so any fill can be checked against the supplier's
   history afterwards. A claim with a sale records the same two facts for the sale's price
   (as built).
 
@@ -929,6 +939,8 @@ Hermetic Deno (`claims-run/plan.test.ts`, `run.test.ts`, `open-price.test.ts`, n
    `one open place, the first choice fills it, the second has no sale and no price: ends failed roster_full in that pass, and its stock can be bought live`;
    `Equal stakes, no unspent proceeds and no never-filled slot, a claim with no sale and no price: ends failed no_proceeds`;
    `either of those with an earlier claim of that manager waiting: waits as own_claim`;
+   `Equal stakes with price ranges, an unpriced buy answers no_eligible_slot first at the stand-in: waits`;
+   `a manager holding more stocks than the league has places, an unpriced swap: waits, not ended`;
    `a fallback whose stock was won earlier in the pass ends lost, not waiting` (review 6);
    `A's first claim waits, A's second fills: B is no longer claim_ahead behind A` (review 7);
    `the $1.00 stand-in is never written to a step, an outcome or a fill`;
@@ -946,7 +958,9 @@ Hermetic Deno (`claims-run/plan.test.ts`, `run.test.ts`, `open-price.test.ts`, n
     `an open pass that first reaches a league at 9:50 still takes the opening print for a stock that has one`;
     `a wait pass before open + 2 min takes a trade but not a quote: a claim waiting since the evening does not fill on the first wide quote`.
 12. Source 3: `the price is the newest minute's close: a cancelled, average-price or derivatively priced last trade never fills a claim`;
-    `no request before open + 16 min`; `none asks for data under 16 minutes old`;
+    `no request before open + 17 min`; `none asks for a bar that starts under 17 minutes ago`; `a minute with no bar: the claim waits`;
+    `one stock a request, one bar each, at most 20 a pass` (on the many-stock address the limit counts all the stocks' bars together);
+    `under extended it is asked only between the regular open and close`;
     `asked only for a leg sources 1 and 2 left without a price`; `a trade from before the open is refused`;
     `the recent-data 403 is not yet, never a failed read`; `any other 403 is a failed read`;
     `40 stocks, a cap of 20, a pass every second minute: every stock is asked within two passes` (planted break: a start taken from the minute);
