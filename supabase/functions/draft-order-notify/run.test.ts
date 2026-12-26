@@ -812,3 +812,22 @@ Deno.test('the zone read selects ONLY time_zone, for the recipient\'s own row', 
   await runDraftOrderNotify({ admin: db, sendExpoPush: expo().fn, getTargetToken: tokenOk, now: () => T0 });
   assertEquals(seen.filter((s) => s.table === 'push_tokens'), [{ table: 'push_tokens', cols: 'time_zone' }]);
 });
+
+// The read must carry `outcome`: without it a late fill is pushed as "at the open".
+Deno.test('claim_won: the claim read selects outcome, so a late fill is pushed without "at the open"', async () => {
+  const db = new FakeDb();
+  const claimId = '44444444-4444-4444-8444-444444444444';
+  db.tables.league_notifications.push({
+    id: 'c1', league_id: LEAGUE, user_id: USER, kind: 'claim_won', created_at: new Date(T0 - 60_000).toISOString(),
+    subject_user_id: null, detail: { claim_id: claimId }, push_status: 'pending', push_attempts: 0, push_attempted_at: null,
+  });
+  db.tables.claims = [{
+    id: claimId, league_id: LEAGUE, user_id: USER, symbol: 'AMGN', sell_symbol: null, funded_by: 'cash', status: 'won',
+    run_date: '2026-11-11', buy_trade_id: 't1', outcome: { fill: 'late' },
+  }];
+  db.tables.trades = [{ id: 't1', league_id: LEAGUE, user_id: USER, symbol: 'AMGN', action: 'buy', price: 187.2 }];
+  db.tables.league_members = [{ league_id: LEAGUE, user_id: USER, hidden_at: null, deleted_at: null }];
+  const x = expo();
+  await runDraftOrderNotify({ admin: db, sendExpoPush: x.fn, getTargetToken: tokenOk, now: () => T0 });
+  assertEquals(x.sent.map((s) => s.msg.body), ['$187.20']);
+});

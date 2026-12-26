@@ -2,7 +2,7 @@
  * Hermetic tests for draft-order-notify/plan.ts. Run:
  *   deno test supabase/functions/draft-order-notify/plan.test.ts
  */
-import { assertEquals } from 'jsr:@std/assert';
+import { assert, assertEquals } from 'jsr:@std/assert';
 import {
   blockerReason,
   CLAIM_KINDS,
@@ -567,4 +567,24 @@ Deno.test('local time: season_set to a Pacific recipient names PT; no zone names
   assertEquals(renewalNoticeMessage(season, 'Mars/Olympus')?.body, 'Season 2 of Stock Scudetto is set. The draft is Tue, Oct 20 · 8:00 PM ET.');
   const invite = { kind: 'renewal_invite' as const, ...LEAGUE, detail: { season_number: 2, commissioner_name: 'Roberto B.' } };
   assertEquals(renewalNoticeMessage(invite, 'America/Los_Angeles'), renewalNoticeMessage(invite));
+});
+
+Deno.test('claim_won: a late fill is pushed the same day without "at the open"', () => {
+  const at = new Date('2026-11-24T19:00:00Z'); // 2:00 PM ET, hours after the open
+  const body = (over: Partial<ClaimRow>) => {
+    const d = decideClaimWon(claimFacts({ claim: { outcome: { fill: 'late' }, ...over }, now: at }));
+    assert(d.send);
+    assertEquals(d.message.title, 'AMGN is yours');
+    return d.message.body;
+  };
+  assertEquals(body({}), '$187.20 · paid by selling DIS');
+  assertEquals(body({ funded_by: 'cash', sell_symbol: null }), '$187.20');
+});
+
+Deno.test('claim_won: an open fill\'s push is unchanged, with or without the fill key', () => {
+  for (const outcome of [undefined, null, {}, { fill: 'open' }, { fill: 'LATE' }]) {
+    const d = decideClaimWon(claimFacts({ claim: { outcome } }));
+    assert(d.send);
+    assertEquals(d.message.body, '$187.20 at the open · paid by selling DIS', JSON.stringify(outcome));
+  }
 });
