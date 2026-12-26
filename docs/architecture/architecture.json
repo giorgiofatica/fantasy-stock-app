@@ -2,34 +2,30 @@
   "_comment": "GENERATED — do not hand-edit. Run node scripts/gen-architecture.mjs.",
   "schemaVersion": 1,
   "generated": {
-    "commit": "a0073f791ff2013559c7d596aa26f9be4ad9b4e6",
-    "commitShort": "a0073f79",
+    "commit": "734044c53d4768b0c63efe6d6abd121ce6003126",
+    "commitShort": "734044c5",
     "commitMeaning": "The source state this map describes. The map is committed on top of it, so this is the PARENT of the commit containing this file.",
     "branch": "feat/claims-wait-db",
     "dirty": true,
     "dirtyPaths": [
       {
-        "code": "??",
-        "path": "supabase/migrations/20270103000000_claims_wait_at_open.sql"
-      },
-      {
-        "code": "??",
-        "path": "supabase/migrations/20270103000001_schedule_claims_run_waiting.sql"
+        "code": "M",
+        "path": "docs/architecture/db-snapshot.json"
       }
     ],
-    "timestamp": "2026-12-26T01:44:36Z",
-    "sourceHash": "sha256:f80fed080d38e46bedfe850ab1a63cdc350ba965af4f15a3e85b7cd5d94ff985",
+    "timestamp": "2026-12-26T01:45:57Z",
+    "sourceHash": "sha256:9498476d168d2c3e768f44bde6f21f2c2af18c90a95d83f9975d49857b61d756",
     "command": "node scripts/gen-architecture.mjs",
     "generatorVersion": 1
   },
   "dbSnapshot": {
     "present": true,
-    "capturedAt": "2026-12-25T20:05:44Z",
-    "ageHours": 5.6,
-    "ageDays": 0.2,
+    "capturedAt": "2026-12-26T01:14:47Z",
+    "ageHours": 0.5,
+    "ageDays": 0,
     "staleAfterDays": 14,
     "stale": false,
-    "hash": "sha256:b9b9286fc7a7aebe9e3a694c00efb752b2d252c74b34de3b504bb4a3680cc811",
+    "hash": "sha256:37480bcbfb6586d6d1a47bc8ebb1d03402e7592ce3f88532289900c90ccedb16",
     "database": "postgres",
     "postgresVersion": "17.4",
     "counts": {
@@ -38065,7 +38061,7 @@
       "ticker-quotes=false",
       "validate-and-record-pick=false"
     ],
-    "dbSnapshot": "sha256:b9b9286fc7a7aebe9e3a694c00efb752b2d252c74b34de3b504bb4a3680cc811",
+    "dbSnapshot": "sha256:37480bcbfb6586d6d1a47bc8ebb1d03402e7592ce3f88532289900c90ccedb16",
     "indexClaims": [
       "apps/mobile/lib/pushTokenStore.ts:63 on_conflict push_tokens (user_id)",
       "apps/mobile/lib/pushTokenStore.ts:66 on_conflict push_tokens (user_id)",
