@@ -444,7 +444,7 @@ function addClaimWon(db: FakeDb, id: string, o: { user?: string; claim?: Row; tr
   const buyId = `00000000-0000-4000-9000-${String(100000000000 + n)}`;
   (db.tables.claims ??= []).push({
     id: claimId, league_id: LEAGUE, user_id: user, symbol: 'AMGN', sell_symbol: 'DIS', funded_by: 'sale',
-    status: 'won', run_date: CLAIM_RUN_DATE, buy_trade_id: buyId, ...o.claim,
+    status: 'won', run_date: CLAIM_RUN_DATE, buy_trade_id: buyId, outcome: { fill: 'open' }, ...o.claim,
   });
   (db.tables.trades ??= []).push({ id: buyId, league_id: LEAGUE, user_id: user, symbol: 'AMGN', action: 'buy', price: 187.2, ...o.trade });
   if (o.seat !== false) (db.tables.league_members ??= []).push(seatRow(user));
@@ -813,21 +813,13 @@ Deno.test('the zone read selects ONLY time_zone, for the recipient\'s own row', 
   assertEquals(seen.filter((s) => s.table === 'push_tokens'), [{ table: 'push_tokens', cols: 'time_zone' }]);
 });
 
-// The read must carry `outcome`: without it a late fill is pushed as "at the open".
-Deno.test('claim_won: the claim read selects outcome, so a late fill is pushed without "at the open"', async () => {
-  const db = new FakeDb();
-  const claimId = '44444444-4444-4444-8444-444444444444';
-  db.tables.league_notifications.push({
-    id: 'c1', league_id: LEAGUE, user_id: USER, kind: 'claim_won', created_at: new Date(T0 - 60_000).toISOString(),
-    subject_user_id: null, detail: { claim_id: claimId }, push_status: 'pending', push_attempts: 0, push_attempted_at: null,
-  });
-  db.tables.claims = [{
-    id: claimId, league_id: LEAGUE, user_id: USER, symbol: 'AMGN', sell_symbol: null, funded_by: 'cash', status: 'won',
-    run_date: '2026-11-11', buy_trade_id: 't1', outcome: { fill: 'late' },
-  }];
-  db.tables.trades = [{ id: 't1', league_id: LEAGUE, user_id: USER, symbol: 'AMGN', action: 'buy', price: 187.2 }];
-  db.tables.league_members = [{ league_id: LEAGUE, user_id: USER, hidden_at: null, deleted_at: null }];
-  const x = expo();
-  await runDraftOrderNotify({ admin: db, sendExpoPush: x.fn, getTargetToken: tokenOk, now: () => T0 });
-  assertEquals(x.sent.map((s) => s.msg.body), ['$187.20']);
+// The read must carry `outcome`: without it every opening fill loses "at the open".
+Deno.test('claim_won: the claim read selects outcome, so an open fill says "at the open" and a late one does not', async () => {
+  for (const [fill, body] of [['open', '$187.20 at the open · paid by selling DIS'], ['late', '$187.20 · paid by selling DIS']]) {
+    const db = new FakeDb();
+    addClaimWon(db, 'c1', { claim: { outcome: { fill } } });
+    const x = expo();
+    await runDraftOrderNotify({ admin: db, sendExpoPush: x.fn, getTargetToken: tokenOk, now: () => T0 });
+    assertEquals(x.sent.map((s) => s.msg.body), [body], fill);
+  }
 });
