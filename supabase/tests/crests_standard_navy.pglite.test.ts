@@ -96,9 +96,9 @@ Deno.test({
       assertEquals(await q(`select id, worn_crest_id from user_profiles order by id`), wornBefore, 'no worn crest changed');
       assertEquals(await one(`select kind, awardable, sort from crests where id = 'standard_navy'`),
         { kind: 'standard', awardable: true, sort: 2 });
-      // Applying it again writes nothing.
+      // Applying it again (this file only) writes nothing.
       const before = await q(`select * from crest_holdings order by user_id, crest_id`);
-      await applyFrom(db, '20270102000000');
+      await db.exec(await readMigration(MINE));
       assertEquals(await q(`select * from crest_holdings order by user_id, crest_id`), before);
     });
 
