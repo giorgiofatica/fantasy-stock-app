@@ -84,13 +84,14 @@ jobs:
       # one league plays a draft and one scored week on a simulated clock, five rules of
       # docs/testing/RUBRIC.md are checked, and the report is shown on this run's page. About a minute.
       # The second file plays to Monday's open with every price request timing out: no price is invented.
-      # Both are skipped by the backend parts (they run only when SIM_RUN is set), so neither runs twice.
+      # The third checks that one simulated world never reads a price cached by an earlier one.
+      # The backend parts skip all three (these tests run only when SIM_RUN is set), so none runs twice.
       - name: League simulator (smoke)
         env:
           SIM_RUN: "1"
           SIM_KIND: pr-smoke
           SIM_CODE: ${{ github.sha }}
-        run: deno test --parallel --frozen --allow-read --allow-env --allow-write=local/test-reports supabase/tests/sim/sim_smoke.test.ts supabase/tests/sim/supplier_timeout.test.ts
+        run: deno test --parallel --frozen --allow-read --allow-env --allow-write=local/test-reports supabase/tests/sim/sim_smoke.test.ts supabase/tests/sim/supplier_timeout.test.ts supabase/tests/sim/world_isolation.test.ts
       - name: League simulator report
         if: always()
         run: |
