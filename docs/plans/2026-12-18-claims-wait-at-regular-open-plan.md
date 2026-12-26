@@ -621,6 +621,12 @@ minute." A `claims_processing` refusal on one stock for hours would say which st
   every other refusal reads the same whether or not the stock is claimed, and the block
   shows only on a buy that would otherwise have gone through. The league's hold still
   answers where it does today.
+- **A preview never shows the block.** A preview writes nothing and costs nothing, so a
+  block that showed there would be the same free test. `record-trade`'s preview is never
+  held today (`index.ts:487-488`, "The preview is never held"); the per-stock block
+  follows it. The single preview, the list preview and `price_state` answer exactly as
+  they do when nobody has claimed the stock (raised by the Test Lead, 2026-12-25; it
+  checks this under rubric C3).
 - **Its reason follows the price rule in force:** `no_price` while `regular` is in force
   (a real price read there never answers `no_live_price`, so that reason would itself be
   a tell), and `no_live_price`, with `symbol` and `last_trade_at`, in the added hours.
@@ -910,6 +916,7 @@ Hermetic Deno (`claims-run/plan.test.ts`, `run.test.ts`, `open-price.test.ts`, n
     `only waiting leagues is never "no claims due"`; `a wait-pass fill is not late`; `an RPC error in a wait pass is a failed league`;
     `a commit answering window_closed ends the league as closed, not failed`.
 21. The block: `a live buy of a stock whose claim waits for a price is refused no_live_price with its symbol in the added hours and no_price under regular, never claims_processing`;
+    `a preview of a blocked stock, single or in a list, answers byte for byte what it answers when no claim waits`;
     `the block answers last: a blocked buy that another rule also refuses (a stock not owned in a swap, no slot, over budget, not in the list) gets that rule's answer, byte for byte what it gets when no claim waits`;
     `a stock claimed only by a fallback is not blocked, and the fallback sells a QUIET stock with no price`;
     `four such fallbacks behind one quiet first choice block nothing`;
