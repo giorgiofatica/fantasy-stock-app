@@ -13,6 +13,7 @@
 import { assert, assertEquals } from 'jsr:@std/assert';
 import { byResult, serverVerdict, weekResult, type WeekResult } from '../lib/game/weekResult.ts';
 import { scoredResultLine, thisWeekAccessibilityLabel } from '../lib/home/homeCopy.ts';
+import { formatMoney } from '../components/sp/logic/money.ts';
 import { resultBadge } from '../lib/game/resultBadge.ts';
 import { buildFinalBanner } from '../lib/game/finalBanner.ts';
 import { matchupView } from '../lib/game/matchupPhase.ts';
@@ -90,8 +91,17 @@ Deno.test('Home\'s scored card VoiceOver says the result line, never "You lead b
   const win = thisWeekAccessibilityLabel(6, false, '+$72.10', 'Gianluigi B.', '−$20.50', '92.6', true, 'Week 7 starts Mon 9:30 AM ET', scoredResultLine('W', 6, 'Gianluigi B.'));
   assertEquals(win, 'Week 6, final. You +$72.10, Gianluigi B. −$20.50. You win Week 6. Week 7 starts Mon 9:30 AM ET.');
   // Live (no result line): the lead sentence, unchanged.
-  const live = thisWeekAccessibilityLabel(6, true, '+$1', 'Gianluigi B.', '+$0', '1', true, 'Ends Fri');
-  assertEquals(live, 'Week 6, live. You +$1, Gianluigi B. +$0. You lead by 1. Ends Fri.');
+  const live = thisWeekAccessibilityLabel(6, true, '+$1.00', 'Gianluigi B.', '$0.00', '$1.00', true, 'Ends Fri');
+  assertEquals(live, 'Week 6, live. You +$1.00, Gianluigi B. $0.00. You lead by $1.00. Ends Fri.');
+});
+
+Deno.test('Home\'s card speaks the lead as money, and a level week as "Tied" (it said "You lead by 123.15285300000033")', () => {
+  const src = SOURCES['components/home/ThisWeekCard.tsx'];
+  assert(src.includes("`${formatMoney(gap)}${leadSuffix ? ` ${leadSuffix}` : ''}`, ahead, rightLabel, spokenResult)"), 'the lead goes through formatMoney');
+  assert(!/gap\.toString\(\)|\$\{gap\}/.test(src), 'the raw number is never spoken');
+  assert(src.includes("resultLine ?? (leader === 'tie' ?"), 'a level week names nobody');
+  assertEquals(formatMoney(123.15285300000033), '$123.15');
+  assertEquals(thisWeekAccessibilityLabel(6, true, '+$5.00', 'Gianluigi B.', '+$5.00', '$0.00', true, 'Ends Fri', 'Tied'), 'Week 6, live. You +$5.00, Gianluigi B. +$5.00. Tied. Ends Fri.');
 });
 
 Deno.test('Matchup\'s finished week: a tie is "Tied in Week 6", T, spoken "Tie", no fill; W and L unchanged', () => {
@@ -141,7 +151,9 @@ Deno.test('League › Schedule draws a T in the neutral colour and says "tie" (W
 Deno.test('Home and Matchup take the band\'s and the card\'s result from the decider, not from the gains', () => {
   assert(SOURCES['app/(tabs)/matchup.tsx'].includes('result: final.result,'));
   assert(SOURCES['app/(tabs)/index.tsx'].includes('scoredResultLine(result, week, opponentName)'));
-  assert(SOURCES['components/home/ThisWeekCard.tsx'].includes('ahead, rightLabel, resultLine)'));
+  // The decided result is spoken first; only a week with none may fall back to the live gains.
+  assert(SOURCES['components/home/ThisWeekCard.tsx'].includes('const spokenResult = resultLine ??'));
+  assert(SOURCES['components/home/ThisWeekCard.tsx'].includes('ahead, rightLabel, spokenResult)'));
 });
 
 // ── the guards: a new consumer must handle T ────────────────────────────────

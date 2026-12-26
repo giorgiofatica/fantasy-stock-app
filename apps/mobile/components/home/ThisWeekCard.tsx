@@ -71,10 +71,12 @@ export function ThisWeekCard({
   const oppCaption = !bare ? sideUnpricedCaption(opponentName, opponent.unpriced ?? []) : null;
   const shownCaption = youCaption ? null : oppCaption;
 
+  // Level right now: nobody leads, so VoiceOver says "Tied", as the bar's own words do (tug.ts).
+  const spokenResult = resultLine ?? (leader === 'tie' ? `Tied${leadSuffix ? ` ${leadSuffix}` : ''}` : undefined);
   const captionA11y = [youCaption, oppCaption].filter(Boolean).join('. ');
   const a11yLabel = bare
     ? [`Week ${week}.`, round ? `${round}.` : null, `${YOU_LABEL} against ${pending ? TO_BE_DECIDED : opponentName}.`, spokenMessage].filter(Boolean).join(' ')
-    : `${round ? `${round}. ` : ''}${thisWeekAccessibilityLabel(week, isLive, formatMoney(you.gain, { sign: 'always' }), opponentName, formatMoney(opponent.gain, { sign: 'always' }), `${gap.toString()}${leadSuffix ? ` ${leadSuffix}` : ''}`, ahead, rightLabel, resultLine)}${captionA11y ? `. ${captionA11y}` : ''}`;
+    : `${round ? `${round}. ` : ''}${thisWeekAccessibilityLabel(week, isLive, formatMoney(you.gain, { sign: 'always' }), opponentName, formatMoney(opponent.gain, { sign: 'always' }), `${formatMoney(gap)}${leadSuffix ? ` ${leadSuffix}` : ''}`, ahead, rightLabel, spokenResult)}${captionA11y ? `. ${captionA11y}` : ''}`;
 
   // H3: a leader change gets one accent wash (never a loop; no haptic —
   // this isn't user-initiated). Never on first paint — prevLeaderRef
