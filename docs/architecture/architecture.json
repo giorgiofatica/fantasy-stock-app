@@ -2,22 +2,22 @@
   "_comment": "GENERATED — do not hand-edit. Run node scripts/gen-architecture.mjs.",
   "schemaVersion": 1,
   "generated": {
-    "commit": "cc622ef70cfb3ed636a28f930705a65bb4aef095",
-    "commitShort": "cc622ef7",
+    "commit": "266ba7077cc1f3b06c97b1b04db762cd0d5a2cc1",
+    "commitShort": "266ba707",
     "commitMeaning": "The source state this map describes. The map is committed on top of it, so this is the PARENT of the commit containing this file.",
     "branch": "feat/claims-wait-app",
     "dirty": false,
     "dirtyPaths": [],
-    "timestamp": "2026-12-26T07:12:34Z",
-    "sourceHash": "sha256:3d34dcab2e72a670f7da00efa1f87510391175712978224a360c2e53cb2e37fd",
+    "timestamp": "2026-12-26T07:21:47Z",
+    "sourceHash": "sha256:927ec530561ad60f334df6938709d9a42a9493284506384ced6f6f73bef9e021",
     "command": "node scripts/gen-architecture.mjs",
     "generatorVersion": 1
   },
   "dbSnapshot": {
     "present": true,
     "capturedAt": "2026-12-26T01:14:47Z",
-    "ageHours": 6,
-    "ageDays": 0.2,
+    "ageHours": 6.1,
+    "ageDays": 0.3,
     "staleAfterDays": 14,
     "stale": false,
     "hash": "sha256:37480bcbfb6586d6d1a47bc8ebb1d03402e7592ce3f88532289900c90ccedb16",
@@ -31956,7 +31956,7 @@
         "price_min, price_max, category_id"
       ],
       "callSites": [
-        "apps/mobile/lib/claims/useClaims.ts:67"
+        "apps/mobile/lib/claims/useClaims.ts:69"
       ],
       "via": [
         "readSlotRules"
@@ -31974,7 +31974,7 @@
         "user_id, position"
       ],
       "callSites": [
-        "apps/mobile/lib/claims/useClaims.ts:93"
+        "apps/mobile/lib/claims/useClaims.ts:95"
       ],
       "via": [
         "readWaiverOrder"
@@ -37593,8 +37593,8 @@
       "apps/mobile/lib/claims/claimsApi.ts:26 -> claims.select",
       "apps/mobile/lib/claims/claimsApi.ts:32 -> waiver_order.select",
       "apps/mobile/lib/claims/claimsApi.ts:39 -> league_draft_slots.select",
-      "apps/mobile/lib/claims/useClaims.ts:67 -> league_draft_slots.select (via readSlotRules)",
-      "apps/mobile/lib/claims/useClaims.ts:93 -> waiver_order.select (via readWaiverOrder)",
+      "apps/mobile/lib/claims/useClaims.ts:69 -> league_draft_slots.select (via readSlotRules)",
+      "apps/mobile/lib/claims/useClaims.ts:95 -> waiver_order.select (via readWaiverOrder)",
       "apps/mobile/lib/game/seamCalls.ts:152 -> leagues.update",
       "apps/mobile/lib/game/seamCalls.ts:186 -> leagues.insert",
       "apps/mobile/lib/game/seamCalls.ts:192 -> league_members.insert",
