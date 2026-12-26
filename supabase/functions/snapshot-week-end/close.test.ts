@@ -255,6 +255,14 @@ Deno.test('midWeekEntryPrice: a buy exactly AT windowOpenIso counts (inclusive b
   assertEquals(midWeekEntryPrice('u1', 'AAPL', trades, WINDOW_OPEN), 100);
 });
 
+Deno.test("midWeekEntryPrice: the open is compared as an instant, in the database's own time format", () => {
+  const at = (created_at: string) => midWeekEntryPrice('u1', 'AAPL', [trade('u1', 'AAPL', 'buy', 10, 100, created_at)], '2027-01-04T02:00:00.000Z');
+  assertEquals(at('2027-01-04T02:00:00+00:00'), 100);
+  assertEquals(at('2027-01-04T02:00:00.000123+00:00'), 100);
+  assertEquals(at('2027-01-03T21:00:00-05:00'), 100);
+  assertEquals(at('2027-01-04T01:59:59.999+00:00'), null);
+});
+
 Deno.test('midWeekEntryPrice: a buy one millisecond before windowOpenIso is excluded', () => {
   const justBefore = new Date(new Date(WINDOW_OPEN).getTime() - 1).toISOString();
   const trades = [
