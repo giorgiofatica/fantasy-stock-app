@@ -1,6 +1,6 @@
 /**
- * THE ADDED HOURS (not a test): what the market and the price supplier look like while the `extended` schedule is in
- * force (docs/plans/2026-12-05-prices-in-the-added-hours-spec.md, sections 2, 4 and 7).
+ * THE ADDED HOURS (not a test): what the market looks like outside the regular session, and what the price supplier
+ * answers on every feed but `iex`, whichever schedule the app has in force (docs/plans/2026-12-05-prices-in-the-added-hours-spec.md, sections 2, 4 and 7).
  *
  * One history of trades, thinner outside the regular session, and one of overnight quotes. Everything is a pure
  * function of (seed, stock, time). The supplier's replies are made from it, and so is the simulator's own answer to
@@ -68,6 +68,8 @@ export class AddedHours {
     /** The regular session's last price before a day. */ private closeBefore: (sym: string, date: string) => number,
     /** Is the stock's price planned then? Every trade is at that price. */ private planned: (sym: string, minuteMs: number) => boolean = () => false,
     /** Is the supplier leaving the stock out of its answers then, though it has traded? */ readonly leftOut: (sym: string, ms: number) => boolean = () => false,
+    /** The last trade on `iex` at or before a moment. */ private lastIex: (sym: string, ms: number) => Trade = (s, ms) => { const t = Math.floor(ms / MIN) * MIN; return { t, p: this.tape(s, t) }; },
+    /** Is the stock in a spell without a trade on any exchange? */ private silent: (sym: string, minuteMs: number) => boolean = () => false,
   ) {}
 
   kind(sym: string): Kind {
@@ -119,7 +121,7 @@ export class AddedHours {
   // ── trades ────────────────────────────────────────────────────────────────────────────────
   /** The trades of a minute, in time order: one a minute in the regular session, as today, and a few or none outside it. */
   trades(sym: string, minuteMs: number): Trade[] {
-    if (!this.hasPrice(sym, minuteMs)) return [];
+    if (!this.hasPrice(sym, minuteMs) || this.silent(sym, minuteMs)) return [];
     if (this.regular(minuteMs)) return [{ t: minuteMs, p: this.tape(sym, minuteMs) }];
     if (!this.sessionAt(minuteMs)) return [];
     const kind = this.kind(sym), night = this.night(minuteMs);
@@ -195,7 +197,7 @@ export class AddedHours {
     if (!this.hasPrice(sym, ms)) return null;
     const live = this.live(sym, ms);
     if (live) return live;
-    const seen = [this.lastTrade(sym, ms - LATE - MIN), this.lastTrade(sym, ms - LATE, 'night'), this.lastRegular(sym, ms)].filter((t): t is Trade => t !== null);
+    const seen = [this.lastTrade(sym, ms - LATE - MIN), this.lastTrade(sym, ms - LATE, 'night'), this.lastIex(sym, ms)].filter((t): t is Trade => t !== null);
     if (!seen.length) return null;
     const last = seen.reduce((a, b) => (b.t > a.t ? b : a));
     return { price: last.p, live: false, at: last.t };
@@ -203,7 +205,7 @@ export class AddedHours {
   /** The stock's live price at `ms`, or null: nobody may trade on it then. */
   live(sym: string, ms: number): PriceNow | null {
     if (!this.hasPrice(sym, ms)) return null;
-    if (this.regular(ms)) { const m = Math.floor(ms / MIN) * MIN; return { price: this.tape(sym, m), live: true, at: m }; }
+    if (this.regular(ms)) { const x = this.lastIex(sym, ms); return { price: x.p, live: true, at: x.t }; }
     const q = this.judged(sym, ms);
     return q && !q.fails.length ? { price: q.price, live: true, at: q.at } : null;
   }
@@ -219,15 +221,6 @@ export class AddedHours {
   failsOnly(sym: string, ms: number): { test: QuoteTest; past: number; price: number } | null {
     const q = this.hasPrice(sym, ms) && !this.regular(ms) ? this.judged(sym, ms) : null;
     return q?.fails.length === 1 ? { test: q.fails[0], past: q.past[q.fails[0]], price: q.price } : null;
-  }
-  private lastRegular(sym: string, ms: number): Trade | null {
-    let d = this.et(ms).date;
-    for (let i = 0; i < 10; i++, d = shift(d, -1)) {
-      if (!isSession(d) || etWallClockToUtc(d, '09:30').getTime() > ms) continue;
-      const m = Math.min(Math.floor(ms / MIN) * MIN, etWallClockToUtc(d, closeEt(d)).getTime() - MIN);
-      return { t: m, p: this.tape(sym, m) };
-    }
-    return null;
   }
   /** The regular open of the week's first trading day, plus ten minutes: how long a stock may wait for its first trade. */
   startDeadline(weekOpen: number): number {
@@ -247,21 +240,24 @@ export class AddedHours {
   }
 
   // ── the supplier ──────────────────────────────────────────────────────────────────────────
-  /** The reply of a feed other than `iex` to a latest or minute-history request; null for anything else (the price world answers it). */
+  /** The reply of a feed other than `iex` to a request for the latest trade or quote, of one stock or of many, or for minute history; null for anything else. */
   reply(path: string, q: URLSearchParams, now: number, feed: string, has: (s: string) => boolean, time: (v: string | null, dflt: number, edge: 'start' | 'end') => number): Response | null {
     const send = (b: unknown, status = 200) => new Response(JSON.stringify(b), { status, headers: JSON_H });
-    const m = /^\/stocks\/([^/]+)\/(trades|quotes)\/latest$/.exec(path);
+    const names = () => [...new Set((q.get('symbols') ?? '').split(',').map((s) => s.trim().toUpperCase()).filter(Boolean))].sort();
+    const m = /^\/stocks\/(?:([^/]+)\/)?(trades|quotes)\/latest$/.exec(path);
     if (m) {
-      const s = decodeURIComponent(m[1]).toUpperCase(), none = () => send({ message: `no ${m[2].slice(0, -1)} found for ${s}` }, 404);
       // the paid feeds: refused on the free plan, on every measuring run
       if (feed === 'sip' || feed === 'boats') return send({ message: 'subscription does not permit querying recent SIP data' }, 403);
-      if (feed !== 'overnight' || !has(s)) return none();
-      if (m[2] === 'trades') {
-        const t = this.lastTrade(s, now - LATE, 'night');
-        return t ? send({ symbol: s, trade: { t: new Date(t.t).toISOString(), p: t.p, s: 100, x: 'V' } }) : none();
-      }
-      const x = this.quote(s, now);
-      return x ? send({ symbol: s, quote: { t: new Date(x.t).toISOString(), bp: x.bp, ap: x.ap, bs: x.size, as: x.size } }) : none();
+      const latest = (s: string) => {
+        if (feed !== 'overnight' || !has(s)) return null;
+        if (m[2] === 'trades') { const t = this.lastTrade(s, now - LATE, 'night'); return t && { t: new Date(t.t).toISOString(), p: t.p, s: 100, x: 'V' }; }
+        const x = this.quote(s, now);
+        return x && { t: new Date(x.t).toISOString(), bp: x.bp, ap: x.ap, bs: x.size, as: x.size };
+      };
+      // many stocks: one that has none is left out. NOT MEASURED on this feed: it is the shape of the `iex` reply
+      if (!m[1]) return send({ [m[2]]: Object.fromEntries(names().map((s) => [s, latest(s)] as const).filter(([, x]) => x)) });
+      const s = decodeURIComponent(m[1]).toUpperCase(), x = latest(s), kind = m[2].slice(0, -1);
+      return x ? send({ symbol: s, [kind]: x }) : send({ message: `no ${kind} found for ${s}` }, 404);
     }
     const h = /^\/stocks\/(?:([^/]+)\/)?(bars|trades)$/.exec(path);
     if (!h || (h[2] === 'bars' && (q.get('timeframe') ?? '1Day') !== '1Min')) return null;
@@ -286,7 +282,7 @@ export class AddedHours {
     };
     if (h[1]) { const s = decodeURIComponent(h[1]).toUpperCase(); return send({ symbol: s, [h[2]]: rows(s), next_page_token: null }); }
     // many stocks: sorted by name, and a stock with nothing in the range is left out
-    const all = [...new Set((q.get('symbols') ?? '').split(',').map((s) => s.trim().toUpperCase()).filter(Boolean))].sort().map((s) => [s, rows(s)] as const);
+    const all = names().map((s) => [s, rows(s)] as const);
     return send({ [h[2]]: Object.fromEntries(all.filter(([, r]) => r.length)), next_page_token: null });
   }
 }
