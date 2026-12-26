@@ -422,12 +422,15 @@ A claim waits for one of three reasons. The commit stores the reason on the clai
 - **Endings come before reasons.** For each claim the walk reaches, in this order:
   1. the league's refusal; a forced ending;
   2. void: an earlier claim of theirs filled with the same sale;
-  3. lost: the stock was won by another claim in THIS pass. It is marked at once: a
-     fallback whose stock went to someone else in the pass ends `lost` now and does not
-     wait. A claim on a stock that was won in an EARLIER pass that day, or bought live,
-     ends `symbol_owned` under 4 (as built). Every pending claim due is walked in every
-     pass, so a claim on a stock won in a pass is reached and marked lost in that pass;
-     the earlier-pass case is what is left over;
+  3. lost: the stock was won by another claim. When a claim wins a stock, every other
+     claim on it ends `lost` in that same pass: the ones the walk reaches afterwards,
+     and the ones it had already marked waiting earlier in the pass (`plan.ts` at
+     `1e50823c`, "A claim already left waiting for this same stock has lost it, now";
+     read by the Planner). So a fallback whose stock went to someone else ends `lost`
+     at once and does not wait, and no claim on a stock won by a claim is left for a
+     later pass. `symbol_owned`, under 4, is for a stock taken another way: a live buy
+     while the claim waited as `own_claim`. A claim whose placing raced the open pass
+     may end either way;
   4. **the endings no price can change.** The claim is tried with `simulateClaim`, with
      $1.00 standing in for any leg that has no price, and the answer is taken ONLY when
      it is `not_owned` (the sale), `not_draftable` or `symbol_owned` (the buy). Any other
@@ -1307,7 +1310,8 @@ test of section 2.4 ran 100,000 generated leagues with no fill lost. On the way 
 one hole, fixed toward waiting: a derived slot can move after a later sale, so a manager
 who holds any stock with a derived slot now waits at step 2 as well as step 3. The plan
 was also made to match the build where it differed or said nothing: `lost` is for a stock
-won in the same pass and `symbol_owned` for one won earlier; the Equal stakes line of step
+won by another claim, marked in the same pass for every other claim on it, and
+`symbol_owned` for one taken another way; the Equal stakes line of step
 3 applies to a later swap too; a 401, 403 or 429 is not retried stock by stock;
 `clock_timestamp()` in the commit's window check; `claims_trade_hold` answers `'sale'`
 before `'buy'`; an open stale row is settled false once its window is over; a won claim
