@@ -2,27 +2,22 @@
   "_comment": "GENERATED — do not hand-edit. Run node scripts/gen-architecture.mjs.",
   "schemaVersion": 1,
   "generated": {
-    "commit": "ba57bca42386870574bb6218ce2f54c8097b81f4",
-    "commitShort": "ba57bca4",
+    "commit": "b260b5dd8d5da1564f33a7fd05ebcf7ab1cac1c6",
+    "commitShort": "b260b5dd",
     "commitMeaning": "The source state this map describes. The map is committed on top of it, so this is the PARENT of the commit containing this file.",
-    "branch": "docs/week-end-jobs-live-1225",
-    "dirty": true,
-    "dirtyPaths": [
-      {
-        "code": "M",
-        "path": "docs/architecture/db-snapshot.json"
-      }
-    ],
-    "timestamp": "2026-12-25T20:06:47Z",
-    "sourceHash": "sha256:2217d93fa20e22c96143414ffcac1c05cbcfcbab5558fc7776ec6bc10b0ce621",
+    "branch": "feat/standard-crest-navy-db",
+    "dirty": false,
+    "dirtyPaths": [],
+    "timestamp": "2026-12-25T23:15:20Z",
+    "sourceHash": "sha256:8da0f4275456c3979529cd897953d6188270dae737baa230015132315c5160f0",
     "command": "node scripts/gen-architecture.mjs",
     "generatorVersion": 1
   },
   "dbSnapshot": {
     "present": true,
     "capturedAt": "2026-12-25T20:05:44Z",
-    "ageHours": 0,
-    "ageDays": 0,
+    "ageHours": 3.2,
+    "ageDays": 0.1,
     "staleAfterDays": 14,
     "stale": false,
     "hash": "sha256:b9b9286fc7a7aebe9e3a694c00efb752b2d252c74b34de3b504bb4a3680cc811",
@@ -6032,10 +6027,11 @@
       "declared": {
         "definedIn": [
           "supabase/migrations/20261216000004_crests_enqueue_and_sweep.sql:113",
-          "supabase/migrations/20261221000000_personal_invites.sql:891"
+          "supabase/migrations/20261221000000_personal_invites.sql:891",
+          "supabase/migrations/20270102000000_standard_crest_navy.sql:76"
         ],
-        "latestDefinition": "supabase/migrations/20261221000000_personal_invites.sql",
-        "redefinitions": 2
+        "latestDefinition": "supabase/migrations/20270102000000_standard_crest_navy.sql",
+        "redefinitions": 3
       },
       "drift": [],
       "annotation": null,
@@ -6045,8 +6041,8 @@
       "sublabel": "SECURITY DEFINER · owner only",
       "kind": "pg-function",
       "source": {
-        "path": "supabase/migrations/20261221000000_personal_invites.sql",
-        "line": 891
+        "path": "supabase/migrations/20270102000000_standard_crest_navy.sql",
+        "line": 76
       }
     },
     {
@@ -6203,10 +6199,11 @@
       },
       "declared": {
         "definedIn": [
-          "supabase/migrations/20261216000002_crests_moment_grants.sql:37"
+          "supabase/migrations/20261216000002_crests_moment_grants.sql:37",
+          "supabase/migrations/20270102000000_standard_crest_navy.sql:47"
         ],
-        "latestDefinition": "supabase/migrations/20261216000002_crests_moment_grants.sql",
-        "redefinitions": 1
+        "latestDefinition": "supabase/migrations/20270102000000_standard_crest_navy.sql",
+        "redefinitions": 2
       },
       "drift": [],
       "annotation": null,
@@ -6216,8 +6213,8 @@
       "sublabel": "SECURITY DEFINER · owner only",
       "kind": "pg-function",
       "source": {
-        "path": "supabase/migrations/20261216000002_crests_moment_grants.sql",
-        "line": 37
+        "path": "supabase/migrations/20270102000000_standard_crest_navy.sql",
+        "line": 47
       }
     },
     {
@@ -24484,7 +24481,10 @@
         "supabase/migrations/20261216000004_crests_enqueue_and_sweep.sql:146",
         "supabase/migrations/20261221000000_personal_invites.sql:920",
         "supabase/migrations/20261221000000_personal_invites.sql:926",
-        "supabase/migrations/20261221000000_personal_invites.sql:944"
+        "supabase/migrations/20261221000000_personal_invites.sql:944",
+        "supabase/migrations/20270102000000_standard_crest_navy.sql:108",
+        "supabase/migrations/20270102000000_standard_crest_navy.sql:114",
+        "supabase/migrations/20270102000000_standard_crest_navy.sql:132"
       ]
     },
     {
@@ -24502,7 +24502,10 @@
         "supabase/migrations/20261216000004_crests_enqueue_and_sweep.sql:177",
         "supabase/migrations/20261221000000_personal_invites.sql:958",
         "supabase/migrations/20261221000000_personal_invites.sql:965",
-        "supabase/migrations/20261221000000_personal_invites.sql:982"
+        "supabase/migrations/20261221000000_personal_invites.sql:982",
+        "supabase/migrations/20270102000000_standard_crest_navy.sql:146",
+        "supabase/migrations/20270102000000_standard_crest_navy.sql:153",
+        "supabase/migrations/20270102000000_standard_crest_navy.sql:170"
       ]
     },
     {
@@ -24516,7 +24519,8 @@
       "derivedFrom": "sql-body",
       "callSites": [
         "supabase/migrations/20261216000004_crests_enqueue_and_sweep.sql:177",
-        "supabase/migrations/20261221000000_personal_invites.sql:982"
+        "supabase/migrations/20261221000000_personal_invites.sql:982",
+        "supabase/migrations/20270102000000_standard_crest_navy.sql:170"
       ]
     },
     {
@@ -24530,7 +24534,8 @@
       "derivedFrom": "sql-body",
       "callSites": [
         "supabase/migrations/20261216000004_crests_enqueue_and_sweep.sql:128",
-        "supabase/migrations/20261221000000_personal_invites.sql:908"
+        "supabase/migrations/20261221000000_personal_invites.sql:908",
+        "supabase/migrations/20270102000000_standard_crest_navy.sql:93"
       ]
     },
     {
@@ -24547,7 +24552,10 @@
         "supabase/migrations/20261216000004_crests_enqueue_and_sweep.sql:145",
         "supabase/migrations/20261221000000_personal_invites.sql:919",
         "supabase/migrations/20261221000000_personal_invites.sql:925",
-        "supabase/migrations/20261221000000_personal_invites.sql:945"
+        "supabase/migrations/20261221000000_personal_invites.sql:945",
+        "supabase/migrations/20270102000000_standard_crest_navy.sql:107",
+        "supabase/migrations/20270102000000_standard_crest_navy.sql:113",
+        "supabase/migrations/20270102000000_standard_crest_navy.sql:133"
       ]
     },
     {
@@ -24562,7 +24570,9 @@
       "callSites": [
         "supabase/migrations/20261216000004_crests_enqueue_and_sweep.sql:136",
         "supabase/migrations/20261221000000_personal_invites.sql:916",
-        "supabase/migrations/20261221000000_personal_invites.sql:937"
+        "supabase/migrations/20261221000000_personal_invites.sql:937",
+        "supabase/migrations/20270102000000_standard_crest_navy.sql:103",
+        "supabase/migrations/20270102000000_standard_crest_navy.sql:125"
       ]
     },
     {
@@ -24580,7 +24590,10 @@
         "supabase/migrations/20261216000004_crests_enqueue_and_sweep.sql:204",
         "supabase/migrations/20261221000000_personal_invites.sql:1009",
         "supabase/migrations/20261221000000_personal_invites.sql:962",
-        "supabase/migrations/20261221000000_personal_invites.sql:969"
+        "supabase/migrations/20261221000000_personal_invites.sql:969",
+        "supabase/migrations/20270102000000_standard_crest_navy.sql:150",
+        "supabase/migrations/20270102000000_standard_crest_navy.sql:157",
+        "supabase/migrations/20270102000000_standard_crest_navy.sql:197"
       ]
     },
     {
@@ -24596,7 +24609,9 @@
         "supabase/migrations/20261216000004_crests_enqueue_and_sweep.sql:184",
         "supabase/migrations/20261216000004_crests_enqueue_and_sweep.sql:195",
         "supabase/migrations/20261221000000_personal_invites.sql:1000",
-        "supabase/migrations/20261221000000_personal_invites.sql:989"
+        "supabase/migrations/20261221000000_personal_invites.sql:989",
+        "supabase/migrations/20270102000000_standard_crest_navy.sql:177",
+        "supabase/migrations/20270102000000_standard_crest_navy.sql:188"
       ]
     },
     {
@@ -24609,7 +24624,8 @@
       "payload": "SELECT crests (inside function body)",
       "derivedFrom": "sql-body",
       "callSites": [
-        "supabase/migrations/20261221000000_personal_invites.sql:943"
+        "supabase/migrations/20261221000000_personal_invites.sql:943",
+        "supabase/migrations/20270102000000_standard_crest_navy.sql:131"
       ]
     },
     {
@@ -24622,7 +24638,8 @@
       "payload": "SELECT league_invite_credits (inside function body)",
       "derivedFrom": "sql-body",
       "callSites": [
-        "supabase/migrations/20261221000000_personal_invites.sql:940"
+        "supabase/migrations/20261221000000_personal_invites.sql:940",
+        "supabase/migrations/20270102000000_standard_crest_navy.sql:128"
       ]
     },
     {
@@ -24637,7 +24654,9 @@
       "callSites": [
         "supabase/migrations/20261216000004_crests_enqueue_and_sweep.sql:156",
         "supabase/migrations/20261221000000_personal_invites.sql:942",
-        "supabase/migrations/20261221000000_personal_invites.sql:961"
+        "supabase/migrations/20261221000000_personal_invites.sql:961",
+        "supabase/migrations/20270102000000_standard_crest_navy.sql:130",
+        "supabase/migrations/20270102000000_standard_crest_navy.sql:149"
       ]
     },
     {
@@ -24651,7 +24670,8 @@
       "derivedFrom": "sql-body",
       "callSites": [
         "supabase/migrations/20261216000004_crests_enqueue_and_sweep.sql:138",
-        "supabase/migrations/20261221000000_personal_invites.sql:918"
+        "supabase/migrations/20261221000000_personal_invites.sql:918",
+        "supabase/migrations/20270102000000_standard_crest_navy.sql:105"
       ]
     },
     {
@@ -24729,7 +24749,8 @@
       "payload": "SELECT account_deletions (inside function body)",
       "derivedFrom": "sql-body",
       "callSites": [
-        "supabase/migrations/20261216000002_crests_moment_grants.sql:42"
+        "supabase/migrations/20261216000002_crests_moment_grants.sql:42",
+        "supabase/migrations/20270102000000_standard_crest_navy.sql:52"
       ]
     },
     {
@@ -24742,7 +24763,8 @@
       "payload": "INSERT crest_holdings (inside function body)",
       "derivedFrom": "sql-body",
       "callSites": [
-        "supabase/migrations/20261216000002_crests_moment_grants.sql:46"
+        "supabase/migrations/20261216000002_crests_moment_grants.sql:46",
+        "supabase/migrations/20270102000000_standard_crest_navy.sql:57"
       ]
     },
     {
@@ -24755,7 +24777,8 @@
       "payload": "UPDATE user_profiles (inside function body)",
       "derivedFrom": "sql-body",
       "callSites": [
-        "supabase/migrations/20261216000002_crests_moment_grants.sql:49"
+        "supabase/migrations/20261216000002_crests_moment_grants.sql:49",
+        "supabase/migrations/20270102000000_standard_crest_navy.sql:61"
       ]
     },
     {
@@ -36328,7 +36351,7 @@
       "node": "pg.crest_award_sweep",
       "label": "crest_award_sweep(p_max_leagues integer, p_budget interval)",
       "kind": "pg-function",
-      "source": "supabase/migrations/20261221000000_personal_invites.sql:891",
+      "source": "supabase/migrations/20270102000000_standard_crest_navy.sql:76",
       "outbound": [
         "tbl.account_deletions",
         "tbl.crest_award_requests",
@@ -37759,7 +37782,8 @@
       "20261227000000_record_swap.sql a02a8c96cb146cca",
       "20261228000000_claims_service_read.sql 2aa14e08fac10abe",
       "20261231000000_price_cron_window_timing.sql 3e9d1cf75b8b98d6",
-      "20270101000000_week_end_second_chances.sql 71034f1e6a590d79"
+      "20270101000000_week_end_second_chances.sql 71034f1e6a590d79",
+      "20270102000000_standard_crest_navy.sql 2c8d9e6bd8e78c63"
     ],
     "config": [
       "claims-run=false",
@@ -38067,7 +38091,14 @@
       "supabase/migrations/20261224000000_claims_run_check_and_move.sql:318 on_conflict repair_log (kind, league_id, trading_day)",
       "supabase/migrations/20261224000000_claims_run_check_and_move.sql:453 on_conflict repair_log (kind, league_id, trading_day)",
       "supabase/migrations/20261225000000_commit_claims_run_league_lock.sql:405 on_conflict waiver_order_meta (league_id)",
-      "supabase/migrations/20261225000000_commit_claims_run_league_lock.sql:461 on_conflict waiver_order_meta (league_id)"
+      "supabase/migrations/20261225000000_commit_claims_run_league_lock.sql:461 on_conflict waiver_order_meta (league_id)",
+      "supabase/migrations/20270102000000_standard_crest_navy.sql:108 on_conflict crest_holdings (user_id, crest_id)",
+      "supabase/migrations/20270102000000_standard_crest_navy.sql:130 on_conflict crest_holdings (user_id, crest_id)",
+      "supabase/migrations/20270102000000_standard_crest_navy.sql:182 on_conflict crest_league_runs (league_id)",
+      "supabase/migrations/20270102000000_standard_crest_navy.sql:193 on_conflict crest_league_runs (league_id)",
+      "supabase/migrations/20270102000000_standard_crest_navy.sql:34 on_conflict crests (id)",
+      "supabase/migrations/20270102000000_standard_crest_navy.sql:39 on_conflict crest_holdings (user_id, crest_id)",
+      "supabase/migrations/20270102000000_standard_crest_navy.sql:61 on_conflict crest_holdings (user_id, crest_id)"
     ],
     "indexGrader": "sha256:b086d0b076d39fdb8b5f8efa6be09e7e4ab9af7711ff5a40dbc46ce25e7cd575"
   }
