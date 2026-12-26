@@ -30,7 +30,7 @@
  * puts the Available list back. The read is useTopMovers; its rules (an empty or old ranking is "Stocks didn't load") are topMovers.ts.
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, TextInput, View, useWindowDimensions } from 'react-native';
+import { AppState, Pressable, ScrollView, StyleSheet, TextInput, View, useWindowDimensions } from 'react-native';
 import { useFocusEffect } from 'expo-router';
 
 import { radius, space } from '@/constants/tokens';
@@ -57,6 +57,8 @@ import { useClaimRows, type ClaimRows } from '@/lib/claims/useClaimRows';
 import { Skeleton } from '@/components/Skeleton';
 import { keepMoney } from '@/lib/game/keepDots';
 import { CLAIM_COPY } from '@/lib/claims/copy';
+import { claimLocked } from '@/lib/claims/claims';
+import { onForeground, rereadWhileWaiting } from '@/lib/claims/claimWatch';
 import { useLeagueContext } from '@/lib/LeagueContext';
 import { fetchCategories } from '@/lib/categoryData';
 import { SEAM_ON } from '@/lib/game/devSeam';
@@ -122,10 +124,16 @@ export function StocksScreen() {
   // The run resolves claims while the app is elsewhere: the list is read again whenever the tab comes back or the Claims view opens.
   // The waiver order is the run's too, so its read key moves with the list (a position the run changed while Claims stayed selected).
   const [claimsReads, setClaimsReads] = useState(0);
-  useFocusEffect(useCallback(() => {
+  const rereadClaims = useCallback(() => {
     reloadClaims();
     setClaimsReads((n) => n + 1);
-  }, [reloadClaims]));
+  }, [reloadClaims]);
+  useFocusEffect(rereadClaims);
+  // Back from the background with the tab showing: read as a focus does.
+  useFocusEffect(useCallback(() => onForeground(AppState, rereadClaims), [rereadClaims]));
+  // A claim past its opening is filled, or moved to the next day, at any minute (lib/claims/claimWatch.ts).
+  const waiting = claimRows.claims.state.claims.some((c) => claimLocked(c, marketCalendar, claimRows.now, claimRows.market));
+  useFocusEffect(useCallback(() => rereadWhileWaiting(waiting, AppState, rereadClaims), [waiting, rereadClaims]));
   const [view, setView] = useState<StocksView>('available');
   const [control, setControl] = useState<ControlRow>({ mode: 'chips', query: '' });
   // The "Top movers" chip: on = MoversList replaces the Available list under the same chip row. It reads only while it is showing.
@@ -151,12 +159,9 @@ export function StocksScreen() {
   const onView = useCallback(
     (v: StocksView) => {
       setView(v);
-      if (v === 'claims') {
-        reloadClaims();
-        setClaimsReads((n) => n + 1);
-      }
+      if (v === 'claims') rereadClaims();
     },
-    [reloadClaims],
+    [rereadClaims],
   );
   useCaptureAction('view', (v) => onView(v === 'watching' || v === 'claims' ? v : 'available'));
   useCaptureAction('star', (sym) => {
@@ -183,10 +188,7 @@ export function StocksScreen() {
   const dayWord = marketStatus === 'open' ? 'today' : marketStatus === 'closed' ? lastSessionDayWord(lastSession) : null;
 
   const onRefresh = view === 'claims'
-    ? async () => {
-        reloadClaims();
-        setClaimsReads((n) => n + 1);
-      }
+    ? async () => rereadClaims()
     : view === 'watching' ? async () => wl.reload() : control.mode === 'chips' ? (moversOn ? movers.reload : list.refresh) : undefined;
   return (
     <View style={[styles.screen, { backgroundColor: colors.moneyBg }]}>

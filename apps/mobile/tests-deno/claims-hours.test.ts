@@ -32,8 +32,10 @@ Deno.test('regular hours: the fill label and the lock are what they were, at eve
     // The claims a player can hold now: today's run, the next one, and one still waiting from before.
     const i = days.findIndex((d) => d >= etDay(now.toISOString()));
     for (const d of days.slice(Math.max(0, i - 1), i + 3)) {
-      assertEquals(fillLabel(d, regular, market, 'America/Los_Angeles'), oldLabel(d, regular, market.next_open_at, 'America/Los_Angeles'), `${d} at ${now.toISOString()}`);
       const at = oldOpen(regular, d)!;
+      // Up to the open the label is what it was; from the open on it names no time (2026-12-25).
+      const was = now.getTime() < Date.parse(at) ? oldLabel(d, regular, market.next_open_at, 'America/Los_Angeles') : null;
+      assertEquals(fillLabel(d, regular, market, 'America/Los_Angeles', now), was, `${d} at ${now.toISOString()}`);
       assertEquals(claimLocked(claim(d), regular, now, market), now.getTime() >= Date.parse(at), `${d} at ${now.toISOString()}`);
       compared += 1;
     }
@@ -45,10 +47,10 @@ Deno.test('extended hours: Monday\'s claim fills when Sunday evening\'s window o
   const saturday = new Date('2026-12-05T18:00:00Z');
   const market = marketAt(extended, saturday);
   assertEquals([market.next_trading_day, market.next_open_at], ['2026-12-07', etWallClockToUtcIso('2026-12-06', '21:00:00')]);
-  const labels = ZONES.map((z) => fillLabel('2026-12-07', extended, market, z));
+  const labels = ZONES.map((z) => fillLabel('2026-12-07', extended, market, z, saturday));
   assertEquals(labels, ['Sun 6:00 PM PT', 'Sun 9:00 PM ET', 'Mon 11:00 AM GMT+9']);
   // The same answer from the calendar alone, when the market row is about another day.
-  assertEquals(fillLabel('2026-12-07', extended, null, 'America/Los_Angeles'), 'Sun 6:00 PM PT');
+  assertEquals(fillLabel('2026-12-07', extended, null, 'America/Los_Angeles', saturday), 'Sun 6:00 PM PT');
 });
 
 Deno.test('extended hours: Cancel stops at that opening, not at 9:30 the next morning', () => {
@@ -64,7 +66,7 @@ Deno.test('extended hours: the 8 to 9 PM pause belongs to no day; the next claim
   const pause = new Date(etWallClockToUtcIso('2026-12-08', '20:30:00')!);
   const market = marketAt(extended, pause);
   assertEquals([market.status, market.next_trading_day], ['closed', '2026-12-09']);
-  assertEquals(fillLabel('2026-12-09', extended, market, 'America/New_York'), 'Tue 9:00 PM ET');
+  assertEquals(fillLabel('2026-12-09', extended, market, 'America/New_York', pause), 'Tue 9:00 PM ET');
   assert(!claimLocked(claim('2026-12-09'), extended, pause, market));
   assert(claimLocked(claim('2026-12-08'), extended, pause, market), 'today\'s run has started');
 });
@@ -72,13 +74,14 @@ Deno.test('extended hours: the 8 to 9 PM pause belongs to no day; the next claim
 Deno.test('extended hours: a holiday Monday, a half day and both clock changes', () => {
   // MLK Monday: Tuesday's window opens Monday evening.
   const before = new Date('2027-01-16T18:00:00Z');
-  assertEquals(fillLabel('2027-01-19', extended, marketAt(extended, before), 'America/Los_Angeles'), 'Mon 6:00 PM PT');
+  assertEquals(fillLabel('2027-01-19', extended, marketAt(extended, before), 'America/Los_Angeles', before), 'Mon 6:00 PM PT');
+  const EARLY = new Date('2026-10-01T00:00:00Z');
   // The half day after Thanksgiving still opens the evening before.
-  assertEquals(fillLabel('2026-11-27', extended, null, 'America/New_York'), 'Thu 9:00 PM ET');
+  assertEquals(fillLabel('2026-11-27', extended, null, 'America/New_York', EARLY), 'Thu 9:00 PM ET');
   // The Sunday the clocks go forward and the one they go back (the fixture starts after the autumn change, so name it).
-  assertEquals(fillLabel('2027-03-15', extended, null, 'America/Los_Angeles'), 'Sun 6:00 PM PT');
-  assertEquals(fillLabel('2027-03-15', extended, null, 'Asia/Tokyo'), 'Mon 10:00 AM GMT+9');
-  assertEquals(fillLabel('2026-11-02', extended, null, 'America/Los_Angeles'), 'Sun 6:00 PM PT');
+  assertEquals(fillLabel('2027-03-15', extended, null, 'America/Los_Angeles', EARLY), 'Sun 6:00 PM PT');
+  assertEquals(fillLabel('2027-03-15', extended, null, 'Asia/Tokyo', EARLY), 'Mon 10:00 AM GMT+9');
+  assertEquals(fillLabel('2026-11-02', extended, null, 'America/Los_Angeles', EARLY), 'Sun 6:00 PM PT');
   assertEquals(claimOpensAt('2026-11-02', extended, null), '2026-11-02T02:00:00.000Z');
 });
 
@@ -87,12 +90,12 @@ Deno.test('an opening the server does not know: no time, Cancel stays, and the r
   const later = new Date('2026-12-07T20:00:00Z');
   const market = { next_open_at: null, next_trading_day: null, session_open_at: null, trading_day: null };
   assertEquals(claimOpensAt('2026-12-07', blind, market), null);
-  assertEquals(fillLabel('2026-12-07', blind, market, 'America/New_York'), null);
-  assertEquals(claimedLine(claim('2026-12-07'), blind, market, 'America/New_York'), 'Claimed');
+  assertEquals(fillLabel('2026-12-07', blind, market, 'America/New_York', later), null);
+  assertEquals(claimedLine(claim('2026-12-07'), blind, market, 'America/New_York', later), 'Claimed');
   assertEquals(claimLocked(claim('2026-12-07'), blind, later, market), false);
   // A day the calendar does not hold, and a calendar that failed.
   assertEquals(claimLocked(claim('2026-12-25'), regular, later, market), false);
-  assertEquals(fillLabel('2026-12-07', [], null, 'America/New_York'), null);
+  assertEquals(fillLabel('2026-12-07', [], null, 'America/New_York', later), null);
 });
 
 Deno.test('the market row names the day it speaks of: an opening is never borrowed by another claim', () => {

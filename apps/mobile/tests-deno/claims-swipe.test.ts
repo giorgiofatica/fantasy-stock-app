@@ -97,7 +97,7 @@ Deno.test('a delete that raced the run is refused: the row comes back and the pa
   await store.load('L');
   assertEquals(afterDelete(await store.cancel('L', 'A')), 'restore');
   assertEquals(listed(store), '1A,2B,3C');
-  assertEquals(store.peek('L').notice, CLAIM_COPY.claimsProcessing);
+  assertEquals(store.peek('L').notice, CLAIM_COPY.claimsLocked);
 });
 
 Deno.test('a Postgres error (supabase-js resolves it, never throws) or a dropped connection also brings the row back, with the line', async () => {
