@@ -9,7 +9,7 @@ import { Text } from '@/components/sp/Text';
 import { useTheme } from '@/components/sp/ThemeProvider';
 import { useMotion } from '@/components/sp/motion';
 import { formatMoney } from '@/components/sp/logic/money';
-import { leaderOf, type Leader } from '@/components/sp/logic/tug';
+import { leaderOf, shownGap, type Leader } from '@/components/sp/logic/tug';
 import { HALF_PAD } from '@/components/sp/logic/scoreboardFit';
 import { TugBar } from '@/components/sp/game/TugBar';
 import { Scoreboard, ScoreboardFootLine } from '@/components/sp/gn/Scoreboard';
@@ -62,7 +62,7 @@ export function ThisWeekCard({
   const { reduced, duration, easing, withTiming } = useMotion();
   const leader = leaderOf(you.gain, opponent.gain);
   const ahead = leader === 'you' || leader === 'tie';
-  const gap = Math.abs(you.gain - opponent.gain);
+  const gap = shownGap(you.gain, opponent.gain);
   const bare = scoring || preSeason || pending;
 
   // A missing price is said once on the screen: yours under the hero's gain line. The card speaks up only for the opponent's
@@ -71,10 +71,12 @@ export function ThisWeekCard({
   const oppCaption = !bare ? sideUnpricedCaption(opponentName, opponent.unpriced ?? []) : null;
   const shownCaption = youCaption ? null : oppCaption;
 
+  // Level right now: nobody leads, so VoiceOver says "Tied", as the bar's own words do (tug.ts).
+  const spokenResult = resultLine ?? (gap === 0 ? `Tied${leadSuffix ? ` ${leadSuffix}` : ''}` : undefined);
   const captionA11y = [youCaption, oppCaption].filter(Boolean).join('. ');
   const a11yLabel = bare
     ? [`Week ${week}.`, round ? `${round}.` : null, `${YOU_LABEL} against ${pending ? TO_BE_DECIDED : opponentName}.`, spokenMessage].filter(Boolean).join(' ')
-    : `${round ? `${round}. ` : ''}${thisWeekAccessibilityLabel(week, isLive, formatMoney(you.gain, { sign: 'always' }), opponentName, formatMoney(opponent.gain, { sign: 'always' }), `${gap.toString()}${leadSuffix ? ` ${leadSuffix}` : ''}`, ahead, rightLabel, resultLine)}${captionA11y ? `. ${captionA11y}` : ''}`;
+    : `${round ? `${round}. ` : ''}${thisWeekAccessibilityLabel(week, isLive, formatMoney(you.gain, { sign: 'always' }), opponentName, formatMoney(opponent.gain, { sign: 'always' }), `${formatMoney(gap)}${leadSuffix ? ` ${leadSuffix}` : ''}`, ahead, rightLabel, spokenResult)}${captionA11y ? `. ${captionA11y}` : ''}`;
 
   // H3: a leader change gets one accent wash (never a loop; no haptic —
   // this isn't user-initiated). Never on first paint — prevLeaderRef

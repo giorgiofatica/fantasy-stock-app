@@ -6,7 +6,7 @@
  * not returned; the app knows the set), with `is_worn` and `revealed_at`; `get_unrevealed_crests()` returns the held
  * crests not yet shown, oldest first; `mark_crests_revealed(ids)` marks them; `set_worn_crest(id)` wears one.
  */
-import { crestGroups, crestTotal, drawableCrest, isHiddenCrest, visibleCrests, type CrestDef, type CrestGroup, type CrestId } from './catalog';
+import { countedAs, crestGroups, crestTotal, drawableCrest, isHiddenCrest, visibleCrests, type CrestDef, type CrestGroup, type CrestId } from './catalog';
 
 export interface HeldCrest {
   id: CrestId;
@@ -79,12 +79,13 @@ export function parseUnrevealed(data: unknown): UnrevealedCrest[] {
  * Which unshown crests the reveal plays NOW, in order (two earned together are shown one after the other).
  *
  *  - A crest that is hidden (Recruiter, unless the server says it is awardable) is never revealed here.
+ *  - Navy is never revealed: it is not earned (the server marks it shown; this holds even if a row is not).
  *  - The standard crest is revealed on "You're in {league}" (or "{name} is ready"), the manager's first league, so it is
  *    held back while the manager is in no league; an account that already has one gets it on its next open (the plan,
  *    "Settled during the build" 6: one reveal, not a queue).
  */
 export function crestsToRevealNow(unrevealed: readonly UnrevealedCrest[], inLeague: boolean, showRecruiter = false): CrestId[] {
-  return unrevealed.filter((c) => !isHiddenCrest(c.id, showRecruiter) && (inLeague || c.id !== 'standard')).map((c) => c.id);
+  return unrevealed.filter((c) => c.id !== 'standard_navy' && !isHiddenCrest(c.id, showRecruiter) && (inLeague || c.id !== 'standard')).map((c) => c.id);
 }
 
 /** The standard crest, if the join/created screen should reveal it in place of the tick: true only while it is unshown. */
@@ -104,12 +105,13 @@ export interface CrestTileGroup extends Omit<CrestGroup, 'crests'> {
   tiles: readonly CrestTile[];
 }
 
-/** The Crests screen: the visible crests by kind, each held (colour) or locked (grey), the worn one marked. */
+/** The Crests screen: the visible crests by kind, each held (colour) or locked (grey), the worn one marked. Navy is shown
+ * only when held (a server without its row yet): it is never drawn locked. */
 export function collectionGroups(mine: MyCrests, showRecruiter = false): CrestTileGroup[] {
   const byId = new Map(mine.held.map((h) => [h.id, h]));
   return crestGroups(showRecruiter).map(({ crests, ...group }) => ({
     ...group,
-    tiles: crests.map((def) => {
+    tiles: crests.filter((def) => def.id !== 'standard_navy' || byId.has(def.id)).map((def) => {
       const h = byId.get(def.id);
       return { def, held: h !== undefined, worn: mine.worn === def.id && h !== undefined, earnedAt: h ? h.earnedAt || null : null };
     }),
@@ -119,7 +121,7 @@ export function collectionGroups(mine: MyCrests, showRecruiter = false): CrestTi
 /** How many of the collection's crests the manager holds (a held crest the app hides does not count toward the total). */
 export function heldCount(mine: MyCrests, showRecruiter = false): number {
   const shown = new Set(visibleCrests(showRecruiter).map((c) => c.id));
-  return mine.held.filter((h) => shown.has(h.id)).length;
+  return new Set(mine.held.filter((h) => shown.has(h.id)).map((h) => countedAs(h.id))).size;
 }
 
 /** The collection's total: 20, or 21 when the server says Recruiter can be earned. */

@@ -1,18 +1,17 @@
 /**
  * Crests: the numbers behind the drawing (colours, the shield outline, the paths that are computed). Pure, for tests-deno;
  * components/crests/CrestMark.tsx draws them. Every value is read off the board that drew the set:
- * docs/design/screens/crest-set-1125.jsx (the 21 icons, colour by kind) and crest-standard-1202.jsx (the standard crest in
- * the app icon's colours, his "A" of 2026-12-03). The drawings are approved as drawn; nothing here is a redraw.
+ * docs/design/screens/crest-set-1125.jsx (the 21 icons, colour by kind) and crest-bars-1225.jsx (the standard crest in White
+ * and in Navy, 2026-12-25). The drawings are approved as drawn; nothing here is a redraw.
  */
-import type { CrestIconKey, CrestKind } from './catalog';
+import type { CrestIconKey, CrestId, CrestKind } from './catalog';
 
 /** One shield outline for everyone, on a 24 grid. */
 export const SHIELD_PATH = 'M12 1.2 L21.6 4.4 V11 C21.6 16.8 17.4 20.9 12 23 C6.6 20.9 2.4 16.8 2.4 11 V4.4 Z';
 
-/** The shield's field by kind (his ruling 2026-11-30: "color by kind"). The standard crest is white (the app icon's). None
- * is the "you" blue. The colour only says the KIND: the icon tells one crest from another, so nothing depends on it. */
-export const KIND_FIELD: Record<CrestKind, string> = {
-  standard: '#FFFFFF',
+/** The shield's field by kind (his ruling 2026-11-30: "color by kind"). The standard crest is not here: its colours go by
+ * crest (STANDARD_ART). None is the "you" blue. The colour only says the KIND: the icon tells one crest from another, so nothing depends on it. */
+export const KIND_FIELD: Record<Exclude<CrestKind, 'standard'>, string> = {
   first: '#13706D',
   in_season: '#A0402C',
   end_of_season: '#5E3B8E',
@@ -23,12 +22,30 @@ export const KIND_FIELD: Record<CrestKind, string> = {
 export const CREST_INK = '#F3E6C8';
 export const CREST_GOLD = '#F0C44C';
 export const CREST_OUTLINE = 'rgba(0,0,0,.35)';
-export const STANDARD_OUTLINE = 'rgba(0,0,0,.28)';
 
-/** The standard crest's three bars: x, y, height on the 24 grid (BrandBars' geometry), and the app icon's greens, short to tall
- * (apps/mobile/assets/images/icon.png, sampled). Not darkened: he was shown it as drawn. */
+/** The standard crest's three bars: x, y, height on the 24 grid (BrandBars' geometry), short to tall. */
 export const STANDARD_BARS: readonly (readonly [number, number, number])[] = [[3.5, 12, 8], [10, 8, 12], [16.5, 4, 16]];
-export const STANDARD_BAR_COLOURS: readonly string[] = ['#10b881', '#0faf84', '#0ea288'];
+
+export interface StandardArt {
+  /** The shield. */
+  field: string;
+  /** The three bars, short to tall. */
+  bars: readonly [string, string, string];
+  /** The shield's edge, by the app's theme. */
+  edge: { readonly light: string; readonly dark: string };
+}
+
+/** The standard crest's two colourings, as drawn (2026-12-25). Only Navy's edge depends on the theme: brighter in Dark,
+ * where its shield is the page's own colour. */
+export const STANDARD_ART: Record<'standard' | 'standard_navy', StandardArt> = {
+  standard: { field: '#FFFFFF', bars: ['#505B72', '#505B72', '#00708E'], edge: { light: 'rgba(0,0,0,.28)', dark: 'rgba(0,0,0,.28)' } },
+  standard_navy: { field: '#060A1F', bars: ['#98A8C5', '#98A8C5', '#35EEFF'], edge: { light: '#58698C', dark: '#98A8C5' } },
+};
+
+/** The colours of a standard crest, or null for an earned one. */
+export function standardArt(id: CrestId): StandardArt | null {
+  return id === 'standard' || id === 'standard_navy' ? STANDARD_ART[id] : null;
+}
 
 /** The icon sits in the shield at 0.56 scale, centred a little low; the rim is the shield at 0.88. */
 export const ICON_SCALE = 0.56;

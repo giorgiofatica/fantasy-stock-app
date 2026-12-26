@@ -10,7 +10,7 @@ import { Icon } from '@/components/sp/Icon';
 import { useMotion } from '@/components/sp/motion';
 import { useTheme } from '@/components/sp/ThemeProvider';
 import { crestDef, type CrestId } from '@/lib/crests/catalog';
-import { KIND_FIELD, SHIELD_PATH, STANDARD_BAR_COLOURS } from '@/lib/crests/crestArt';
+import { KIND_FIELD, SHIELD_PATH, STANDARD_ART } from '@/lib/crests/crestArt';
 import {
   REVEAL_BEZIER,
   REVEAL_DIM,
@@ -124,7 +124,7 @@ export function CrestReveal({ id, size = 88, face = 'tick', fromTick = false, sk
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [skip]);
 
-  const ringColour = def.kind === 'standard' ? STANDARD_BAR_COLOURS[0] : KIND_FIELD[def.kind];
+  const ringColour = def.kind === 'standard' ? STANDARD_ART.standard.bars[0] : KIND_FIELD[def.kind];
 
   const ringStyle = useAnimatedStyle(() => ({
     opacity: ringP.value <= 0 ? 0 : 0.6 * (1 - ringP.value),

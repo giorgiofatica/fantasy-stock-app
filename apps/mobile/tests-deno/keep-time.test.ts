@@ -180,7 +180,7 @@ for (const [path, patterns] of Object.entries(RENDER_SITES)) {
 }
 
 Deno.test('VoiceOver keeps the plain strings: Home reads rightLabel, the countdown card its raw lines, Settings its own label', () => {
-  assert(/thisWeekAccessibilityLabel\([^\n]*, ahead, rightLabel(, resultLine)?\)/.test(SOURCES['components/home/ThisWeekCard.tsx']));
+  assert(/thisWeekAccessibilityLabel\([^\n]*, ahead, rightLabel, spokenResult\)/.test(SOURCES['components/home/ThisWeekCard.tsx']));
   assert(/const label = \[tag, clock, title, starting, \.\.\.lines, \.\.\.notes\]/.test(SOURCES['components/game/DraftCountdownCard.tsx']));
   assert(/accessibilityLabel=\{`Draft time, \$\{draftDateValue\}`\}/.test(SOURCES['app/league-settings.tsx']));
 });
