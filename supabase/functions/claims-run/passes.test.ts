@@ -395,6 +395,15 @@ Deno.test('the open pass comes before the wait passes, and one post does both', 
   assertEquals(w.fills(), [['L2', 'buy', 71], ['L1', 'buy', 72]]);
 });
 
+Deno.test('an evening opening: the open pass comes before the wait passes there too, whatever league the minute starts from', async () => {
+  for (const minute of ['02:01:00', '02:02:00']) {
+    const w = new World('extended').league('L1').claim('L1', 'A', 'X').league('L2').claim('L2', 'A', 'X').league('L3', false).claim('L3', 'A', 'X').at(T(minute));
+    w.sup.quotes.overnight.X = deepQuote(100, 100.5, T(minute));
+    await w.run();
+    assertEquals([w.commits.map((c) => c.plan.pass), w.commits[0].league, w.fills().length], [['open', 'wait', 'wait'], 'L3', 3], minute);
+  }
+});
+
 Deno.test('the wait passes start from the next league each minute, all of them in every pass; a due league still goes first', async () => {
   const w = new World();
   for (const id of ['L1', 'L2', 'L3', 'L4']) w.league(id).claim(id, 'A', 'X');
@@ -442,6 +451,47 @@ Deno.test('the saved price: symbols.last_price, and a failed read is no saved pr
   assertEquals([...await readSavedPrices(admin({ data: rows, error: null }), ['A', 'B', 'C', 'D'])], [['A', 12.5], ['B', 7.25]]);
   assertEquals(asked, [['symbols', 'symbol, last_price', 'symbol', ['A', 'B', 'C', 'D']]]);
   assertEquals((await readSavedPrices(admin({ data: rows, error: { code: '57014' } }), ['A'])).size, 0);
+});
+
+/** Tables, answering the reads deps.ts's ledger makes. */
+function tables(rows: Record<string, Array<Record<string, unknown>>>) {
+  const from = (t: string) => {
+    let got = rows[t] ?? [];
+    const q = {
+      select: () => q, order: () => q, range: () => q,
+      eq: (k: string, v: unknown) => { got = got.filter((r) => r[k] === undefined || r[k] === v); return q; },
+      in: (k: string, v: unknown[]) => { got = got.filter((r) => v.includes(r[k])); return q; },
+      maybeSingle: () => Promise.resolve({ data: got[0] ?? null, error: null }),
+      then: (ok: (r: unknown) => unknown, no: (e: unknown) => unknown) => Promise.resolve({ data: got, error: null, count: got.length }).then(ok, no),
+    };
+    return q;
+  };
+  return { from };
+}
+
+Deno.test("the ledger's saved prices: read in a budget league, of the stocks claimed; in no other stake mode", async () => {
+  const claims = new World().league('L').claim('L', 'A', 'X', 'Y').leagues.L.claims;
+  const read = async (stake_mode: string) => {
+    const admin = tables({ leagues: [{ ...RICH, id: 'L', stake_mode }], symbols: [{ symbol: 'X', last_price: 12.5, is_draftable: true }, { symbol: 'Y', last_price: 3, is_draftable: true }] });
+    const r = await makeRunDeps(admin, 'k', 's').ledger('L', claims);
+    assert(r.ok, JSON.stringify(r));
+    return r.value.savedPrices && [...r.value.savedPrices];
+  };
+  assertEquals([await read('budget_cap'), await read('fixed_notional'), await read('price_tiers')], [[['X', 12.5]], undefined, undefined]);
+});
+
+Deno.test("the ledger names the categories of a claimant's held stocks that have no recorded slot, so the plan places them", async () => {
+  const admin = tables({
+    leagues: [{ ...RICH, id: 'L' }],
+    drafts: [{ id: 'd0', user_id: 'A', symbol: 'OLD', entry_price: 10, quantity: 1, pick_number: 1, slot_id: null }, { id: 'd1', user_id: 'A', symbol: 'NEW', entry_price: 10, quantity: 1, pick_number: 2, slot_id: 'any' }],
+    league_draft_slots: [{ id: 'any', slot_index: 0, slot_count: 1, price_min: null, price_max: null, category_id: null }, { id: 'tech', slot_index: 1, slot_count: 1, price_min: null, price_max: null, category_id: 'tech' }],
+    symbols: ['OLD', 'NEW', 'X'].map((symbol) => ({ symbol, is_draftable: true, last_price: 10, gics_industry: 'Chips' })),
+    category_rules: [{ gics_industry: 'Chips', category_id: 'tech' }],
+  });
+  const r = await makeRunDeps(admin, 'k', 's').ledger('L', new World().league('L').claim('L', 'A', 'X').leagues.L.claims);
+  assert(r.ok, JSON.stringify(r));
+  const shown = (m?: Map<string, Set<string>>) => m && [...m].map(([s, c]) => [s, [...c]]);
+  assertEquals([shown(r.value.heldEligibility), shown(r.value.eligibility)], [[['OLD', ['tech']]], [['X', ['tech']]]]);
 });
 
 Deno.test('wait_detail of any shape is read without a throw', async () => {
