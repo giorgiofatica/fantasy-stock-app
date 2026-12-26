@@ -666,8 +666,10 @@ compare-and-swap. `record_swap` and the league lock (`20261226000000:177-185`,
     (section 2.2), so "at the open" would be false for it. Under `regular` the open pass
     always fills at the opening print, however late it runs, so it is always `'open'`.
     The 10 minutes are the hold's (`HOLD_MS`, the `late` of `run.ts:162`). The commit
-    decides it, from its own clock and the window's opening instant, like the rest of
-    `fill`.
+    decides it, from its own clock, `trading_window_bounds` and the schedule in force,
+    like the rest of `fill`; nothing is passed from `run.ts`. If either cannot be read
+    it records `'late'`, so a fill is never called "at the open" on a guess (the
+    Orchestrator, 2026-12-25, as built).
 
 **The push.** `decideClaimWon` (`draft-order-notify/plan.ts:296-326`) accepts a late fill.
 `claimWonMessage` says "`$X` at the open" (`:280`), which is false for one. `run.ts:172-176`
