@@ -17,8 +17,8 @@
 //     draftable, price, slot, budget, roster, the re-read and the market re-check have all passed.
 //     Answered early it would tell anyone, for free (a swap of a stock they do not hold, a buy with
 //     a full roster), whether a stock is claimed; so every other refusal is the unclaimed stock's
-//     own. The reply is the one the price rule in force gives for a stock with no price
-//     (claimedBuyReply). What a caller can still learn: a buy that would otherwise have gone through
+//     own. The reply is the one a real price read gives for a stock with no price under the price
+//     rule at the moment of the refusal (claimedBuyReply, decidePriceRule). What a caller can still learn: a buy that would otherwise have gone through
 //     is refused;
 //   - waiting 'sale': the stock to sell is the sale of the caller's own waiting claim ->
 //     claim_locked, the reason cancel_claim gives for that claim.
@@ -34,6 +34,7 @@
 // The preview is never held (it writes nothing).
 
 import type { Reply } from './commit.ts';
+import type { PriceRule } from '../_shared/price-state.ts';
 
 export const CLAIMS_PROCESSING = { ok: false, reason: 'claims_processing' } as const;
 
@@ -46,13 +47,14 @@ export interface ClaimsHold {
   buyWaits: boolean;
 }
 
-/** The refusal of an otherwise valid buy of a waiting claim's stock. `rereads`: the price is read again
- * before each write (any schedule but `regular`), where a stock with no price answers no_live_price; under
- * `regular` a price read never says that, so it would name the claim. No trade time is invented. */
-export function claimedBuyReply(symbol: string, rereads: boolean): Reply {
+/** The refusal of an otherwise valid buy of a waiting claim's stock. `rule` is decidePriceRule at the
+ * moment of the refusal, NOT the schedule in force: inside the regular hours `extended` prices by
+ * `regular` too, where a real read never answers no_live_price, so that reason would name the claim.
+ * No trade time is invented. */
+export function claimedBuyReply(symbol: string, rule: PriceRule): Reply {
   return {
     status: 200,
-    body: rereads ? { ok: false, reason: 'no_live_price', symbol, last_trade_at: null } : { ok: false, reason: 'no_price', symbol },
+    body: rule === 'regular' ? { ok: false, reason: 'no_price', symbol } : { ok: false, reason: 'no_live_price', symbol, last_trade_at: null },
   };
 }
 

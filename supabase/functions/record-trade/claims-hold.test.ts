@@ -53,13 +53,13 @@ Deno.test('a buy of a stock whose claim waits for a price is not answered here: 
 });
 
 Deno.test('the refusal of a claimed buy is the one a stock with no price gets under the rule in force, never a made-up time', () => {
-  // `regular` reads no price twice and never answers no_live_price, so that reason would name the claim.
+  // Under the `regular` rule a read never answers no_live_price, so that reason would name the claim.
   const regular = tradePriceStep('AMD', { ok: false, error: 'x' } as never);
   assert(!regular.ok);
-  assertEquals(claimedBuyReply('AMD', false), regular.reply);
+  assertEquals(claimedBuyReply('AMD', 'regular'), regular.reply);
   const live = tradePriceStep('AMD', { ok: true, value: { state: 'waiting', tradable: false, price: 1, source: 's', asOf: null } } as never);
   assert(!live.ok);
-  assertEquals(claimedBuyReply('AMD', true), live.reply);
+  assertEquals(claimedBuyReply('AMD', 'data'), live.reply);
 });
 
 Deno.test('the claimant\'s live sale of the claim\'s sale stock is refused claim_locked', async () => {

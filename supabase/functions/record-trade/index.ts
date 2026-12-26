@@ -92,7 +92,9 @@
 //   {ok:false, reason:'claims_processing'}. Lifts by itself 10 minutes after the open.
 //   While a claim waits for a price, a sale of the caller's claimed-for-sale stock answers
 //   claim_locked. A buy of its stock is refused only when everything else has passed, right
-//   before the write, as a stock with no price (`regular`: no_price; else no_live_price).
+//   before the write, as a stock with no price under the price rule at that moment
+//   (decidePriceRule: `regular`, which includes the regular hours under another schedule,
+//   no_price; else no_live_price).
 //
 // CONCURRENCY (2026-10-05): validation runs here in TS, but the INSERT is
 //   record_trade_atomic — a league-wide lock + compare-and-swap of every
@@ -123,6 +125,7 @@ import { createClient } from 'jsr:@supabase/supabase-js@2';
 import {
   alpacaGetter,
   fetchPriceState,
+  decidePriceRule,
   needsRecheck,
   type PriceContext,
   type PriceRead,
@@ -637,8 +640,9 @@ Deno.serve(async (req: Request) => {
     const readPrice = (s: string): Promise<PriceRead> => fetchPriceState(s, priceCtx, new Date(), priceGet);
     const priceLog = (msg: string, detail?: unknown) => console.warn('record-trade:', msg, detail === undefined ? '' : JSON.stringify(detail));
     const reread = needsRecheck(priceCtx) ? readPrice : null;
-    // Thrown by the write itself, so nothing else's refusal can differ for a claimed stock.
-    const claimedBuy: Reply | null = buyWaits ? claimedBuyReply(symbol, reread !== null) : null;
+    // Thrown by the write itself, so nothing else's refusal can differ for a claimed stock. Its
+    // reason is judged then, not now: a request can cross 9:30 or 4:00 ET while it works.
+    const claimedBuy = buyWaits ? (): Reply => claimedBuyReply(symbol, decidePriceRule(new Date(), priceCtx)) : null;
 
     // Market hours, re-decided right before each write (why: "Validate + record" below).
     const marketRecheck = (): Reply | null => {
@@ -743,7 +747,7 @@ Deno.serve(async (req: Request) => {
         decide: priced.decide,
         marketRecheck,
         commit: priced.commit((plan: TradePlan, expect: Expectation, fills) => {
-          if (claimedBuy) throw new PriceRefused(claimedBuy);
+          if (claimedBuy) throw new PriceRefused(claimedBuy());
           return admin.rpc('record_trade_atomic', {
             p_league_id: leagueId,
             p_user_id: user.id, // auth identity, never client-supplied

@@ -58,6 +58,8 @@ interface World {
   swap: Array<{ status?: number; body: unknown }>;
   /** Runs when record_swap is called: what moved in the meantime. */
   onSwap?: (w: World) => void;
+  /** The wall clock the request starts at (absent: the real one). */
+  now?: string;
   /** The clock jumps this far once a price has been fetched. */
   jumpMs: number;
   /** The schedule trading_window_status names (prod today: `regular`). */
@@ -86,7 +88,8 @@ interface Seen { method: string; path: string; apikey: string | null; authorizat
 function install(w: World, seen: Seen[]): () => void {
   const original = globalThis.fetch;
   const RealDate = globalThis.Date;
-  let shift = 0;
+  const base = w.now ? RealDate.parse(w.now) - RealDate.now() : 0;
+  let shift = base;
   // deno-lint-ignore no-explicit-any
   (globalThis as any).Date = class extends RealDate {
     // deno-lint-ignore no-explicit-any
@@ -114,7 +117,7 @@ function install(w: World, seen: Seen[]): () => void {
     if (url.hostname === 'data.alpaca.markets') {
       const symbol = url.pathname.split('/')[3];
       note(`alpaca/${symbol}`);
-      shift = w.jumpMs;
+      shift = base + w.jumpMs;
       if (w.vendor) {
         const n = (vendorCalls[symbol] = (vendorCalls[symbol] ?? 0) + 1);
         const a = w.vendor(symbol, url.pathname.split('/').slice(4).join('/'), url.searchParams.get('feed'), n);
@@ -582,5 +585,28 @@ Deno.test({ name: 'claims block: a sale is unaffected by a claimed buy', ...opts
     const claimed = await call(underRule(schedule, { waiting: 'buy' }), sell);
     assertEquals([reasonOf(free), writes(free).length], ['ok', 1]);
     assertEquals([claimed.status, claimed.text, writes(claimed)], [free.status, free.text, writes(free)], schedule);
+  }
+}});
+
+// The reason follows the PRICE RULE at the moment of the refusal, not the schedule in force: inside the
+// regular hours `extended` prices by `regular`, where no real read answers no_live_price. The fake's
+// session is 2026-12-17, 9:30 to 16:00 ET (14:30Z to 21:00Z).
+Deno.test({ name: 'claims block: the reason follows the price rule at the refusal, across 9:30 and 4:00 too', ...opts, async fn() {
+  const cases: Array<[string, 'regular' | 'extended', string, number, 'no_price' | 'no_live_price']> = [
+    ['regular schedule', 'regular', '2026-12-17T17:00:00Z', 0, 'no_price'],
+    ['extended inside the regular hours', 'extended', '2026-12-17T17:00:00Z', 0, 'no_price'],
+    ['extended before them', 'extended', '2026-12-17T13:00:00Z', 0, 'no_live_price'],
+    ['extended after them', 'extended', '2026-12-17T22:00:00Z', 0, 'no_live_price'],
+    ['starts before 9:30, refused after', 'extended', '2026-12-17T14:29:58Z', 4000, 'no_price'],
+    ['starts before 4:00, refused after', 'extended', '2026-12-17T20:59:58Z', 4000, 'no_live_price'],
+  ];
+  for (const [name, schedule, now, jumpMs, reason] of cases) {
+    for (const [body, over] of [[BUY, { drafts: [TSLA] }], [SWAP, {}]] as Array<[unknown, Partial<World>]>) {
+      const w = (more: Partial<World>) => underRule(schedule, { ...over, now, jumpMs, ...more });
+      const control = await call(w({}), body);
+      assertEquals(reasonOf(control), 'ok', `${name}: the control trade goes through`);
+      const r = await call(w({ waiting: 'buy' }), body);
+      assertEquals([reasonOf(r), writes(r)], [reason, []], name);
+    }
   }
 }});
