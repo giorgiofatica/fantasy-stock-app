@@ -2,74 +2,13 @@
   "_comment": "GENERATED — do not hand-edit. Run node scripts/gen-architecture.mjs.",
   "schemaVersion": 1,
   "generated": {
-    "commit": "9bb689a2e2d8b5b535cdb93a9af63130928af595",
-    "commitShort": "9bb689a2",
+    "commit": "1356512c431fd9a3ade9dbf9aaae0b2f11f23dd2",
+    "commitShort": "1356512c",
     "commitMeaning": "The source state this map describes. The map is committed on top of it, so this is the PARENT of the commit containing this file.",
     "branch": "feat/claims-wait-app",
-    "dirty": true,
-    "dirtyPaths": [
-      {
-        "code": "M",
-        "path": "apps/mobile/components/money/StockSheetBody.tsx"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/components/stocks/ClaimsList.tsx"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/lib/claims/claims.ts"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/lib/claims/copy.ts"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/lib/claims/refusals.ts"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/lib/claims/useClaimRows.ts"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/lib/money/recordTradeOutcome.ts"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/lib/money/refusals.ts"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/lib/money/swapPlan.ts"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/tests-deno/claims-hours.test.ts"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/tests-deno/claims-logic.test.ts"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/tests-deno/claims-swipe.test.ts"
-      },
-      {
-        "code": "??",
-        "path": "apps/mobile/tests-deno/claims-wait.test.ts"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/tests-deno/local-time.test.ts"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/tests-deno/quote-state-hours.test.ts"
-      }
-    ],
-    "timestamp": "2026-12-26T07:00:21Z",
+    "dirty": false,
+    "dirtyPaths": [],
+    "timestamp": "2026-12-26T07:01:25Z",
     "sourceHash": "sha256:2d71949302b14be4abba229fdf20c37072b1e2e3c26557bc97217363c2230a5d",
     "command": "node scripts/gen-architecture.mjs",
     "generatorVersion": 1
