@@ -73,6 +73,9 @@ export function refusalCopy(reason: string, ctx: RefusalContext): RefusalCopy {
       // The claims run holds buys and sells for up to 10 minutes after the open (the server writes nothing before refusing). The October plan's
       // words, held in CLAIM_COPY: the same sentence a cancel or reorder that raced the run reads. Retryable, so Try again.
       return { message: CLAIM_COPY.claimsProcessing, retryable: true };
+    case 'claim_locked':
+      // A sale held by your own waiting claim: it can last hours, so no Try again (2026-12-25).
+      return { message: CLAIM_COPY.claimsLocked };
     default:
       return { message: COPY.tradeDidNotGoThrough };
   }
