@@ -55,6 +55,7 @@ const ALL = [NY, CHI, DEN, PHX, LA, ANC, HNL, LON, KOL];
 // ── A. the label ───────────────────────────────────────────────────────────
 
 // The third argument is the market row (trading_window_status); under regular hours its trading day is the opening's Eastern date.
+const EARLY = new Date(0); // before every opening
 const nx = (iso: string) => ({ next_open_at: iso, next_trading_day: new Date(iso).toLocaleDateString('en-CA', { timeZone: 'America/New_York' }) });
 
 Deno.test('A. a US zone reads ET / CT / MT / PT / AKT / HT, in winter and in summer (never EST, EDT, PST ...)', () => {
@@ -561,16 +562,16 @@ Deno.test('H. an Eastern phone reads every market word exactly as before (nothin
 
 Deno.test('H. claims: "fills Mon 6:30 AM PT" from the run instant, or the calendar open, in the phone\'s zone', () => {
   const cal = [{ sessionDate: '2026-11-23', openEt: '09:30:00', closeEt: '16:00:00' }] as never;
-  assertEquals(fillLabel('2026-11-23', cal, null, NY), 'Mon 9:30 AM ET');
-  assertEquals(fillLabel('2026-11-23', cal, null, LA), 'Mon 6:30 AM PT');
-  assertEquals(fillLabel('2026-11-23', cal, null, KOL), 'Mon 8:00 PM GMT+5:30');
-  assertEquals(fillLabel('2026-11-23', [], nx('2026-11-23T14:30:00Z'), LA), 'Mon 6:30 AM PT');
-  assertEquals(fillLabel('2026-11-23', [], nx('2026-11-24T14:30:00Z'), LA), null, 'a next open on another run date is not this claim\'s');
-  assertEquals(fillLabel('2026-11-23', [], null, LA), null);
-  assertEquals(fillLabel('garbage', cal, null, LA), null);
+  assertEquals(fillLabel('2026-11-23', cal, null, NY, EARLY), 'Mon 9:30 AM ET');
+  assertEquals(fillLabel('2026-11-23', cal, null, LA, EARLY), 'Mon 6:30 AM PT');
+  assertEquals(fillLabel('2026-11-23', cal, null, KOL, EARLY), 'Mon 8:00 PM GMT+5:30');
+  assertEquals(fillLabel('2026-11-23', [], nx('2026-11-23T14:30:00Z'), LA, EARLY), 'Mon 6:30 AM PT');
+  assertEquals(fillLabel('2026-11-23', [], nx('2026-11-24T14:30:00Z'), LA, EARLY), null, 'a next open on another run date is not this claim\'s');
+  assertEquals(fillLabel('2026-11-23', [], null, LA, EARLY), null);
+  assertEquals(fillLabel('garbage', cal, null, LA, EARLY), null);
   const claim = { symbol: 'AMGN', sellSymbol: null, runDate: '2026-11-23' } as unknown as PendingClaim;
-  assertEquals(claimedLine(claim, cal, null, LA), 'Claimed · fills Mon 6:30 AM PT');
-  assertEquals(claimedLine(claim, [], null, LA), 'Claimed');
+  assertEquals(claimedLine(claim, cal, null, LA, EARLY), 'Claimed · fills Mon 6:30 AM PT');
+  assertEquals(claimedLine(claim, [], null, LA, EARLY), 'Claimed');
 });
 
 Deno.test('H. the league sheet chip: "Draft Sat 4:00 PM PT" (no ET suffix glued on)', () => {
@@ -641,7 +642,7 @@ Deno.test('I. the call sites pass the zone through (the words each screen prints
   has('components/home/PreDraftCard.tsx', 'countdownCopy(view.countdown, startsAt, serverNow, zone)');
   has('components/game/DraftDateSheet.tsx', 'pickerLine(shown, nowMs, zone)');
   has('components/money/TradeHistoryScreen.tsx', 'historyItems(ledger.ledger.activity, callerId, filter, zone)');
-  has('components/stocks/ClaimsList.tsx', 'fillLabel(c.runDate, marketCalendar, rows.market, zone)');
+  has('components/stocks/ClaimsList.tsx', 'fillLabel(runDate, marketCalendar, rows.market, zone, rows.now)');
   has('components/shell/LeagueSheetRow.tsx', 'chipLabelFor(league, zone)');
   has('components/game/ActivityList.tsx', 'groupActivity(activity.rows, zone)');
   has('lib/game/useDraftAutoStart.ts', 'deadlineLabel(roomOpensAtMs(ds.startsAt), serverNow, zone)');

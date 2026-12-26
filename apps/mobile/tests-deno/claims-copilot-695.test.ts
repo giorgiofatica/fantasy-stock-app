@@ -195,7 +195,7 @@ Deno.test('3. the same person keeps their list across calls; a store with no sig
 
 Deno.test('3. the hook feeds the store the LIVE session and re-reads when the person changes (source guard)', () => {
   const src = SOURCES['lib/claims/useClaims.ts'];
-  assert(src.includes('createClaimsStore(claimsIo, () => getLiveSession().userId)'));
+  assert(src.includes('createClaimsStore(claimsIo, () => getLiveSession().userId, invalidatePortfolioLedger)'));
   assert(src.includes('[leagueId, userId]'), 'the signed-in person is a dependency of the load');
 });
 

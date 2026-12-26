@@ -10,7 +10,7 @@
 import { CLAIM_COPY } from './copy';
 import { ordinal } from '../home/ordinal';
 import { marketOpensLabel } from '../money/marketOpensLabel';
-import { windowOpensAt, type MarketCalendarSession } from '../time/marketWeek';
+import { etWallClockToUtcIso, windowOpensAt, type MarketCalendarSession } from '../time/marketWeek';
 
 export const MAX_PENDING_CLAIMS = 5;
 
@@ -126,15 +126,28 @@ export function claimOpensAt(runDate: string, calendar: readonly MarketCalendarS
   return session ? windowOpensAt(session) : null;
 }
 
+/** That trading day's REGULAR open (never the window's), or null when the calendar does not hold the day. */
+function regularOpensAt(runDate: string, calendar: readonly MarketCalendarSession[]): string | null {
+  const s = calendar.find((x) => x.sessionDate === runDate);
+  return s && /^\d{2}:\d{2}/.test(s.openEt) ? etWallClockToUtcIso(s.sessionDate, s.openEt) : null;
+}
+
 /**
- * The time a claim fills, e.g. "Mon 6:30 AM PT", built from what the SERVER says and never from a typed time (the Planner,
- * 2026-12-02: the app follows the exchanges' hours, which may change on short notice). The WORDS are the phone's own weekday, time
- * and zone (plan 2026-11-10-local-time-zone), so in Tokyo the same open reads "Mon 11:30 PM GMT+9". Null: the line says no time.
+ * The time a claim fills, as it reads at `now` (the SERVER's clock), built from what the server says and never from a typed time
+ * (the Planner, 2026-12-02). Before its window opens: that opening, "Mon 6:30 AM PT". From there to the day's regular open (the
+ * longer hours only): "by Mon 6:30 AM PT", naming the regular open. From the regular open on, or once a time is not known: null,
+ * the line says no time (a claim can wait for a price, 2026-12-25). The WORDS are the phone's own weekday, time and zone (plan
+ * 2026-11-10-local-time-zone), so in Tokyo the same open reads "Mon 11:30 PM GMT+9".
  */
-export function fillLabel(runDate: string, calendar: readonly MarketCalendarSession[], market: ClaimMarket | null | undefined, zone: string): string | null {
+export function fillLabel(runDate: string, calendar: readonly MarketCalendarSession[], market: ClaimMarket | null | undefined, zone: string, now: Date): string | null {
   if (!weekdayOfDate(runDate)) return null;
-  const at = claimOpensAt(runDate, calendar, market);
-  return at ? marketOpensLabel(at, zone) : null;
+  const regular = regularOpensAt(runDate, calendar);
+  if (regular && now.getTime() >= Date.parse(regular)) return null;
+  const opens = claimOpensAt(runDate, calendar, market);
+  if (!opens) return null;
+  if (now.getTime() < Date.parse(opens)) return marketOpensLabel(opens, zone);
+  const by = marketOpensLabel(regular, zone);
+  return by ? CLAIM_COPY.byTime(by) : null;
 }
 
 /**
@@ -147,9 +160,20 @@ export function claimLocked(claim: PendingClaim, calendar: readonly MarketCalend
   return at !== null && now.getTime() >= new Date(at).getTime();
 }
 
-/** The line a claimed stock reads in place of its other one: "Claimed · fills Mon 6:30 AM PT" (a cut to "Claimed" when no time is known). */
-export function claimedLine(claim: PendingClaim, calendar: readonly MarketCalendarSession[], market: ClaimMarket | null | undefined, zone: string): string {
-  const when = fillLabel(claim.runDate, calendar, market, zone);
+/**
+ * The next instant (epoch ms) at which a pending claim's words or lock change: its window's opening or its day's regular open,
+ * whichever is soonest and still ahead. Null when none is.
+ */
+export function nextClaimChange(claims: readonly PendingClaim[], calendar: readonly MarketCalendarSession[], market: ClaimMarket | null | undefined, now: Date): number | null {
+  const ahead = claims
+    .flatMap((c) => [claimOpensAt(c.runDate, calendar, market), regularOpensAt(c.runDate, calendar)])
+    .flatMap((at) => (at && Date.parse(at) > now.getTime() ? [Date.parse(at)] : []));
+  return ahead.length > 0 ? Math.min(...ahead) : null;
+}
+
+/** The line a claimed stock reads in place of its other one: "Claimed · fills Mon 6:30 AM PT" (a cut to "Claimed" when fillLabel names no time). */
+export function claimedLine(claim: PendingClaim, calendar: readonly MarketCalendarSession[], market: ClaimMarket | null | undefined, zone: string, now: Date): string {
+  const when = fillLabel(claim.runDate, calendar, market, zone, now);
   return when ? CLAIM_COPY.claimedFills(when) : CLAIM_COPY.claimedNoTime;
 }
 
@@ -160,6 +184,11 @@ export function claimedLine(claim: PendingClaim, calendar: readonly MarketCalend
 export function claimRunTimes(claims: readonly PendingClaim[], label: (runDate: string) => string | null): { shared: string | null; perRow: boolean } {
   const perRow = claims.some((c) => c.runDate !== claims[0].runDate);
   return { shared: perRow || claims.length === 0 ? null : label(claims[0].runDate), perRow };
+}
+
+/** A row's own time: only when the run dates differ; otherwise the card says it for all of them. */
+export function rowRunTime(times: { perRow: boolean }, runDate: string, label: (runDate: string) => string | null): string | null {
+  return times.perRow ? label(runDate) : null;
 }
 
 /** A claim row for VoiceOver: what the row shows, plus "From your budget", which the screen dropped. */

@@ -95,9 +95,10 @@ Deno.test('C. Activity: failed keeps the Claims report row at the top with the e
 
 Deno.test('D. coming back to Stocks reads the claims AND moves the waiver-order key (source guard)', () => {
   const src = code('components/stocks/StocksScreen.tsx');
-  const at = src.indexOf('useFocusEffect(useCallback(() => {');
+  assert(src.includes('useFocusEffect(rereadClaims);'));
+  const at = src.indexOf('const rereadClaims = useCallback(() => {');
   assert(at > 0);
-  const body = src.slice(at, src.indexOf('}, [reloadClaims]));', at));
+  const body = src.slice(at, src.indexOf('}, [reloadClaims]);', at));
   assert(body.includes('reloadClaims();') && body.includes('setClaimsReads((n) => n + 1);'));
   assert(src.indexOf('const [claimsReads, setClaimsReads]') < at, 'the key is declared before the effect that moves it');
 });

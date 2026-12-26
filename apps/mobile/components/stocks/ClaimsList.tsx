@@ -49,7 +49,7 @@ import { WaiverOrderSheetBody } from '@/components/stocks/WaiverOrderSheetBody';
 import { motion, radius, space } from '@/constants/tokens';
 import { CLAIM_COPY, keepClaimsProcessing } from '@/lib/claims/copy';
 import { liftHandlers, listTouchBegan, newLiftGuard, type LiftGuard, type LiftSource } from '@/lib/claims/liftGuard';
-import { claimLocked, claimRowSpoken, claimRunTimes, dragTarget, fillLabel, moveItem, myWaiverPlace, waiverCard, type PendingClaim } from '@/lib/claims/claims';
+import { claimLocked, claimRowSpoken, claimRunTimes, dragTarget, fillLabel, moveItem, myWaiverPlace, rowRunTime, waiverCard, type PendingClaim } from '@/lib/claims/claims';
 import {
   afterDelete,
   canSwipeDelete,
@@ -62,7 +62,6 @@ import {
   showGrip,
   type RowAction,
 } from '@/lib/claims/claimRow';
-import { serverNow } from '@/lib/market/marketWatch';
 import type { ClaimRows } from '@/lib/claims/useClaimRows';
 import { useWaiverOrder } from '@/lib/claims/useClaims';
 import { useLeagueContext } from '@/lib/LeagueContext';
@@ -92,21 +91,17 @@ export function ClaimsList({ leagueId, rows, reads }: { leagueId: string | null;
   const { state, reload, cancel, reorder } = rows.claims;
   const { colors } = useTheme();
   const { user } = useSession();
-  const { activeLeague, marketCalendar, market } = useLeagueContext();
+  const { activeLeague, marketCalendar } = useLeagueContext();
   const order = useWaiverOrder(leagueId, reads);
   const mine = myWaiverPlace(order ?? null, SEAM_ON ? SEAM_ME : (user?.id ?? null));
   const [showOrder, setShowOrder] = useState(false);
   const budgetLeague = activeLeague?.stake_mode === 'budget_cap';
-  // Once the run's open has passed the server refuses a cancel and a reorder: the drag and the swipe are not offered then (plan point 13).
-  const [now, setNow] = useState(() => new Date());
-  useEffect(() => {
-    const id = setInterval(() => setNow(new Date()), 15_000);
-    return () => clearInterval(id);
-  }, []);
+  // The times, and the lock below, are read on rows.now (the server's clock, ticking in useClaimRows).
+  const whenOf = (runDate: string) => fillLabel(runDate, marketCalendar, rows.market, zone, rows.now);
 
   if (state.status === 'failed') return <LoadFailure title={COPY.stockSearchLoadTitle} message={COPY.loadRetryMessage} onRetry={reload} />;
   const loading = state.status !== 'ready';
-  const times = claimRunTimes(state.claims, (runDate) => fillLabel(runDate, marketCalendar, rows.market, zone));
+  const times = claimRunTimes(state.claims, whenOf);
   const card = waiverCard({ claimsReady: !loading, claimCount: state.claims.length, times, orderRead: order !== undefined, mine });
   return (
     <View style={styles.body}>
@@ -150,10 +145,11 @@ export function ClaimsList({ leagueId, rows, reads }: { leagueId: string | null;
             claims={state.claims}
             busy={state.busy}
             // The capture seam's `lockedrow` knob shows the first claim as locked (SEAM_ON only; false in a release build).
-            lockedOf={(c) => (SEAM_CLAIM_LOCKED_ROW && c.symbol === state.claims[0]?.symbol) || claimLocked(c, marketCalendar, serverNow(market, now), rows.market)}
+            // Once the run's open has passed the server refuses a cancel and a reorder: the drag and the swipe are not offered then (plan point 13).
+            lockedOf={(c) => (SEAM_CLAIM_LOCKED_ROW && c.symbol === state.claims[0]?.symbol) || claimLocked(c, marketCalendar, rows.now, rows.market)}
             budgetLeague={budgetLeague}
             // Only when the run dates differ: then each row says its own time (the card's "Fills" row is gone).
-            whenFor={(c) => (times.perRow ? fillLabel(c.runDate, marketCalendar, rows.market, zone) : null)}
+            whenFor={(c) => rowRunTime(times, c.runDate, whenOf)}
             onReorder={(symbols) => void reorder(symbols)}
             onDelete={cancel}
           />

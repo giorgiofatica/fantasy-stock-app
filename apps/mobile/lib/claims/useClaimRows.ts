@@ -2,7 +2,8 @@
  * useClaimRows: what a Stocks tab row (and the stock sheet) needs to know about claims: whether the "+" is a claim right now, and the
  * "Claimed · fills ..." line for a stock YOU have a claim on. Claims are blind: the list holds only the caller's own (RLS).
  */
-import { useSyncExternalStore } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
+import { AppState } from 'react-native';
 import { useDeviceTimeZone } from '../time/useDeviceTimeZone';
 import { useLeagueContext } from '@/lib/LeagueContext';
 import { MATCHUP_FIXTURE_VARIANT, PORTFOLIO_STAKE_VARIANT, SEAM_ON } from '@/lib/game/devSeam';
@@ -15,6 +16,7 @@ import { serverNow } from '@/lib/market/marketWatch';
 import { getSeasonPhase, isSeasonOver } from '@/lib/weekStatus';
 
 import { claimOn, claimedLine, type ClaimMarket } from './claims';
+import { onForeground, redrawDelay } from './claimWatch';
 import { claimMode, isClaimTime, type ClaimMode } from './composer';
 import { SEAM_NEXT_OPEN_AT, SEAM_RUN_DATE } from './seamClaims';
 import { useClaims, useSlotRules, type UseClaims } from './useClaims';
@@ -30,6 +32,8 @@ export interface ClaimRows {
   nextOpenAt: string | null;
   /** The market row as the claim lines read it (which instant opens which trading day). */
   market: ClaimMarket | null;
+  /** The server's clock at this render; drawn again at each pending claim's opening, and on return to the app. */
+  now: Date;
   /** "Claimed · fills Mon 6:30 AM PT" (the phone's zone) for your pending claim on this stock, else null. */
   lineFor: (symbol: string) => string | null;
   claims: UseClaims;
@@ -65,9 +69,18 @@ export function useClaimRows(): ClaimRows {
     mode,
     nextOpenAt,
   });
+  // A claim's time changes, and its drag and swipe stop, as the clock passes an opening with the screen up: no read announces it.
+  const [tick, setTick] = useState(0);
+  const delay = redrawDelay(claims.state.claims, marketCalendar, claimMarket, seasonNow);
+  useEffect(() => {
+    if (delay === null) return;
+    const id = setTimeout(() => setTick((n) => n + 1), delay);
+    return () => clearTimeout(id);
+  }, [delay, tick]);
+  useEffect(() => onForeground(AppState, () => setTick((n) => n + 1)), []);
   const lineFor = (symbol: string) => {
     const claim = claimOn(claims.state.claims, symbol);
-    return claim ? claimedLine(claim, marketCalendar, claimMarket, zone) : null;
+    return claim ? claimedLine(claim, marketCalendar, claimMarket, zone, seasonNow) : null;
   };
-  return { time, mode, modeRead, categorySlots, nextOpenAt, market: claimMarket, lineFor, claims };
+  return { time, mode, modeRead, categorySlots, nextOpenAt, market: claimMarket, now: seasonNow, lineFor, claims };
 }

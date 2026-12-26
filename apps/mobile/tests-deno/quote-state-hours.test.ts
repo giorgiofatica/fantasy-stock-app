@@ -110,7 +110,7 @@ Deno.test('the refusal: "{SYMBOL} has no live price right now." in the refusal\'
 
 Deno.test('the refusal arrives as a 200 { ok: false, reason: "no_live_price" } and reaches the review as a refusal, never a trade', async () => {
   const out = await readRecordTradeOutcome({ data: { ok: false, reason: 'no_live_price', symbol: 'WDFC', last_trade_at: '2026-12-08T20:58:00Z' }, error: null });
-  assertEquals(out, { kind: 'refused', reason: 'no_live_price' });
+  assertEquals(out, { kind: 'refused', reason: 'no_live_price', symbol: 'WDFC' });
 });
 
 Deno.test('wiring: the sheet reads the fields from ticker-quotes and draws the lines only from them', () => {
