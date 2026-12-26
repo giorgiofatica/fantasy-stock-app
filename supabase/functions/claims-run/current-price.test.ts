@@ -128,6 +128,20 @@ Deno.test('a failed read is fetchFailed, never no price, and no later source is 
   }
 });
 
+Deno.test('a 200 reply with no trades or quotes key at all is a failed read; null or {} under the key is no price', async () => {
+  for (const kind of ['trades', 'quotes']) {
+    for (const [body, failed] of [['{}', 1], ['[]', 1], ['{"message":"ok"}', 1], [`{"${kind}":null}`, 0], [`{"${kind}":{}}`, 0]] as const) {
+      const sup = new FakeSupplier();
+      sup.refuse = (u) => (u.pathname.endsWith(`/${kind}/latest`) ? { status: 200, body } : null);
+      const r = await read(sup, et('9:40'));
+      assertEquals([r.prices.size, r.fetchFailed.size, r.notRead.size], [0, failed, 0], `${kind} ${body}`);
+    }
+  }
+  const many = new FakeSupplier();
+  many.refuse = () => ({ status: 200, body: '{}' });
+  assertEquals([(await read(many, et('9:40'), { symbols: names(6) })).fetchFailed.size, many.asked.length], [6, 1], 'no stock of the six caused it: not asked again one by one');
+});
+
 Deno.test('a 4xx on a many-stock read is retried stock by stock; one bad symbol costs only itself', async () => {
   for (const rule of ['today', 'night'] as const) {
     const sup = new FakeSupplier();

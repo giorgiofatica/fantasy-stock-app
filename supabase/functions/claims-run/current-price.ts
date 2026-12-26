@@ -98,6 +98,22 @@ export function watched(fetchFn: FetchFn) {
   };
 }
 
+/** The shared reader takes a 200 with no `trades` (or `quotes`) key for "no stock has one". Such a reply is a
+ *  failed read; null under the key is the empty answer. The opening's own read is left as it is. */
+function keyed(fetchFn: FetchFn): FetchFn {
+  return async (url, init) => {
+    const res = await fetchFn(url, init);
+    const kind = new URL(url).pathname.match(/\/(trades|quotes)\/latest$/)?.[1];
+    if (res.status !== 200 || !kind) return res;
+    const text = await res.text();
+    try {
+      const body = JSON.parse(text);
+      if (!body || typeof body !== 'object' || !(kind in body)) return new Response(`a 200 with no ${kind}`, { status: 502 });
+    } catch { /* not JSON: the reader says so */ }
+    return new Response(text);
+  };
+}
+
 /** Run `fn` over the items, a few at a time, STARTING them in order (a cap is spent by the first ones). */
 async function inOrder<T>(items: readonly T[], fn: (x: T) => Promise<void>): Promise<void> {
   let next = 0;
@@ -113,7 +129,7 @@ function empty(): CurrentPrices {
 async function readToday(req: CurrentPriceRequest, key: string, secret: string, clock: () => number, fetchFn: FetchFn): Promise<CurrentPrices> {
   const out = empty();
   const openMs = req.sessionOpenMs;
-  const seen = watched(fetchFn);
+  const seen = watched(keyed(fetchFn));
   const nowMs = clock();
   // Before open + 2 min a midpoint does not count: a claim waiting since the evening must not fill on the
   // morning's first wide quote. The next pass asks again.
