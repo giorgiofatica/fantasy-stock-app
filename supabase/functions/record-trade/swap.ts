@@ -31,7 +31,7 @@ import {
   type TradePlan,
   unhandled,
 } from './commit.ts';
-import { atWritePrice, type FillPriceOk, guardedRun } from './live-price.ts';
+import { atWritePrice, type FillPriceOk, guardedRun, PriceRefused } from './live-price.ts';
 import type { PriceRead, PriceState } from '../_shared/price-state.ts';
 
 /** Stands for the sale's row id until the database gives it one. */
@@ -143,6 +143,9 @@ export interface SwapDeps {
    * THOSE prices, decided again at them; not tradable = refused, nothing written. Absent or null: no re-read
    * (`regular` in force), and the first prices are written as before. */
   reread?: ((symbol: string) => Promise<PriceRead>) | null;
+  /** Set when the stock to buy has a claim waiting for a price (claims-hold.ts): answered in place of the write,
+   * once everything else has passed. Called at that moment: its reason follows the price rule then. */
+  claimedBuy?: (() => Reply) | null;
   /** is_draftable of the stock to buy; ok: false = the read failed. */
   readDraftable(): Promise<{ ok: true; isDraftable: boolean } | { ok: false }>;
   /** Market-hours re-check right before each write; a reply = closed. */
@@ -204,6 +207,7 @@ export async function runSwap(
     decide: priced.decide,
     marketRecheck: () => deps.marketRecheck(),
     commit: priced.commit(async (buy: TradePlan, expect: Expectation, fills) => {
+      if (deps.claimedBuy) throw new PriceRefused(deps.claimedBuy());
       const res = await deps.commit(rpcArgs(at(fills), saleQuantity, buy, expect));
       const data = res.data as { ok?: unknown; sale?: unknown } | null;
       // Both rows or no success: an answer with one of them is not one record_swap can give.
