@@ -3290,6 +3290,13 @@ building anything, and don't reopen a rule without him.
             written yet." No answer when this was written. Told, not approved.
         - A claim on a stock that stops trading for good ends as failed at the first pass
           after the stock leaves the league's list (no ruling; the simplest reading).
+        - A claim whose stock has a price, and fits none of its manager's slots whatever
+          its sale brings in, ends as failed at once and does not wait for the sale's
+          price. Otherwise it would keep everyone in the league from buying that stock
+          until the sale stock trades, and then fail anyway. From the security review of
+          the same evening; the Orchestrator's reading and the Planner's. It does not go
+          against "a claim never fails just because we couldn't find a price": no price
+          could have saved it, and it is the ending the open gives such a claim today.
       - Told to him once, at about 3:05 PM, and in none of the later wordings: a claim that
         fills on its own still moves its manager to the back of the order. He has not
         spoken to it. It stands as told, not as his ruling.

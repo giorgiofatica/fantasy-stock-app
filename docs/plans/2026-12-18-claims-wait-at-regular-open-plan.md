@@ -420,7 +420,22 @@ A claim waits for one of three reasons. The commit stores the reason on the clai
      it is `not_owned` (the sale), `not_draftable` or `symbol_owned` (the buy). Any other
      answer at a stand-in price is ignored. Today `plan.ts:293` tests the price first, so
      a claim on a stock that left the league's list with no price would wait for ever;
-  5. then the three reasons: `own_claim`, `claim_ahead`, `price`.
+  5. **a stock that fits none of the manager's slots, whatever the sale brings in.** Only
+     for a claim with no earlier claim of its manager waiting, whose stock to buy HAS a
+     price in this pass and whose sale has none. From the same try as 4, with the sale
+     at the $1.00 stand-in and the buy at its real price: the answer `no_eligible_slot`
+     is taken, and the claim ends failed with it, as it would at the open today.
+     `validateTradeAdd` judges the slot from the buy's price before it looks at money,
+     and the sale frees the same slot at any price, so no price of the sale could change
+     that answer. `over_budget`, `no_proceeds` and `proceeds_unavailable` at a stand-in
+     are still ignored: they turn on the sale's price. (`roster_full` cannot come up:
+     the claim has a sale.) **Why:** left waiting as `price`, such a claim would keep
+     everyone in the league from buying its stock until the sale stock trades, and then
+     fail anyway, at no cost to its manager (the security review, 2026-12-25; the
+     Orchestrator's reading, and the Planner's). It is not a claim failing for want of a
+     price: no price could save it. With an earlier claim of the manager waiting it is
+     not ended: that claim's sale may free the slot (the test below, step 1);
+  6. then the three reasons: `own_claim`, `claim_ahead`, `price`.
 
   The $1.00 is never written to a step, an outcome or a fill.
 - **"Ahead" is the order as the walk has it at that moment.** If A's first claim waits
@@ -598,14 +613,23 @@ in prod and for a rollback.
 for at most 10 minutes after the open, "Claims are being processed. Try again in a
 minute." A `claims_processing` refusal on one stock for hours would say which stock. So:
 
-- **The buy block answers `{ok:false, reason:'no_live_price', symbol, last_trade_at}`**
-  (200), the reply `record-trade` itself gives for a stock with no live price
-  (`live-price.ts:31-42`). The app has the words: "{SYMBOL} has no live price right now."
-  When the claim waits for its own stock's price, the words are true. When it waits for
-  its SALE's price, a member can see a live price on the stock and still be told it has
-  none: a contradiction that names no claim and no manager. Someone who knows how the app
-  works could infer the stock is claimed. Shown to the security reviewer with pull
-  request 2.
+- **The buy block answers LAST, right before the write** (the security review of pull
+  request 2, 2026-12-25; the Orchestrator's account; the server is being built so).
+  Revision 10 first had it answer before every other check. Then anyone could ask for
+  free whether a stock is claimed, for example with a swap naming a stock they do not
+  own: the block's answer came back in place of the refusal they should have got. Now
+  every other refusal reads the same whether or not the stock is claimed, and the block
+  shows only on a buy that would otherwise have gone through. The league's hold still
+  answers where it does today.
+- **Its reason follows the price rule in force:** `no_price` while `regular` is in force
+  (a real price read there never answers `no_live_price`, so that reason would itself be
+  a tell), and `no_live_price`, with `symbol` and `last_trade_at`, in the added hours.
+  Both are replies `record-trade` already gives for a stock with no price, and the app
+  has the words for both. When the claim waits for its own stock's price, the words are
+  true. When it waits for its SALE's price, a member can see a live price on the stock
+  and still be told it has none: a contradiction that names no claim and no manager.
+  Someone who knows how the app works could infer the stock is claimed. The security
+  reviewer has seen this and it stands.
 - **The sale block answers `{ok:false, reason:'claim_locked'}`** (200), for a sale and for
   the sale leg of a swap. Not `claims_processing` (the Design Lead, 2026-12-25, taken by the
   Orchestrator; the server is built so). `claims_processing`'s approved words end "Try again
@@ -842,7 +866,9 @@ Hermetic Deno (`claims-run/plan.test.ts`, `run.test.ts`, `open-price.test.ts`, n
    `a later claim refused at this moment waits; once no earlier claim waits it ends with the buy path's reason`;
    `a manager behind does not wait behind a fallback`;
    `a first choice whose stock left the list, with no price, ends not_draftable at the next pass, and the later claim then runs` (review 3);
-   `a stand-in answer of over_budget, no_eligible_slot or roster_full ends nothing`;
+   `a stand-in answer of over_budget or roster_full ends nothing; no_eligible_slot ends nothing when the BUY has no price`;
+   `busy X paid by quiet Z, X fits no slot even with Z sold: ends failed no_eligible_slot at once, and X can be bought live`;
+   `the same with an earlier claim of that manager waiting: waits`; `the same in a budget league where only the money is short: waits`;
    `a fallback whose stock was won earlier in the pass ends lost, not waiting` (review 6);
    `A's first claim waits, A's second fills: B is no longer claim_ahead behind A` (review 7);
    `the $1.00 stand-in is never written to a step, an outcome or a fill`;
@@ -883,7 +909,8 @@ Hermetic Deno (`claims-run/plan.test.ts`, `run.test.ts`, `open-price.test.ts`, n
     `a pass that resolves nothing does not replace a same-day failed, nor an earlier "committed N"`;
     `only waiting leagues is never "no claims due"`; `a wait-pass fill is not late`; `an RPC error in a wait pass is a failed league`;
     `a commit answering window_closed ends the league as closed, not failed`.
-21. The block: `a live buy of a stock whose claim waits for a price is refused no_live_price with its symbol, never claims_processing`;
+21. The block: `a live buy of a stock whose claim waits for a price is refused no_live_price with its symbol in the added hours and no_price under regular, never claims_processing`;
+    `the block answers last: a blocked buy that another rule also refuses (a stock not owned in a swap, no slot, over budget, not in the list) gets that rule's answer, byte for byte what it gets when no claim waits`;
     `a stock claimed only by a fallback is not blocked, and the fallback sells a QUIET stock with no price`;
     `four such fallbacks behind one quiet first choice block nothing`;
     `another league is not blocked`; `the claimant's live sale of the claim's sale stock is refused claim_locked with a 200, and so is the sale leg of a swap`;
@@ -1049,6 +1076,12 @@ it was not: such a row is a reading, his to overrule, and his go does not approv
 
 Never written again: `no_price`, `invalid_price`, `missed_run`. A manager is told nothing
 for any line but a fill (2026-11-23).
+
+One more ending, from the security review and not shown to him: a claim whose stock has a
+price and fits none of its manager's slots whatever its sale brings in ends failed at
+once, where it would otherwise block that stock for the whole league while its sale stock
+has no price (section 2.4, "Endings come before reasons", 5). The Planner's reading: it
+is the ending the open gives today, and no price could change it.
 
 One line has no ruling, was not shown to him on 2026-12-25, and is settled by the simplest
 reading: a stock that stops trading for good while a claim waits on it. The claim fails `not_draftable` at the first pass
