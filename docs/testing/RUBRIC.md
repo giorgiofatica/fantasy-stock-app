@@ -163,7 +163,11 @@ League lifecycle, "League size").
   - **C8.** The first text fitted only the 9:30 opening. On the longer hours the evening
     opening run fills at the live quote of the minute it runs, so a run that starts late
     does not fill "at the open". A claim that waited fills at the price of the minute it
-    fills, never at the opening price rebuilt afterwards.
+    fills, never at the opening price rebuilt afterwards. In the regular session that
+    price is, in order: the stock's own trade that day on the exchange the app reads
+    live; a tight live quote there; and last the close of the newest minute on all
+    exchanges, read 16 minutes late. Not a single last trade from that data, which can
+    be a cancelled or specially priced print.
   - **C9.** New. Without it a live buy of a busy stock, made while a claim on it waits
     for its sale's price, breaks no rule: the stock has a live price. The refusal that
     buyer gets must name no claim and no manager (C3): it is `no_price` on the regular
@@ -172,9 +176,12 @@ League lifecycle, "League size").
     answer, the same one it gets when nobody has claimed the stock; otherwise a refusal
     would tell a manager the stock is claimed. The third sentence is a reading told to
     Giorgio on 2026-12-25 and not answered: a backup is not reserved. A claim that no
-    price of its sale could save does not block: its stock has a price and fits none of
-    its manager's slots even with the sale made, so it ends failed at once (C6), unless
-    an earlier claim of that manager waits.
+    price could save does not block; it ends failed in the run that reaches it (C6),
+    unless an earlier claim of that manager waits. Three kinds: its stock has a price
+    and fits none of its manager's slots even with the sale made (`no_eligible_slot`);
+    it sells nothing and the manager's roster is already full (`roster_full`); it sells
+    nothing and, in an Equal stakes league, the manager has no unspent proceeds and no
+    never-filled slot (`no_proceeds`).
   - **C10.** New. The first sentence is the rule and can be judged from results alone: at
     whatever prices the earlier claims later fill, each one that would have filled
     without the later claim still fills with it, or a claim earlier still in that
