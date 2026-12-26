@@ -2,142 +2,13 @@
   "_comment": "GENERATED — do not hand-edit. Run node scripts/gen-architecture.mjs.",
   "schemaVersion": 1,
   "generated": {
-    "commit": "e35a820b7fd6dbb4a311b3b8a5c4602899d38974",
-    "commitShort": "e35a820b",
+    "commit": "a655ab311c8865384951d07b37153a682adb3354",
+    "commitShort": "a655ab31",
     "commitMeaning": "The source state this map describes. The map is committed on top of it, so this is the PARENT of the commit containing this file.",
     "branch": "feat/standard-crest-navy-app",
-    "dirty": true,
-    "dirtyPaths": [
-      {
-        "code": "M",
-        "path": "docs/architecture/db-snapshot.json"
-      },
-      {
-        "code": "A",
-        "path": "supabase/functions/claims-run/contract.pglite.test.ts"
-      },
-      {
-        "code": "A",
-        "path": "supabase/functions/claims-run/current-price.test.ts"
-      },
-      {
-        "code": "A",
-        "path": "supabase/functions/claims-run/current-price.ts"
-      },
-      {
-        "code": "M",
-        "path": "supabase/functions/claims-run/deps.ts"
-      },
-      {
-        "code": "A",
-        "path": "supabase/functions/claims-run/fake_supplier.ts"
-      },
-      {
-        "code": "M",
-        "path": "supabase/functions/claims-run/index.ts"
-      },
-      {
-        "code": "A",
-        "path": "supabase/functions/claims-run/opening_baseline.json"
-      },
-      {
-        "code": "A",
-        "path": "supabase/functions/claims-run/opening.test.ts"
-      },
-      {
-        "code": "A",
-        "path": "supabase/functions/claims-run/own-claims.test.ts"
-      },
-      {
-        "code": "A",
-        "path": "supabase/functions/claims-run/own-claims.ts"
-      },
-      {
-        "code": "A",
-        "path": "supabase/functions/claims-run/passes.test.ts"
-      },
-      {
-        "code": "M",
-        "path": "supabase/functions/claims-run/plan.test.ts"
-      },
-      {
-        "code": "M",
-        "path": "supabase/functions/claims-run/plan.ts"
-      },
-      {
-        "code": "A",
-        "path": "supabase/functions/claims-run/price-rule.test.ts"
-      },
-      {
-        "code": "A",
-        "path": "supabase/functions/claims-run/price-rule.ts"
-      },
-      {
-        "code": "A",
-        "path": "supabase/functions/claims-run/random_leagues.ts"
-      },
-      {
-        "code": "M",
-        "path": "supabase/functions/claims-run/run.test.ts"
-      },
-      {
-        "code": "M",
-        "path": "supabase/functions/claims-run/run.ts"
-      },
-      {
-        "code": "A",
-        "path": "supabase/functions/claims-run/sip-bar-close.ts"
-      },
-      {
-        "code": "A",
-        "path": "supabase/functions/claims-run/waits.test.ts"
-      },
-      {
-        "code": "M",
-        "path": "supabase/functions/draft-order-notify/plan.test.ts"
-      },
-      {
-        "code": "M",
-        "path": "supabase/functions/draft-order-notify/plan.ts"
-      },
-      {
-        "code": "M",
-        "path": "supabase/functions/draft-order-notify/run.test.ts"
-      },
-      {
-        "code": "M",
-        "path": "supabase/functions/draft-order-notify/run.ts"
-      },
-      {
-        "code": "M",
-        "path": "supabase/functions/record-trade/claims-hold.test.ts"
-      },
-      {
-        "code": "M",
-        "path": "supabase/functions/record-trade/claims-hold.ts"
-      },
-      {
-        "code": "M",
-        "path": "supabase/functions/record-trade/index.ts"
-      },
-      {
-        "code": "M",
-        "path": "supabase/functions/record-trade/swap.ts"
-      },
-      {
-        "code": "A",
-        "path": "supabase/migrations/20270102000000_standard_crest_navy.sql"
-      },
-      {
-        "code": "A",
-        "path": "supabase/migrations/20270103000000_claims_wait_at_open.sql"
-      },
-      {
-        "code": "A",
-        "path": "supabase/migrations/20270103000001_schedule_claims_run_waiting.sql"
-      }
-    ],
-    "timestamp": "2026-12-26T04:55:12Z",
+    "dirty": false,
+    "dirtyPaths": [],
+    "timestamp": "2026-12-26T05:02:51Z",
     "sourceHash": "sha256:2d71949302b14be4abba229fdf20c37072b1e2e3c26557bc97217363c2230a5d",
     "command": "node scripts/gen-architecture.mjs",
     "generatorVersion": 1
@@ -145,7 +16,7 @@
   "dbSnapshot": {
     "present": true,
     "capturedAt": "2026-12-26T01:14:47Z",
-    "ageHours": 3.7,
+    "ageHours": 3.8,
     "ageDays": 0.2,
     "staleAfterDays": 14,
     "stale": false,
