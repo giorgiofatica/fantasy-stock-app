@@ -31,8 +31,10 @@ revision 9, run on the real `decideTrade` and `planLeague` (section 12, third ta
 rule is unchanged: the first choice comes first. The TEST for it is replaced. Revision 9
 replayed the earlier claims at a guessed price, 10% either way, and the review found prices
 between its three points where it answered wrong. Revision 10 guesses no price: a later
-claim runs only when it leaves its manager's slots, cash and holdings no worse for the
-claims that still wait (section 2.4). It also sets the order of endings and reasons, ends a
+claim runs when it leaves its manager's slots, cash and holdings no worse for the claims
+that still wait, or when there is clearly room for all of them as well (the Orchestrator's
+addition, the same evening, so that the rule matches the words he said yes to); otherwise
+it waits (section 2.4). It also sets the order of endings and reasons, ends a
 claim on a stock that left the list without waiting for a price, and takes in the Design
 Lead's three items (section 11) and one finding of the Planner's on who can read
 `wait_reason` (section 3). Sections 2.4, 3, 5, 6, 7, 10, 11 and 12 change.
@@ -315,7 +317,7 @@ A claim waits for one of three reasons. The commit stores the reason on the clai
 - **The test: is the manager's own position the same or better for the claims that still
   wait?** No price of a waiting stock is needed, and none is guessed.
   `claims-run/own-claims.ts` `onOwnEarlierClaimsWaiting(later, earlierWaiting, before,
-  after) -> 'run' | 'wait'`. Pure, no reads. `plan.ts` calls it when the walk reaches a
+  after, saved) -> 'run' | 'wait'`. Pure, no reads. `plan.ts` calls it when the walk reaches a
   claim whose manager has an earlier claim, in their own order, marked waiting in this
   pass, whatever that claim waits for: its stock's price, its sale's price, a claim ahead,
   or a claim of their own.
@@ -327,8 +329,8 @@ A claim waits for one of three reasons. The commit stores the reason on the clai
        are settled: it can need the cash or the slot an earlier claim's sale frees. It is
        judged again at every pass. When no earlier claim of its manager waits any more it
        is an ordinary claim, and ends as the buy path says.
-  2. **It would fill: compare the manager's position before it and after it.** Run only
-     if all five hold. Otherwise **wait.**
+  2. **It would fill: compare the manager's position before it and after it.** Run if
+     all five hold. If not, step 3.
      1. It does not sell a stock an earlier waiting claim sells. His own example.
      2. The manager holds no more stocks than before (`userNetHoldings`).
      3. Every slot holds as many of the manager's stocks as before, and every other stock
@@ -337,28 +339,67 @@ A claim waits for one of three reasons. The commit stores the reason on the clai
      4. In a budget league, the manager has spent no more than before (`userCashSpent`).
      5. In an Equal stakes league, the manager's unspent sale proceeds and unfilled slots
         are exactly as before (`fixedNotionalFunding`).
-  3. **What that comes to.**
-     - A later claim with no sale always waits. It takes an open slot, and cash or
-       proceeds, and without the first choice's price nothing can say they are spare.
+  3. **Clearly room for all of them: run.** (The Orchestrator's addition, 2026-12-25. His
+     yes was to "a backup waits only when it competes with that first choice", and before
+     it he was shown "Both can go through: each one fills as soon as it has a price". "If
+     we can't tell, it waits" is for the cases we cannot tell, not for the ones we can.)
+     A later claim that fails the five still runs when every line below holds for the
+     ledger AFTER it. Each is judged once, with no replay, and each leans to waiting.
+     1. **The same sale: never.** A claim that sells a stock an earlier waiting claim
+        sells always waits.
+     2. **Places.** The manager's open roster places are at least the number of earlier
+        waiting claims with no sale.
+     3. **Slots**, in a league that has them. Every other stock the manager holds sits in
+        the slot it sat in. And the open slots that take any stock at any price (no price
+        range, no category) are at least the number of earlier waiting claims that need
+        one. A claim needs one unless it has a sale whose own slot has no price range and
+        takes the claimed stock's category. **A slot with a price range is never
+        "clearly"**, so in a price-tier league this step never says run.
+     4. **Budget league.** The cash left is at least twice the saved prices of all the
+        earlier waiting claims' stocks, added together. No money is counted from those
+        claims' own sales. A stock with no saved price: wait.
+     5. **Equal stakes.** With k earlier waiting claims that have no sale: before the
+        later claim, the next k + 1 sources of money in line (unspent sale proceeds,
+        oldest first, then one stake for each never-filled slot; `fixedNotionalFunding`)
+        exist and are all the same amount. Then every one of them is given what it would
+        have been given, in whatever order they fill. With k = 0 nothing is needed.
+
+     Otherwise **wait.**
+  4. **What that comes to.**
      - A later swap runs when the stock it buys goes into the slot its sale leaves and,
-       in a budget league, costs no more than its sale brings in.
-     - In an Equal stakes league a swap spends exactly its own sale's proceeds, so it
-       runs unless it shares the sale. That is his IX and TCOM example and nothing more.
-- **Why not a guess at the waiting stock's price.** Revision 9 replayed the earlier claims
-  at a saved price, 10% lower and 10% higher. The review ran that on the real code and
-  found prices between the points where it said "run" wrongly (section 12, third table).
-  Whether the slot or the cash a later claim uses is the one the first choice will need
-  turns on a price we do not have. He was told "If we can't tell, it waits"; this is that
-  line taken at its word. It waits more often than revision 9, in exactly the cases
-  revision 9 guessed. No saved price is read, so the 10% is gone.
-- **Why it is safe.** Every refusal the buy path can give an earlier claim turns only on
-  what the five hold fixed or improve: the sale stock is still held, the roster is no
-  larger, each slot has the same room, no less budget, the same proceeds. So at whatever
-  price an earlier claim later fills, if it would have filled without the later claim it
-  fills with it. One case is not "the same": in a budget league a swap can leave MORE
-  cash, an earlier claim that would not have fit then fills, and a claim after it may no
-  longer fit. The manager's higher choice won, which is the rule. **The bar is a property
-  test over any prices at all** (section 7, test 5).
+       in a budget league, costs no more than its sale brings in. In an Equal stakes
+       league a swap spends exactly its own sale's proceeds, so it runs unless it shares
+       the sale. That is his IX and TCOM example.
+     - A later claim with no sale, or a swap that fails the five, runs when there is
+       clearly room: free places and any-price slots for every earlier claim, and in a
+       budget league cash for all of them twice over.
+     - It waits when we cannot tell: a slot with a price range, a budget nearer than
+       twice the saved prices, Equal stakes money that would not be the same for the
+       first choice, a stock with no saved price.
+- **The saved price, and its one use.** `symbols.last_price`, up to about two trading days
+  old, for the stocks the earlier waiting claims of a budget league buy. A separate read in
+  `claims-run/deps.ts`: `fetchDraftableAmong` selects only `symbol` and `is_draftable` and
+  lives in `record-trade/preview-gate.ts` (review, finding 5). It decides wait or run in
+  step 3.4 only. It never fills a claim and is never shown. **Twice** is the Orchestrator's
+  number for "clearly". **The limit, stated:** a stock that more than doubles from its
+  saved price by the time it fills can still find the cash gone, and then fails at its
+  fill with the buy path's own reason.
+- **Why not revision 9's guess.** Revision 9 replayed the earlier claims at the saved
+  price, 10% lower and 10% higher, and asked whether both fit. The review ran that on the
+  real code and found prices between the points where it said "run" wrongly (section 12,
+  third table). Nothing is replayed now. Steps 2 and 3 are comparisons made once, and the
+  only price in them is a ceiling with a wide margin.
+- **Why it is safe.** Every refusal the buy path can give an earlier claim turns on five
+  things: its sale stock, the roster's size, a slot, the budget, its funding. Step 2 holds
+  each one fixed or better. Step 3 leaves enough of each for every earlier waiting claim
+  at once, whichever of them fill and in whatever order: a place and an any-price slot
+  each, the same money each, and in a budget league cash for all of them at up to twice
+  their saved prices. So if an earlier claim would have filled without the later claim,
+  it fills with it. One case under step 2 is not "the same": in a budget league a swap can
+  leave MORE cash, an earlier claim that would not have fit then fills, and a claim after
+  it may no longer fit. The manager's higher choice won, which is the rule. **The bar is a
+  property test** (section 7, test 5): over any prices at all, and in a budget league any
+  prices up to twice the saved ones, "run" never costs an earlier claim its fill.
 - **`simulateClaim(claim, trades, prices) -> { ok: true, steps, trades } | { ok: false,
   reason, detail }`**: the sale step, then the buy step, as `plan.ts:298-355` does them
   today, extracted so that the fill and the test are one piece of code. The stand-in sale
@@ -627,8 +668,9 @@ compare-and-swap. `record_swap` and the league lock (`20261226000000:177-185`,
   `claims_run_day`'s reply), `current-price.ts` (the read for a pass: the night quotes,
   today's price, the stock-by-stock retry, the unread-first order), `sip-last-trade.ts` (source
   3), and `own-claims.ts` (the first-choice test, section 2.4; pure). `simulateClaim` is
-  extracted inside `plan.ts`. No saved price is read: `deps.ts` gains no read for the
-  test. `open-price.ts` is not edited. Every RPC result in `deps.ts` stays
+  extracted inside `plan.ts`. `deps.ts` gains one read for the test: `symbols.last_price`
+  for the stocks that waiting claims buy in budget leagues (section 2.4, "The saved
+  price"), with `error` checked; a failed read is "no saved price", so the claim waits. `open-price.ts` is not edited. Every RPC result in `deps.ts` stays
   destructured with `error` checked.
 
 ## 6. What is recorded, and the push
@@ -743,13 +785,23 @@ Hermetic Deno (`claims-run/plan.test.ts`, `run.test.ts`, `open-price.test.ts`, n
 4. `two managers waiting on one stock: the one ahead when the price appears wins, the other loses waiver_order`.
 5. Own claims (`own-claims.ts`, hermetic).
    **The property:** `over generated ledgers (Equal stakes, budget, price tiers, category slots), claim lists, and ANY positive
-   prices for the waiting stocks: whenever the test says run, each earlier claim that fills without the later claim also fills
-   with it, or a claim earlier still in that manager's order fills where it did not before`. In Equal stakes and tier leagues
+   prices for the waiting stocks (in a budget league: any up to twice the saved price): whenever the test says run, each
+   earlier claim that fills without the later claim also fills with it, or a claim earlier still in that manager's order fills
+   where it did not before`. In Equal stakes and tier leagues
    the earlier claims' fills are identical, quantity and slot included.
    **The cases, each by name:**
    `a swap with a different sale into the slot its sale left: runs while the first waits`;
    `the same sale: waits as own_claim`;
-   `a claim with no sale waits behind a waiting first choice: one open slot; two open slots; budget for one; budget for ten`;
+   `a claim with no sale behind a waiting first choice that has no sale: one open place: waits; budget for one: waits`;
+   `clearly room, budget: two open places and cash for twice the first choice's saved price after the later claim: runs`;
+   `budget: cash for 1.9 times the saved price: waits`; `budget: no saved price for the first choice: waits`;
+   `budget: two earlier waiting claims: the saved prices are added, and no money is counted from their sales`;
+   `clearly room, slots: two open any-price slots, two claims with no sale: the second runs`;
+   `slots: the open slot left for the first choice has a price range: waits`; `price tiers: never runs by step 3`;
+   `slots: the first choice is a swap whose own slot takes it at any price: it needs no open slot`;
+   `category slots: an open slot of another category does not count`;
+   `Equal stakes: two never-filled slots, two claims with no sale: the second runs and each is given one stake`;
+   `the same sale never runs, however much room`;
    `budget, $100 left, first choice last seen at $100, a later swap that nets -$5: waits` (review 1);
    `budget, a swap that costs no more than its sale brings in: runs`;
    `price tiers $0-95, $95.01-105, $105.01-200: a swap whose buy lands in another slot than its sale left: waits` (review 1);
@@ -758,6 +810,8 @@ Hermetic Deno (`claims-run/plan.test.ts`, `run.test.ts`, `open-price.test.ts`, n
    `$50 left, IX $32 selling K at $300 waits, TCOM $200 cash: TCOM waits, and fills in the pass after IX fills` (review 4);
    `a swap that fits only the slot the first choice's sale frees: waits, then fills`;
    `Equal stakes, one unspent sale, two cash claims: the second waits`;
+   `Equal stakes, two unspent sales of the same amount, two cash claims: the second runs`;
+   `the saved price is never written to a step, an outcome or a fill`;
    `Equal stakes, unspent sales of $1,200 (older) and $800, two cash claims: the second waits; the first is funded by the $1,200` (review A);
    `the first choice waits only for its sale's price: the same answers`; `the first choice waits as claim_ahead: the same answers`;
    `a later claim with no price is stored own_claim, not price` (the order of the three reasons);
@@ -959,7 +1013,8 @@ it was not: such a row is a reading, his to overrule, and his go does not approv
 | No price all day | is carried to the next opening as an ordinary claim | 2026-12-18. Shown 2026-12-25 |
 | It sells the same stock as an earlier claim of theirs that still waits | waits | 2026-11-23, his fallback example; 2026-12-25 |
 | An earlier claim of theirs waits, and only one of the two can go through: one open slot, or money for one | waits | 2026-12-25. Shown ("the drop, the slot or the cash your first choice needs"), and his yes was to building it so |
-| An earlier claim of theirs waits, and this one would use an open slot, cash or unspent proceeds (every later claim with no sale; a swap whose buy takes another slot, or costs more than its sale brings in) | waits | Shown 2026-12-25 as "the slot or the cash your first choice needs. If we can't tell, it waits". Revision 10 takes that at its word: with no price for the first choice we cannot tell, so it waits. **Not shown:** that this is every later claim with no sale |
+| An earlier claim of theirs waits, and this one would use an open slot, cash or unspent proceeds, and there is clearly room for every earlier claim as well (section 2.4, step 3) | runs now, and its manager goes to the back of the order | Shown 2026-12-25: "Both can go through: each one fills as soon as it has a price" |
+| The same, but we cannot tell there is room: a slot with a price range, a budget nearer than twice the saved prices, Equal stakes money that would differ, no saved price | waits | Shown 2026-12-25 as "If we can't tell, it waits". **Not shown:** how "clearly" is judged; "twice" is the Orchestrator's number |
 | An earlier claim of theirs waits, and this one would be refused at this moment | waits, and is judged again each pass; it ends as the buy path says once no earlier claim of theirs waits | the review of revision 9, finding 4; the Planner's reading. **Not shown 2026-12-25** |
 | A manager ahead claimed the same stock and that claim waits for a price | waits | the Planner's reading of 2026-11-23. **Not shown 2026-12-25** |
 | An earlier claim of theirs waits, and this one is a swap that leaves their slots, cash and proceeds as they were | runs now, and its manager goes to the back of the order | "Runs now": shown 2026-12-25 ("Claims that don't compete fill as soon as each has a price"). **The back of the order:** told to him once, at about 3:05 PM, not spoken to, and not in the lines he said yes to |
@@ -1017,12 +1072,11 @@ were told to him on 2026-12-07 and 2026-12-18. It was never put to him as a ques
 - A claim takes a trade only from today's regular session, with no shorter age limit.
 - The all-exchange trade is the last source, for a stock IEX never sees.
 - A fallback holds nothing: no block, and nobody waits behind it.
-- "Could both go through" is judged with no price for the waiting stock: a later claim
-  runs only when it leaves its manager's slots, cash, proceeds and holdings no worse, and
-  otherwise waits (section 2.4). Revision 9's saved price and 10% are gone. This waits
-  more often than "a backup waits only when it competes", the words he said yes to: a
-  later claim with no sale waits even when there is room for both, because without the
-  first choice's price nothing can say so. Told to the Orchestrator.
+- "Could both go through" is judged without replaying anything (section 2.4). A later
+  claim runs when it leaves its manager's slots, cash, proceeds and holdings no worse, or
+  when there is clearly room for every earlier claim as well; otherwise it waits.
+  "Clearly" is the Orchestrator's: an any-price slot each, the same money each, and in a
+  budget league cash for twice the saved prices. Revision 9's 10% replays are gone.
 - A later claim that would be refused at this moment waits while an earlier claim of its
   manager waits, and is not failed.
 - The weekly reset landing while a claim waits; cancel while waiting stays locked, as his
@@ -1122,18 +1176,27 @@ ran section 2.4's test as written on the real `decideTrade` and `planLeague`; fi
 
 | | The finding | Answer |
 |---|---|---|
-| 1 | The three replays miss prices between their points. Budget: $100 left, IX saved at $100, a later claim of $5; IX opens at $98 and both no longer fit. Price tiers: the middle slot is never tried | **The replays are gone.** No price is guessed. A later claim that spends net cash, or lands in another slot than its sale left, waits (section 2.4; test 5) |
-| 2 | A fallback ranked above the later claim is not protected: IX $50 selling K waits, TCOM $290 selling K, AMD $80 cash; AMD runs, IX is lost, TCOM cannot be paid for | **Fixed by the same rule.** AMD has no sale, so it waits. A swap that passes the five leaves every earlier claim's cash, slots and proceeds as they were, whichever of them end up filling |
+| 1 | The three replays miss prices between their points. Budget: $100 left, IX saved at $100, a later claim of $5; IX opens at $98 and both no longer fit. Price tiers: the middle slot is never tried | **The replays are gone.** A later claim that spends net cash, or lands in another slot than its sale left, runs only when there is clearly room: cash for twice the saved prices, and never across a slot with a price range (section 2.4, steps 2 and 3; test 5). In the finding's budget case the later claim waits: $95 left is not twice $100. In its tier case it waits: every slot has a range |
+| 2 | A fallback ranked above the later claim is not protected: IX $50 selling K waits, TCOM $290 selling K, AMD $80 cash; AMD runs, IX is lost, TCOM cannot be paid for | **Fixed by the same rule.** AMD spends cash, so it runs only with cash left for twice the saved prices of IX AND TCOM together, counting nothing from the sale of K: $20 left after AMD is not that, so it waits. A swap that passes the five leaves every earlier claim's cash, slots and proceeds as they were, whichever of them end up filling |
 | 3 | A dead first choice waits for ever: `plan.ts:293` tests the price before `decideTrade` | **Fixed.** The endings no price can change are tried first, at a stand-in price (section 2.4, "Endings come before reasons"; test 5) |
 | 4 | A later claim that NEEDS the first one fails for good: $50 left, IX $32 selling K at $300 waits, TCOM $200 cash ends `over_budget` | **Fixed, more simply than suggested.** A later claim that would be refused now waits while an earlier claim of its manager waits. No second replay asks whether it "would fill after" |
-| 5 | Saved prices are not already read: `fetchDraftableAmong` selects only `symbol` and `is_draftable`, and lives in `record-trade/preview-gate.ts` | **Moot.** No saved price is read |
+| 5 | Saved prices are not already read: `fetchDraftableAmong` selects only `symbol` and `is_draftable`, and lives in `record-trade/preview-gate.ts` | **Taken.** The saved price is used once, in step 3.4, and is its own read in `claims-run/deps.ts` (section 5) |
 | 6 | Endings come before reasons; a fallback whose stock was won earlier in the pass ends `lost` now | **Written** (section 2.4) |
 | 7 | "Ahead" means the live queue at that moment | **Written** (section 2.4) |
-| A | Equal stakes, unspent sales of $1,200 and $800, two cash claims: the later would take the $1,200 | **Waits.** A claim with no sale always waits, and condition 5 holds the proceeds fixed for a swap. The Orchestrator's view, taken |
+| A | Equal stakes, unspent sales of $1,200 and $800, two cash claims: the later would take the $1,200 | **Waits.** The two sales differ, so step 3.5 fails: the first choice's money would change. The Orchestrator's view, taken |
 | B | A later claim that waits only because we cannot tell holds nothing | **Stands, no fourth reason** (section 2.4). He was told both halves on 2026-12-25 |
 | Wording | `own-claims.ts` missing from the file lists | **Added** (sections 5 and 7) |
 
 The reviewer's missing tests are in test 5. One of them, "a sale stock with no saved
-price", has nothing left to test. Found sound and unchanged: `decideTrade` is pure and can
+price", has nothing left to test: no sale's saved price is read. The buy's is, and a
+missing one waits.
+
+**After that table, the same evening:** the Orchestrator added step 3, "clearly room", so
+that a later claim with no sale does not always wait. The Planner checked each of its
+lines against `validateTradeAdd` and tightened two toward waiting. Slots: the Orchestrator
+asked for "a slot of its own" for each earlier claim; counting open any-price, any-category
+slots is simpler and safe against first-fit, which can give an earlier claim a different
+slot than the one meant for it. Equal stakes: it asked for "the same money or more"; "the
+same" holds in whatever order the earlier claims fill, and "or more" would need that order. Found sound and unchanged: `decideTrade` is pure and can
 be replayed; no loops; the order of the reasons against the live-buy block; the database
 part.

@@ -3261,16 +3261,23 @@ building anything, and don't reopen a rule without him.
         - How "can't tell" is judged: at the waiting stock's last saved price, 10% either
           way, and a stock with no saved price counts as "can't tell" (the Planner's).
           - Replaced the same evening, after a review found that guess could be wrong
-            (the claims plan, revision 10). No price is guessed now. A later claim goes
-            through while the first choice waits only when it leaves the manager's
-            slots, cash and holdings no worse: a swap that puts its stock where the sold
-            one was and, in a budget league, costs no more than its sale brings in. Any
-            other later claim waits, and so does every later claim with no sale.
-          - The Planner's reading of "If we can't tell, it waits", taken at its word.
-            **It waits more often than the line he said yes to** ("a backup waits only
-            when it competes with that first choice"): a later claim with no sale waits
-            even when there is room for both, because without the first choice's price
-            nothing can say there is. Not told to him when this was written.
+            (the claims plan, revision 10). A later claim goes through while the first
+            choice waits in two cases. One: it leaves the manager's slots, cash and
+            holdings no worse (a swap that puts its stock where the sold one was and, in
+            a budget league, costs no more than its sale brings in). Two, the
+            Orchestrator's addition: there is clearly room for the first choice as well.
+            "Clearly" means a free place and a slot that takes any price for each earlier
+            claim, the same money for each in an Equal stakes league, and in a budget
+            league cash for twice the earlier claims' last saved prices.
+          - Otherwise it waits: a slot with a price range, a budget nearer than twice the
+            saved prices, Equal stakes money that would differ for the first choice, a
+            stock with no saved price. These are "If we can't tell, it waits". "Twice"
+            is the Orchestrator's number. A stock that more than doubles from its saved
+            price can still find the cash gone.
+          - With the second case the rule matches the line he said yes to ("a backup
+            waits only when it competes with that first choice"), in the Orchestrator's
+            judgement and the Planner's. For a few minutes that evening the plan had
+            every later claim with no sale wait; that was the Planner's and is gone.
         - A later claim that would be refused at that moment (no slot, over budget) waits
           while an earlier claim of the same manager waits, and is not failed: the
           earlier claim's sale may free what it needs (the Planner's, from the same
