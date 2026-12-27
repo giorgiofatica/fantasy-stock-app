@@ -5,6 +5,10 @@ one of the things left before the hours switch. **Simulator only: the setting in
 stays `regular`.** No code is written here and nothing is approved by it; the switch is
 still Giorgio's.
 
+**Accepted by the Orchestrator, 2026-12-26** (at `53e86f81`), with its answers to section
+6, which are now written in. The Test Lead's order: the morning nightly, the last claims
+round (A to G), then this.
+
 Facts are from `origin/main` @ `98726e05`. The Planner read the files named and ran nothing.
 Times are Eastern, the market's clock.
 
@@ -99,8 +103,9 @@ the schedule in force), and the season goes on to a champion.
 | 5 | A league whose draft finished before the switch plays its first week after it. A draft on the Sunday after it |
 | 6 | Trades on Saturday are refused before and after the switch; one at Sunday 9:05 PM goes through |
 | 7 | The switch lands in the playoffs in one play |
-| 8 | **Unclean:** Friday's closing prices could not be saved before the switch (a planted break), and the week is saved and scored after it. See question 1 |
-| 9 | **Back:** on a later weekend the hours go back to `regular`. Claims placed on Saturday run on Monday at 9:30 AM, and the week opens then. See question 2 |
+| 8 | **Unclean:** Friday's closing prices could not be saved before the switch (a planted break). After it the jobs must write nothing for that week, and the run that refuses it must not end as a success. Then the hours are put back: the week closes on Friday 4:00 PM's prices and is scored. The play shows when, and whether the switch can then be made again |
+| 9 | **Back:** the hours go back to `regular`. Claims placed on Saturday run on Monday at 9:30 AM, and the week opens then. Played once, on its own and as the recovery of line 8 |
+| 10 | Friday's closing prices were saved before the switch and the week was not yet scored. It is scored after the switch, from those prices |
 
 For this the simulator's own answers have to follow the hours in force at each moment, not
 the hours the run began with.
@@ -138,14 +143,19 @@ force". What changes is the right answer at a given moment.
 to W9, S1 to S5, J1, J4, J6, P1 to P4. They still have to be checked on the 23-hour day:
 done (section 4) asks for every rule.
 
-**Rubric text the Planner owes, handed to the Test Lead with the checks:**
+**Rubric text, written:** `planner/rubric-23h-notes-1226` @ `ce8c8b92` (local; the Test
+Lead merges it with the checks, never as its own pull request). Three notes:
 
-- **C6's note says a claim whose run did not happen "is not ruled". That is out of date.**
-  It moves to the next opening by itself (the claims plan, sections 9 and 10; the plan
-  approved 2026-11-23, live since 2026-12-09). No path writes `missed_run`. The note is
-  corrected before play 5.
-- A note under O6 with the shut stretches of the table above.
-- A note for the switch, once question 1 is answered.
+- **C6.** Its note said a claim whose run did not happen "is not ruled". That was out of
+  date: it moves to the next opening by itself (the claims plan, sections 9 and 10; the
+  plan approved 2026-11-23, live since 2026-12-09). No path writes `missed_run`.
+- **O6 and C1.** The shut stretches of the table above, and that a trade between 8:00 and
+  9:00 PM is refused for the hours even when the stock has a fresh quote.
+- **A change of hours with a season running.** Each week is judged on the hours it was
+  traded on; a week caught unsaved is refused and that is right; J3 judges the recovery.
+
+Owed later: a rule and a check for the day the Claims report lists a fill under (question
+5), once that server change is on main.
 
 ## 3. What the made-up price supplier does at night
 
@@ -194,8 +204,8 @@ a report must not give its share of waiting stocks as a forecast.
    league, is a problem, as the nightly already counts it.
 3. No rule is broken and the list of known failures is still empty. A failure is fixed in
    the app and the play is run again. No rule is loosened to make a run pass.
-4. Every "not judged" and "not played" line in the reports is one that section 6 or 7
-   names. Any other is a finding.
+4. Every "not judged" and "not played" line in the reports is one that section 6 or 7,
+   or a note in the rubric, names. Any other is a finding.
 5. On the same commit the nightly's 21 plays on today's hours still pass.
 6. Each new check is shown to fail on broken data, as the smoke set does for the others:
    the switch, the night outage, the claims job that did not fire.
@@ -224,36 +234,48 @@ real supplier behaves that way: the measuring runs stay open (price spec, sectio
   once, so no time passes inside a run. What a real hang adds is a run that meets its own
   time limit, or a minute's pass still going when the next one starts. That is the same on
   today's hours, and it needs the clock to move inside a request, which is a change to the
-  simulator's engine. The Planner's recommendation: its own piece of work, judged by J1, J2
-  and C2 under both hours.
+  simulator's engine. Its own piece of work, after this season, judged by J1, J2 and C2
+  under both hours (agreed by the Orchestrator).
 
-## 6. Open questions, for the Orchestrator
+## 6. The five questions, as answered by the Orchestrator (2026-12-26)
 
-None goes to Giorgio from the Planner.
+None went to Giorgio.
 
-1. **A week traded on today's hours and saved or scored after the switch: which prices
-   end it?** No ruling names this case. The Planner's reading, from "the scoring window and
-   the trading window are the same window, always" (2026-12-02): that week ends at Friday
-   4:00 PM, the hours it was traded on, and a price from 7:59 PM would score four hours
-   nobody could trade. What the app does was not read. Recommended whatever the answer:
-   the switch's checklist gains one line, "no finished week is unscored", checked by a
-   query before the statement. Until this is answered, situation 1f.8 is played and that
-   week is reported as not judged.
-2. **Is going back to `regular` played?** The Planner's recommendation: yes, once. Going
-   back is what would be done if something breaks after the switch, and the switch spec
-   tests a claim through it in both directions.
-3. **Does a 23-hour part join the nightly now?** Recommended: a small one (a season, a
-   claims week that waits, one calendar season), so the hours do not rot before the switch.
-   After the switch the nightly plays the hours production is on.
-4. **The hanging request:** agree it is its own piece, and say when.
-5. **The Claims report's day.** No rule checks which day a fill is listed under, and on
-   the 23-hour day it is Sunday (ruled 2026-12-05). The server change is built and held
-   until after the push of 2026-12-29. Add a rule and a check once it is on main?
+1. **A week traded on today's hours and saved or scored after the switch ends at Friday
+   4:00 PM, the hours it was traded on.** The Planner's reading, agreed by the
+   Orchestrator, from "the scoring window and the trading window are the same window,
+   always" (2026-12-02). It is in the rules (Trading, "A week is scored on the hours it
+   was traded on").
+   - What the app does, read by both on main `98726e05`: a week with saved rows has its
+     window stored with its games. When the hours in force give another window, the
+     week-start and week-end jobs write nothing for it and say a person must decide
+     (`_shared/week-select.ts`, `storedWindowStale`). So that week is never scored on the
+     wrong hours. It stays unscored until the hours are put back.
+   - The switch's checklist has one more line: no finished week is unscored, checked by a
+     query before the statement (in, by the Orchestrator's account).
+   - Putting the hours back is the recovery, and situation 1f.8 proves it. The Planner's
+     reading of the job times, not seen in a run: it is not the same weekend. After a
+     Saturday switch the next week-end firing on today's hours is Monday's repair run,
+     and the next scoring firing is Friday's, unless a person runs the two jobs. The play
+     reports what it finds.
+   - **Accepted, not fixed** (the Planner's ruling): a week with no saved row and no
+     scored game is moved to the new hours and closed on them
+     (`snapshot-week-end/index.ts`, the exception to the stale-window refusal). That is
+     the wrong close by the reading above. It needs the switch to land on an unscored
+     week, which the checklist line prevents. Not played (section 7).
+2. **Going back to `regular` is played, once.** It is also the recovery above.
+3. **A small 23-hour part joins the nightly once the full set has passed.** Each half of
+   the nightly stays well inside its 45-minute limit.
+4. **The hanging request is its own piece, after this season.** It does not hold the
+   switch unless the season shows a reason.
+5. **The Claims report's day gets a rule and a check** once the server change is on main,
+   after the push of 2026-12-29, in its own pull request.
 
 ## 7. Not in this scope
 
 - A switch made while a window is open under either set of hours. No function refuses it
   (the switch is kept light, 2026-12-02); the checklist is what prevents it.
+- A switch that lands on a week with no saved row and no scored game (question 1).
 - A stock with no trade in a whole week, or one that stops trading. The first keeps its
   matchup pending; neither has a ruling beyond the bought-out case, and the plan is owed.
 - Many leagues at once on the long day (the edge-read cap), and random seasons.

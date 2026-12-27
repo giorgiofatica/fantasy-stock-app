@@ -2475,6 +2475,33 @@ building anything, and don't reopen a rule without him.
     - How the rule is kept, and it is the Planner's design: scoring has no setting of its
       own. The week's start and end are taken from the same window the trade gate reads, so
       the two cannot be set apart; a test fails if they ever differ.
+  - **A week is scored on the hours it was traded on, and the switch waits for every
+    finished week to be scored** (the Planner's reading, 2026-12-26, agreed by the
+    Orchestrator; not his words, and not put to him). It follows from "the scoring window
+    and the trading window are the same window, always", above. A week traded on today's
+    hours ends at Friday 4:00 PM, whenever it is saved or scored: a price from 7:59 PM
+    would score four hours in which nobody could trade.
+    - What the app does, read by the Planner on main `98726e05`. Once a week has saved
+      rows, its window is stored with its games. If the hours in force then give another
+      window, the week-start and week-end jobs write nothing for that week and say a
+      person must decide (`_shared/week-select.ts`, `storedWindowStale`). So a week caught
+      unsaved by the switch is never scored on the wrong hours. It stays unscored.
+    - So the switch's checklist has one more line: no finished week is unscored, checked
+      by a query before the statement (added by the Orchestrator, by its account). If one
+      is, the switch waits for it.
+    - If it happens anyway, putting the hours back lets the ordinary jobs close and score
+      that week. By the job times this is not the same weekend: the close is written at
+      Monday's repair run and the week is scored at the next scoring run, unless a person
+      runs the two jobs. Not seen in a run; the simulator's switch play is to show it
+      (`plans/2026-12-26-simulated-season-on-the-23-hour-hours-scope.md`).
+    - **Accepted, not fixed:** a week with no saved row at all and no scored game (every
+      holding bought in the week, or a week whose start never ran) is moved to the new
+      hours and closed on them (`snapshot-week-end/index.ts`). By the reading above that
+      is the wrong close. It needs the switch to land on an unscored week, which the
+      checklist line prevents.
+    - A week whose closing prices were saved before the switch and which is scored after
+      it is expected to score as usual, from those prices. Not traced in the code; the
+      simulator plays it.
   - **Prices in the added hours: start on what we have (A)** (2026-12-03; typed in the
     Planner's chat: "A"). He was shown what three read-only measuring runs found on the
     present supplier's free plan (run by him on 2026-12-02 and 03, just after the close,
