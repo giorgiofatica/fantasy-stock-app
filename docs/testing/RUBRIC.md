@@ -339,7 +339,10 @@ League lifecycle, "League size").
     a success (J2). For J5 and J6 the change itself is the planted fault.
   - It clears when the hours are put back. From then J3 judges it: the closing prices,
     those of the week's own hours, are written within two firings of the week-end job, and
-    the week is scored within two firings of the scoring job. "Never a week late" (W3) is
+    the week is scored within two firings of the scoring job. Put back before Sunday
+    14:35Z, that is the weekend repair run and Sunday's 15:00Z scoring run, and W3 is
+    judged as written: the week is not a week late. Put back after Sunday's jobs, the week
+    waits for Monday's repair run and Friday's scoring. Only then is "never a week late"
     not judged for that one week, and the report says how late it was scored.
   - Not played, so not judged: a week with no saved row at all and no scored game when
     the hours change. The app moves that week to the new hours and closes it on them.
