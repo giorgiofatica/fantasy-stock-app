@@ -103,7 +103,7 @@ the schedule in force), and the season goes on to a champion.
 | 5 | A league whose draft finished before the switch plays its first week after it. A draft on the Sunday after it |
 | 6 | Trades on Saturday are refused before and after the switch; one at Sunday 9:05 PM goes through |
 | 7 | The switch lands in the playoffs in one play |
-| 8 | **Unclean:** Friday's closing prices could not be saved before the switch (a planted break). After it the jobs must write nothing for that week, and the run that refuses it must not end as a success. Then the hours are put back: the week closes on Friday 4:00 PM's prices and is scored. The play shows when, and whether the switch can then be made again |
+| 8 | **Unclean:** Friday's closing prices could not be saved before the switch (a planted break). After it the jobs must write nothing for that week, and the run that refuses it must not end as a success. Then the hours are put back before Sunday 14:35Z: the week is closed by that morning's repair run on Friday 4:00 PM's prices and scored at 15:00Z, and the switch is made again that evening. The planted break has to outlast Saturday's 14:35Z repair run, or the week heals before the switch and nothing unclean is played |
 | 9 | **Back:** the hours go back to `regular`. Claims placed on Saturday run on Monday at 9:30 AM, and the week opens then. Played once, on its own and as the recovery of line 8 |
 | 10 | Friday's closing prices were saved before the switch and the week was not yet scored. It is scored after the switch, from those prices |
 
@@ -253,11 +253,16 @@ None went to Giorgio.
      wrong hours. It stays unscored until the hours are put back.
    - The switch's checklist has one more line: no finished week is unscored, checked by a
      query before the statement (in, by the Orchestrator's account).
-   - Putting the hours back is the recovery, and situation 1f.8 proves it. The Planner's
-     reading of the job times, not seen in a run: it is not the same weekend. After a
-     Saturday switch the next week-end firing on today's hours is Monday's repair run,
-     and the next scoring firing is Friday's, unless a person runs the two jobs. The play
-     reports what it finds.
+   - Putting the hours back is the recovery, and situation 1f.8 proves it. Put back
+     before Sunday 14:35Z, the week is closed by the weekend repair run
+     (`snapshot-week-end-heal-weekend`, Saturday and Sunday 14:35Z) and scored at Sunday
+     15:00Z (`process-weekly-matchups-heal-sun`), about eleven hours before the 9:00 PM
+     opening, and the switch can be made again that evening. Put back after Sunday's
+     jobs, it waits for Monday 15:30Z and Friday's scoring. Both jobs are from
+     `20270101000000_week_end_second_chances.sql`; this is from the migration's text and
+     no run was seen. By their names the simulator fires them (`WEEK_JOBS`). A first
+     version of this line said "not the same weekend": the Planner had read only
+     `20261231000000`, and the Orchestrator corrected it.
    - **Accepted, not fixed** (the Planner's ruling): a week with no saved row and no
      scored game is moved to the new hours and closed on them
      (`snapshot-week-end/index.ts`, the exception to the stale-window refusal). That is

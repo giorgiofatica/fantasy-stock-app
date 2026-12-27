@@ -2490,9 +2490,11 @@ building anything, and don't reopen a rule without him.
       by a query before the statement (added by the Orchestrator, by its account). If one
       is, the switch waits for it.
     - If it happens anyway, putting the hours back lets the ordinary jobs close and score
-      that week. By the job times this is not the same weekend: the close is written at
-      Monday's repair run and the week is scored at the next scoring run, unless a person
-      runs the two jobs. Not seen in a run; the simulator's switch play is to show it
+      that week. Put back before Sunday 14:35Z, it is closed by that morning's repair run
+      and scored at 15:00Z the same Sunday, and the switch can be made again that evening
+      (the two weekend jobs of `20270101000000_week_end_second_chances.sql`). Put back
+      later, it waits for Monday's repair run and Friday's scoring. From the migration's
+      text, not seen in a run; the simulator's switch play is to show it
       (`plans/2026-12-26-simulated-season-on-the-23-hour-hours-scope.md`).
     - **Accepted, not fixed:** a week with no saved row at all and no scored game (every
       holding bought in the week, or a week whose start never ran) is moved to the new
