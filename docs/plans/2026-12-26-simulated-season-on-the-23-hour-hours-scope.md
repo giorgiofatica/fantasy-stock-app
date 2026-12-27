@@ -103,12 +103,18 @@ the schedule in force), and the season goes on to a champion.
 | 5 | A league whose draft finished before the switch plays its first week after it. A draft on the Sunday after it |
 | 6 | Trades on Saturday are refused before and after the switch; one at Sunday 9:05 PM goes through |
 | 7 | The switch lands in the playoffs in one play |
-| 8 | **Unclean:** Friday's closing prices could not be saved before the switch (a planted break). After it the jobs must write nothing for that week, and the run that refuses it must not end as a success. Then the hours are put back before Sunday 14:35Z: the week is closed by that morning's repair run on Friday 4:00 PM's prices and scored at 15:00Z, and the switch is made again that evening. The planted break has to outlast Saturday's 14:35Z repair run, or the week heals before the switch and nothing unclean is played |
+| 8 | **Unclean:** Friday's closing prices could not be saved before the switch (a planted break over Friday's closing runs and their retries, the last at Saturday 01:25Z). For this one play the switch is at Saturday 8:00 AM Eastern, so that Saturday's 14:35Z closing run and 15:00Z scoring run meet the week on the longer hours. Both must write nothing for it, and neither may end as a success. Then the hours are put back before Sunday 14:35Z: the week is closed by that morning's repair run on Friday 4:00 PM's prices and scored at 15:00Z, and the switch is made again that evening |
 | 9 | **Back:** the hours go back to `regular`. Claims placed on Saturday run on Monday at 9:30 AM, and the week opens then. Played once, on its own and as the recovery of line 8 |
 | 10 | Friday's closing prices were saved before the switch and the week was not yet scored. It is scored after the switch, from those prices |
 
 For this the simulator's own answers have to follow the hours in force at each moment, not
 the hours the run began with.
+
+**Why 8:00 AM for the unclean play** (the Test Lead's finding, 2026-12-27, from every
+`cron.schedule` in the migrations). After a noon switch no closing or scoring job fires
+until Sunday 14:35Z, so with the hours put back before then nothing would ever meet the
+caught week on the longer hours, and the refusal would pass without being played. The
+clean switches stay at noon.
 
 **The plays.**
 
