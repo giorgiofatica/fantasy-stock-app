@@ -46,7 +46,7 @@ const cents = (n: number) => Math.round(n * 100);
 const usd = (n: number) => `$${n.toFixed(2)}`;
 /** Shares are stored to six decimals. */
 const SHARE = 1e-6;
-const NO_PRICE = ['no_price', 'no_live_price'];
+export const NO_PRICE = ['no_price', 'no_live_price'];
 
 export async function readLedger(w: World, leagueId: string): Promise<Ledger> {
   const q = async <T>(sql: string) => (await w.sqlOwner.query<T>(sql, [leagueId])).rows;
@@ -89,6 +89,16 @@ export function tradeCalls(w: World, leagueId: string): TradeCall[] {
 }
 
 export function checkTrading(r: Rubric, L: Ledger, calls: TradeCall[], tape: Tape) {
+  /** Is the refusal another rule's, and true of this trade then? It may come before the missing price (O4). */
+  const otherRule = (c: TradeCall) => {
+    // the league's hold and a manager's own waiting claim: claim_checks.ts checkBlocks holds these two to their moment
+    if (c.reason === 'claims_processing' || c.reason === 'claim_locked') return true;
+    const has = new Map<string, string>(), sells = c.action === 'swap' ? c.sellSymbol : c.action === 'sell' ? c.symbol : undefined;
+    for (const e of L.rows) if (e.t < c.at) { if (e.kind === 'sell') has.delete(e.symbol); else has.set(e.symbol, e.user); }
+    if (c.reason === 'not_owned') return !!sells && has.get(sells) !== c.user;
+    if (c.reason === 'symbol_owned') return c.action !== 'sell' && has.has(c.symbol);
+    return c.reason === 'roster_full' && c.action === 'buy' && [...has.values()].filter((u) => u === c.user).length >= rosterCap(L);
+  };
   const league = L.leagueId;
   /** user -> stock -> shares and the slot it sits in */
   const held = new Map<string, Map<string, { qty: number; slot: string | null }>>();
@@ -182,7 +192,7 @@ export function checkTrading(r: Rubric, L: Ledger, calls: TradeCall[], tape: Tap
     if (!without.length) continue;
     // `no_price` is the answer under today's hours, `no_live_price` the one under any others.
     r.examined('O4');
-    if (c.ok || !NO_PRICE.includes(c.reason ?? '')) {
+    if (c.ok || !(NO_PRICE.includes(c.reason ?? '') || otherRule(c))) {
       r.fail({ rule: 'O4', league, user: c.user, at: c.at, what: `A manager asked to ${label} while ${without.join(' and ')} had no price.`, expected: 'refused: the stock has no live price', found: answer });
     }
   }

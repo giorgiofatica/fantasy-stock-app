@@ -100,6 +100,13 @@ export class World {
   rpcCalls: Array<{ fn: string; at: number; user: string; req: Record<string, unknown>; res?: unknown }> = [];
   /** Every answer a manager's own client was given (its first 4,000 characters). */
   replies: Array<{ at: number; user: string; what: string; body: string }> = [];
+  /** Stocks that have left the list of those that can be bought, and when. */
+  readonly offList = new Map<string, number>();
+  /** As the nightly refresh of the stock list would: this stock no longer qualifies. */
+  async leaveList(symbol: string) {
+    await this.sqlOwner.query(`update symbols set is_draftable = false where symbol = $1`, [symbol]);
+    this.offList.set(symbol, clock.now());
+  }
   /** Leagues a scenario sets up so that their draft cannot start, and why (D1). */
   cannotStart = new Map<string, string>();
   /** Database requests of the server's own that fail for a while (prices have theirs: `prices.faults`). */
@@ -188,17 +195,22 @@ export class World {
             from public.trading_window_status(now()) t where t.status = 'closed' and exists (select 1 from claims where status = 'pending')`)).rows[0];
         return r?.t ? Number(r.t) : null;
       },
-      deliver: async (url, headers, body) => {
-        const hits = w.faultHits;
+      deliver: async (url, headers, body, no) => {
+        const hits = w.faultHits, fn = /\/functions\/v1\/([\w-]+)/.exec(url)?.[1] ?? '';
+        // two runs of the claims job can share a minute: what each wrote, and what each asked for, tells them apart
+        const last = async () => Number((await w.sqlOwner.query<{ n: string }>(`select coalesce(max(id), 0)::text n from sim_audit_claims`)).rows[0].n);
+        const from = fn === 'claims-run' ? await last() : null;
+        w.prices.during({ no, fn });
         const res = await fetch(url.replace(/^https:\/\/[^/]+/, SUPABASE_URL), {
           method: 'POST', headers: { 'content-type': 'application/json', ...headers }, body: JSON.stringify(body ?? {}),
         });
         let b: unknown = null; try { b = await res.json(); } catch { /* none */ }
         await w.rest.idle(); // work a handler left running after it answered finishes before the next step
-        return { status: res.status, body: b, faulted: w.faultHits > hits };
+        w.prices.during(null);
+        return { status: res.status, body: b, faulted: w.faultHits > hits, wrote: from === null ? undefined : [from, await last()] };
       },
       onRun: (r) => w.log.job(r),
-      after: async (r) => { for (const f of w.afterJob) await f(r); },
+      after: async (r) => { await w.savePrices(); for (const f of w.afterJob) await f(r); },
     });
     return w;
   }
@@ -250,6 +262,24 @@ export class World {
                values ($1, $2, 'NASDAQ', false, true, true, $3, now(), now(), $4) on conflict (symbol) do nothing`,
         [s, `Sim ${s} Inc`, this.prices.priceAt(s, clock.now()), marketCap(this.opts.seed, s)]);
     }
+    this.pricesSaved = this.prices.lastClosedDay(clock.now());
+    this.prices.noteSaved(new Map(SYMBOLS.map((s) => [s, this.prices.priceAt(s, clock.now())])));
+  }
+  /** The trading day whose close the saved prices are, or are newer than. */
+  private pricesSaved: string | null = null;
+  /**
+   * The saved prices (`symbols.last_price`), once each trading day: the last `iex` trade, at the first job after the
+   * regular close. It stands in for enrich-symbols, which the simulator does not run: that job goes round all the
+   * stocks in about two trading days and, like this, writes the price without stamping `last_price_at`.
+   */
+  async savePrices() {
+    const now = clock.now(), day = this.prices.lastClosedDay(now);
+    if (this.pricesSaved === null || day <= this.pricesSaved) return;
+    this.pricesSaved = day;
+    const known = SYMBOLS.filter((s) => this.prices.hasPrice(s, now)); // one without a price keeps its last one
+    this.prices.noteSaved(new Map(known.map((s) => [s, this.prices.lastTrade(s, now).p])));
+    await this.sqlOwner.query(`update symbols s set last_price = x.p, enriched_at = now() from unnest($1::text[], $2::numeric[]) x(s, p) where s.symbol = x.s`,
+      [known, known.map((s) => this.prices.lastTrade(s, now).p)]);
   }
 
   /** Create a signed-up manager (auth.users + profile), as sign-up leaves them. */

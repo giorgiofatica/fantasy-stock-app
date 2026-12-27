@@ -201,8 +201,9 @@ export async function playClaims(w: World): Promise<ClaimFacts> {
   for (const l of leagues) {
     const [front, , third] = await line(l), a = await allows(l, at('2027-01-04'));
     await claim(l, front, a.free[0], a.of(front).stocks[0], 'refused', 'claim while open');
-    // trading in a league waits until its claims are done
-    await act('trade while claims run', `${name(third)} tries to sell while the claims are being processed (${l.name})`, 'refused', trade(third, l, { action: 'sell', symbol: a.of(third).stocks[2] }));
+    // trading in a league waits until its claims are done. At night they are done in the opening minute, and only a stock without a price, or one that pays for a claim still waiting, is kept
+    const mine = a.of(third).stocks[2], kept = !extended || !w.prices.live(mine, clock.now()) || (await w.sqlOwner.query(`select 1 from claims where league_id = $1 and user_id::text = $2 and sell_symbol = $3 and status = 'pending'`, [l.id, third, mine])).rows.length > 0;
+    await act('trade while claims run', `${name(third)} tries to sell ${extended ? 'seconds after the opening' : 'while the claims are being processed'} (${l.name})`, kept ? 'refused' : 'ok', trade(third, l, { action: 'sell', symbol: mine }));
   }
   await until('2027-01-04T14:36:00Z');
   for (const l of leagues) await settled(l, 'Monday');
@@ -278,7 +279,8 @@ export async function playClaims(w: World): Promise<ClaimFacts> {
   for (const l of leagues) await settled(l, 'Thursday');
   for (const [id, s] of secondClaims) {
     const c = (await w.sqlOwner.query<{ reason: string }>(`select reason from claims where league_id = $1 and symbol = $2 and run_date = '2027-01-07'`, [id, s])).rows[0];
-    if (c?.reason !== 'roster_full') facts.missing.push(`a second claim on one free place that found the roster full (${s}: ${c?.reason ?? 'no claim'})`);
+    // (at night the first may still be waiting, and then the budget can be the reason too: C6 judges which was true)
+    if (c?.reason !== 'roster_full' && !(extended && c?.reason === 'over_budget')) facts.missing.push(`a second claim on one free place that found the roster full (${s}: ${c?.reason ?? 'no claim'})`);
   }
 
   // ── Saturday 1:00 PM ET: week 1 is scored, the order starts over from the standings ─────────────

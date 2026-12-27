@@ -2,22 +2,22 @@
   "_comment": "GENERATED — do not hand-edit. Run node scripts/gen-architecture.mjs.",
   "schemaVersion": 1,
   "generated": {
-    "commit": "3658708dc418b2d707f63ced191334d1643bef0a",
-    "commitShort": "3658708d",
+    "commit": "e19fcea6669b43b46011f39901a16f26dc361d46",
+    "commitShort": "e19fcea6",
     "commitMeaning": "The source state this map describes. The map is committed on top of it, so this is the PARENT of the commit containing this file.",
-    "branch": "feat/claims-report-day",
+    "branch": "fix/claims-notice-clears",
     "dirty": false,
     "dirtyPaths": [],
-    "timestamp": "2026-12-26T07:29:01Z",
-    "sourceHash": "sha256:31c1d6df73f4ed395274e605a62228af70819e6dc5bd0aa7e256097f2ef60d76",
+    "timestamp": "2026-12-26T20:03:26Z",
+    "sourceHash": "sha256:927ec530561ad60f334df6938709d9a42a9493284506384ced6f6f73bef9e021",
     "command": "node scripts/gen-architecture.mjs",
     "generatorVersion": 1
   },
   "dbSnapshot": {
     "present": true,
     "capturedAt": "2026-12-26T01:14:47Z",
-    "ageHours": 6.2,
-    "ageDays": 0.3,
+    "ageHours": 18.8,
+    "ageDays": 0.8,
     "staleAfterDays": 14,
     "stale": false,
     "hash": "sha256:37480bcbfb6586d6d1a47bc8ebb1d03402e7592ce3f88532289900c90ccedb16",
@@ -7844,11 +7844,10 @@
       "declared": {
         "definedIn": [
           "supabase/migrations/20261212300000_claims_order.sql:870",
-          "supabase/migrations/20261212500000_claims_order_fixes.sql:418",
-          "supabase/migrations/20270104000000_claims_report_fill_day.sql:45"
+          "supabase/migrations/20261212500000_claims_order_fixes.sql:418"
         ],
-        "latestDefinition": "supabase/migrations/20270104000000_claims_report_fill_day.sql",
-        "redefinitions": 3
+        "latestDefinition": "supabase/migrations/20261212500000_claims_order_fixes.sql",
+        "redefinitions": 2
       },
       "drift": [],
       "annotation": null,
@@ -7858,8 +7857,8 @@
       "sublabel": "SECURITY DEFINER · authenticated",
       "kind": "pg-function",
       "source": {
-        "path": "supabase/migrations/20270104000000_claims_report_fill_day.sql",
-        "line": 45
+        "path": "supabase/migrations/20261212500000_claims_order_fixes.sql",
+        "line": 418
       }
     },
     {
@@ -7894,11 +7893,10 @@
       "declared": {
         "definedIn": [
           "supabase/migrations/20261212500000_claims_order_fixes.sql:63",
-          "supabase/migrations/20261221500000_hours_app_reads.sql:38",
-          "supabase/migrations/20270104000000_claims_report_fill_day.sql:28"
+          "supabase/migrations/20261221500000_hours_app_reads.sql:38"
         ],
-        "latestDefinition": "supabase/migrations/20270104000000_claims_report_fill_day.sql",
-        "redefinitions": 3
+        "latestDefinition": "supabase/migrations/20261221500000_hours_app_reads.sql",
+        "redefinitions": 2
       },
       "drift": [],
       "annotation": null,
@@ -7908,8 +7906,8 @@
       "sublabel": "SECURITY DEFINER · authenticated",
       "kind": "pg-function",
       "source": {
-        "path": "supabase/migrations/20270104000000_claims_report_fill_day.sql",
-        "line": 28
+        "path": "supabase/migrations/20261221500000_hours_app_reads.sql",
+        "line": 38
       }
     },
     {
@@ -25857,8 +25855,7 @@
       "derivedFrom": "sql-body",
       "callSites": [
         "supabase/migrations/20261212500000_claims_order_fixes.sql:66",
-        "supabase/migrations/20261221500000_hours_app_reads.sql:41",
-        "supabase/migrations/20270104000000_claims_report_fill_day.sql:31"
+        "supabase/migrations/20261221500000_hours_app_reads.sql:41"
       ]
     },
     {
@@ -25872,8 +25869,7 @@
       "derivedFrom": "sql-body",
       "callSites": [
         "supabase/migrations/20261212300000_claims_order.sql:876",
-        "supabase/migrations/20261212500000_claims_order_fixes.sql:424",
-        "supabase/migrations/20270104000000_claims_report_fill_day.sql:51"
+        "supabase/migrations/20261212500000_claims_order_fixes.sql:424"
       ]
     },
     {
@@ -25889,9 +25885,7 @@
         "supabase/migrations/20261212300000_claims_order.sql:877",
         "supabase/migrations/20261212300000_claims_order.sql:878",
         "supabase/migrations/20261212500000_claims_order_fixes.sql:425",
-        "supabase/migrations/20261212500000_claims_order_fixes.sql:426",
-        "supabase/migrations/20270104000000_claims_report_fill_day.sql:52",
-        "supabase/migrations/20270104000000_claims_report_fill_day.sql:53"
+        "supabase/migrations/20261212500000_claims_order_fixes.sql:426"
       ]
     },
     {
@@ -31962,7 +31956,7 @@
         "price_min, price_max, category_id"
       ],
       "callSites": [
-        "apps/mobile/lib/claims/useClaims.ts:67"
+        "apps/mobile/lib/claims/useClaims.ts:69"
       ],
       "via": [
         "readSlotRules"
@@ -31980,7 +31974,7 @@
         "user_id, position"
       ],
       "callSites": [
-        "apps/mobile/lib/claims/useClaims.ts:89"
+        "apps/mobile/lib/claims/useClaims.ts:95"
       ],
       "via": [
         "readWaiverOrder"
@@ -35206,7 +35200,7 @@
           "detail": "Pure coverage gate (hermetic tests in close.test.ts). Per-participant completeness replaced the old existence-only alreadyProcessed skip, so a partial week-end write is healed on retry instead of read as done. Deliberately NOT symmetrical with week-start/plan.ts: week-end has two write paths (close an existing Monday row; insert a mid-week buy), so \"missing\" has two kinds.",
           "files": [
             "supabase/functions/snapshot-week-end/index.ts:4",
-            "supabase/functions/snapshot-week-end/close.ts:131"
+            "supabase/functions/snapshot-week-end/close.ts:132"
           ]
         },
         {
@@ -35222,8 +35216,8 @@
           "edge": "e.fn.snapshot-week-end->tbl.week_snapshots#upsert",
           "detail": "Mid-week purchases: positions with no week-start row get one here, carrying a real weighted-average entry price and entered_mid_week = true, upserted on the (league, user, week, symbol) key. This insert had NEVER succeeded before 2026-07-27 — it wrote week_start_price: null against a NOT NULL column, so every mid-week position was silently dropped from scoring. The flag is what stops the row being double-counted as a Monday holding.",
           "files": [
-            "supabase/functions/snapshot-week-end/close.ts:107",
-            "supabase/functions/snapshot-week-end/close.ts:165",
+            "supabase/functions/snapshot-week-end/close.ts:108",
+            "supabase/functions/snapshot-week-end/close.ts:166",
             "supabase/functions/snapshot-week-end/index.ts:701"
           ]
         },
@@ -37599,8 +37593,8 @@
       "apps/mobile/lib/claims/claimsApi.ts:26 -> claims.select",
       "apps/mobile/lib/claims/claimsApi.ts:32 -> waiver_order.select",
       "apps/mobile/lib/claims/claimsApi.ts:39 -> league_draft_slots.select",
-      "apps/mobile/lib/claims/useClaims.ts:67 -> league_draft_slots.select (via readSlotRules)",
-      "apps/mobile/lib/claims/useClaims.ts:89 -> waiver_order.select (via readWaiverOrder)",
+      "apps/mobile/lib/claims/useClaims.ts:69 -> league_draft_slots.select (via readSlotRules)",
+      "apps/mobile/lib/claims/useClaims.ts:95 -> waiver_order.select (via readWaiverOrder)",
       "apps/mobile/lib/game/seamCalls.ts:152 -> leagues.update",
       "apps/mobile/lib/game/seamCalls.ts:186 -> leagues.insert",
       "apps/mobile/lib/game/seamCalls.ts:192 -> league_members.insert",
@@ -38093,8 +38087,7 @@
       "20270101000000_week_end_second_chances.sql 71034f1e6a590d79",
       "20270102000000_standard_crest_navy.sql 2c8d9e6bd8e78c63",
       "20270103000000_claims_wait_at_open.sql c820eb44abb023c4",
-      "20270103000001_schedule_claims_run_waiting.sql a9699415032e9991",
-      "20270104000000_claims_report_fill_day.sql 9f7bc8614512ca5f"
+      "20270103000001_schedule_claims_run_waiting.sql a9699415032e9991"
     ],
     "config": [
       "claims-run=false",

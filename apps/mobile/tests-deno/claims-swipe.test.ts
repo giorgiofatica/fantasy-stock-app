@@ -97,7 +97,7 @@ Deno.test('a delete that raced the run is refused: the row comes back and the pa
   await store.load('L');
   assertEquals(afterDelete(await store.cancel('L', 'A')), 'restore');
   assertEquals(listed(store), '1A,2B,3C');
-  assertEquals(store.peek('L').notice, CLAIM_COPY.claimsProcessing);
+  assertEquals(store.peek('L').notice, CLAIM_COPY.claimsLocked);
 });
 
 Deno.test('a Postgres error (supabase-js resolves it, never throws) or a dropped connection also brings the row back, with the line', async () => {
@@ -187,4 +187,20 @@ Deno.test('ClaimsList reads the lockedrow seam knob only through the seam export
   const code = SOURCES['components/stocks/ClaimsList.tsx'].replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '');
   assert(code.includes('SEAM_CLAIM_LOCKED_ROW'));
   assert(!code.includes('process.env'), 'no env read in the screen');
+});
+
+Deno.test('a refusal is cleared once Claims is left: the list stays, and a list without one is not touched', async () => {
+  const store = createClaimsStore(io(() => Promise.resolve({ data: { ok: false, reason: 'claim_locked' }, error: null })));
+  await store.load('L');
+  await store.cancel('L', 'A');
+  const before = store.peek('L');
+  assert(before.notice);
+  let told = 0;
+  store.subscribe(() => told++);
+  store.clearNotice('L');
+  assertEquals(store.peek('L'), { ...before, notice: null });
+  store.clearNotice('L');
+  assertEquals(told, 1);
+  // Called by the list's own focus cleanup, which runs on the switch to another view and on another tab.
+  assert(/useFocusEffect\(\s*useCallback\(\(\) => \(\) => \{\s*if \(leagueId\) claimsStore\.clearNotice\(leagueId\);/.test(SOURCES['components/stocks/ClaimsList.tsx']));
 });

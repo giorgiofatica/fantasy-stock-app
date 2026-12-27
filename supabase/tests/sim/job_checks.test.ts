@@ -1,5 +1,5 @@
 import { assertEquals } from 'jsr:@std/assert';
-import { type JobGame, type JobLeague, JobTape, notJudged, undoneClaims, undoneScoring, undoneWeekEnd, undoneWeekStart } from './job_checks.ts';
+import { type JobGame, type JobLeague, JobTape, notJudged, undoneScoring, undoneWeekEnd, undoneWeekStart } from './job_checks.ts';
 import { keepsStatus, Rubric } from './rubric_checks.ts';
 import type { JobRun } from './scheduler.ts';
 import type { World } from './world.ts';
@@ -11,7 +11,7 @@ const game = (week: number, x: Partial<JobGame> = {}): JobGame => ({
   week, playoff: false, round: null, t1: 'user-aaaa', t2: 'user-bbbb', scored: false, winner: null,
   start: at('2027-01-04T00:00:00Z') + (week - 1) * 7 * 86_400_000, end: at('2027-01-08T21:00:00Z') + (week - 1) * 7 * 86_400_000, ...x,
 });
-const league = (x: Partial<JobLeague> = {}): JobLeague => ({ id: 'L', status: 'active', week: 1, playoffTeams: 2, games: [game(1), game(2)], rows: [], trades: [], claims: [],
+const league = (x: Partial<JobLeague> = {}): JobLeague => ({ id: 'L', status: 'active', week: 1, playoffTeams: 2, games: [game(1), game(2)], rows: [], trades: [],
   // the standings hold every scored result, unless a test says otherwise
   results: Object.fromEntries(['aaaa', 'bbbb', 'cccc', 'dddd'].map((u) => [`user-${u}`, (x.games ?? []).filter((g) => g.scored && !g.playoff && [g.t1, g.t2].includes(`user-${u}`)).length])), ...x });
 const FRIDAY = at('2027-01-08T21:15:00Z'), MONDAY = at('2027-01-04T14:35:00Z');
@@ -66,16 +66,37 @@ Deno.test('J2 week-end: a stock held at the close needs its price, one sold befo
   assertEquals(undoneWeekEnd(l, at('2027-01-08T20:59:00Z')), []);
   assertEquals(undoneWeekEnd({ ...l, trades: [...bought, { t: at('2027-01-06T15:00:00Z'), user: 'user-bbbb', symbol: 'BBB', qty: -1 }] }, FRIDAY), []);
 });
-Deno.test('J2 claims: a claim due today is waiting until trading opens again, and undone after that', () => {
-  const l = league({ claims: [{ user: 'user-aaaa', symbol: 'CCC', due: '2027-01-05' }] });
-  assertEquals(undoneClaims(l, at('2027-01-05T14:35:00Z')), []);
-  assertEquals(undoneClaims(l, at('2027-01-05T14:41:00Z')).length, 1);
-  assertEquals(undoneClaims({ ...l, claims: [{ ...l.claims[0], due: '2027-01-06' }] }, at('2027-01-05T14:41:00Z')), []);
-  // on the 23-hour day Tuesday opens on Monday at 9 PM ET
-  const night = new AddedHours(1, () => 50, () => true, () => 50);
-  assertEquals(undoneClaims(l, at('2027-01-05T02:05:00Z'), night), []);
-  assertEquals(undoneClaims(l, at('2027-01-05T02:11:00Z'), night).length, 1);
-  assertEquals(undoneClaims(l, at('2027-01-06T01:30:00Z'), night), []); // the closed hour
+Deno.test('J2 and J3 claims: a run that left a claim it had to end is no success, and a second one is a fault of its own', async () => {
+  const day = '2027-01-05', t = (m: number) => at(`${day}T14:${m}:00Z`), item = "aaaa's claim for CCC, due 2027-01-05, is still waiting";
+  let status = 'success';
+  const play = async (undone: number[], runs = [40, 41, 42]) => {
+    const query = (sql: string) => Promise.resolve({ rows: /cron_job_status/.test(sql) ? [{ status, error_message: 'm' }] : [] });
+    const r = new Rubric(), tape = new JobTape({ sqlOwner: { query }, faultOn: () => false, prices: { hours: 'regular' } } as unknown as World, r);
+    for (const m of runs) await tape.after({ at: t(m), job: 'claims_run', kind: 'handler', fn: 'claims-run' });
+    await tape.claims([{ leagueId: 'L', undone: new Map(undone.map((m) => [t(m), [item]])) }]);
+    await tape.finish(t(43));
+    return { broke: r.violations.map((v) => v.rule).join(), looked: r.counts.get('J2'), seen: tape.seen.length };
+  };
+  assertEquals(await play([]), { broke: '', looked: 3, seen: 0 }); // a claim that rightly waits is not in the list
+  assertEquals(await play([40]), { broke: 'J2', looked: 3, seen: 1 });
+  assertEquals(await play([40, 41]), { broke: 'J2,J2,J3', looked: 3, seen: 2 });
+  status = 'failed';
+  assertEquals(await play([40]), { broke: '', looked: 3, seen: 1 });
+  assertEquals(await play([42]), { broke: 'J3', looked: 3, seen: 1 }); // the last run of the season: nothing repaired it
+});
+Deno.test('J2 claims: of two runs in one minute, only the one that left work undone is held to its row', async () => {
+  const t = at('2027-01-05T14:50:00Z');
+  const play = async (undone: number) => {
+    let status = 'failed';
+    const query = (sql: string) => Promise.resolve({ rows: /cron_job_status/.test(sql) ? [{ status, error_message: 'm' }] : [] });
+    const r = new Rubric(), tape = new JobTape({ sqlOwner: { query }, faultOn: () => false, prices: { hours: 'regular' } } as unknown as World, r);
+    await tape.after({ no: 7, at: t, job: 'claims_run_check', kind: 'handler', fn: 'claims-run' });
+    status = 'success';
+    await tape.after({ no: 8, at: t, job: 'claims_run', kind: 'handler', fn: 'claims-run' });
+    await tape.claims([{ leagueId: 'L', undone: new Map([[undone, ['a claim is still waiting']]]) }]);
+    return r.violations.map((v) => v.rule);
+  };
+  assertEquals([await play(7), await play(8)], [[], ['J2']]);
 });
 
 Deno.test('J1 and J2: every job played that they do not judge is named, a new one included', () => {
