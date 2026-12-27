@@ -131,7 +131,7 @@ const DIRTY_SCOPE = [
   'supabase/functions', 'supabase/migrations', 'supabase/config.toml',
   'apps', 'packages',
   'docs/architecture/db-snapshot.json', 'docs/architecture/annotations.json',
-  'scripts/gen-architecture.mjs', 'scripts/arch-index-claims.mjs', 'scripts/architecture-viewer.html',
+  'scripts/gen-architecture.mjs', 'scripts/arch-call-sites.mjs', 'scripts/arch-index-claims.mjs', 'scripts/architecture-viewer.html',
 ];
 const GENERATED_OUTPUTS = ['docs/architecture/architecture.json', 'docs/architecture/architecture.html'];
 
@@ -1267,6 +1267,47 @@ function build() {
 
 const { doc, sourceIndex, sourceHash } = build();
 
+/**
+ * The parts of the map that say WHEN and WHERE it was built rather than WHAT it says.
+ * Two builds of the same sources differ only here: the commit and branch, the dirty
+ * flag, the timestamp, and the snapshot's age, which moves with the clock (a map must
+ * not go stale because a day passed; the viewer shows the age from capturedAt anyway).
+ */
+const BUILD_CONTEXT = {
+  generated: ['commit', 'commitShort', 'branch', 'dirty', 'dirtyPaths', 'timestamp'],
+  dbSnapshot: ['ageHours', 'ageDays', 'stale'],
+};
+
+function mapContent(d) {
+  const c = JSON.parse(JSON.stringify(d));
+  for (const [section, keys] of Object.entries(BUILD_CONTEXT)) {
+    if (c[section] && typeof c[section] === 'object') for (const k of keys) delete c[section][k];
+  }
+  return c;
+}
+
+/** Human-readable lines naming what differs between the committed map and a fresh build. */
+function mapDiff(prevDoc, nextDoc) {
+  const a = mapContent(prevDoc), b = mapContent(nextDoc);
+  const out = [];
+  const idOf = (x) => (x && typeof x === 'object' ? x.id ?? (x.node && x.field ? `${x.node} ${x.field}` : x.node) : undefined);
+  for (const key of [...new Set([...Object.keys(a), ...Object.keys(b)])]) {
+    const av = a[key], bv = b[key];
+    if (JSON.stringify(av) === JSON.stringify(bv)) continue;
+    if (Array.isArray(av) && Array.isArray(bv) && [...av, ...bv].every((x) => idOf(x) !== undefined)) {
+      const prevById = new Map(av.map((x) => [idOf(x), JSON.stringify(x)]));
+      const nextById = new Map(bv.map((x) => [idOf(x), JSON.stringify(x)]));
+      const ids = [];
+      for (const [id, v] of nextById) if (prevById.get(id) !== v) ids.push(prevById.has(id) ? id : `+${id}`);
+      for (const id of prevById.keys()) if (!nextById.has(id)) ids.push(`-${id}`);
+      out.push(`${key.padEnd(16)} ${ids.length ? ids.slice(0, 8).join(', ') + (ids.length > 8 ? `, … (${ids.length} in all)` : '') : 'changed'}`);
+    } else {
+      out.push(key);
+    }
+  }
+  return out;
+}
+
 if (CHECK_ONLY) {
   // Self-check (PR #706 review): the guarantee that an edit INSIDE a migration makes the map stale is enforced HERE, by
   // the `--check` CI already runs on every PR, not only by scripts/gen-architecture.check.test.mjs. The migration index is
@@ -1290,6 +1331,23 @@ if (CHECK_ONLY) {
   }
   const prev = JSON.parse(read(OUT_JSON));
   if (prev.generated?.sourceHash === sourceHash) {
+    // sourceHash covers a SUMMARY of the inputs (call sites, migration digests, config),
+    // not everything that shapes the map: this generator's own code (FLOWS, attribution
+    // rules), arch-call-sites.mjs, annotations.json, and the source lines flow anchors
+    // resolve against all change the output with the hash unchanged. A generator-only
+    // change merged over a stale map with this check green (fix/arch-weekly-scoring-anchors,
+    // 2026-12-21). So "current" is decided by the map itself: the one just built must
+    // equal the committed one, apart from the fields that record when and where it was
+    // built. A hash over a subset of the evidence cannot clear the whole map.
+    const changed = mapDiff(prev, doc);
+    if (changed.length) {
+      console.error('architecture.json is STALE: the sources it fingerprints are unchanged, but regenerating');
+      console.error('produces a different map (the generator, arch-call-sites.mjs, annotations.json, or a');
+      console.error('flow-anchor source line changed).\n');
+      for (const line of changed) console.error(`  ~ ${line}`);
+      console.error('\nRun: node scripts/gen-architecture.mjs');
+      process.exit(1);
+    }
     console.log(`architecture.json is current (${sourceHash}).`);
     // "Current" is a statement about the map matching the sources it can SEE. Say what it cannot.
     const blind = prev.callSiteScan?.unattributed?.length ?? 0;

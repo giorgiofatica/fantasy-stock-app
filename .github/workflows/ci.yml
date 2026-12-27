@@ -117,6 +117,8 @@ jobs:
         run: node scripts/ci-test-part.mjs --check
       - name: Architecture map is current
         run: node scripts/gen-architecture.mjs --check
+      - name: Architecture map scripts (tests)
+        run: node --test scripts/*.test.mjs
       - name: Edge functions type-check (no new errors)
         run: node scripts/ci-ratchet.mjs edge-typecheck
 
