@@ -66,8 +66,9 @@ for (const hours of BOTH) {
     assertEquals((await x.ask('trades/latest?symbols=SAA,SBB&feed=iex')).body.trades.SAA, { t: iso(CLOSE_BEFORE), p: before, s: 100, x: 'V' });
     assertEquals((await x.ask('SAA/bars/latest?feed=iex')).body.bar.c, before);
     assertEquals((await x.ask('SAA/quotes/latest?feed=iex')).body.quote.t, iso(CLOSE_BEFORE));
-    assertEquals((await x.ask(`bars?symbols=SAA,SBB&timeframe=1Min&start=${iso(OPEN)}&end=${iso(OPEN + 5 * MIN)}&feed=iex`)).body.bars.SAA, []);
+    assertEquals((await x.ask(`bars?symbols=SAA,SBB&timeframe=1Min&start=${iso(OPEN)}&end=${iso(OPEN + 5 * MIN)}&feed=iex`)).body.bars.SAA, undefined);
     assertEquals((await x.ask('SAA/snapshot?feed=iex')).body.dailyBar, null);
+    for (const feed of ['iex', 'sip']) assertEquals((await x.ask(`SAA/bars?timeframe=1Min&start=${iso(OPEN)}&feed=${feed}`)).body.bars, null, feed);
     assertEquals((await x.ask(`SAA/trades?feed=iex&start=${iso(OPEN)}`)).body.trades, []);
     // a live buy gets that old trade: the app takes any price in the regular session, and the simulator says the same
     const g = globalThis.fetch;
@@ -80,6 +81,7 @@ for (const hours of BOTH) {
     x.go(OPEN + 13 * MIN);
     assertEquals((await x.ask('SAA/trades/latest?feed=iex')).body.trade.t, iso(OPEN + 13 * MIN));
     assertEquals((await x.ask('SAA/snapshot?feed=iex')).body.dailyBar.o, x.w.tape('SAA', OPEN + 13 * MIN));
+    // its first price is that trade too, not the old one a live buy got: on the 23-hour day for a stock the night did not quote
     if (hours === 'regular') assertEquals(x.w.firstPrice('SAA', '2027-01-07'), { at: OPEN + 13 * MIN, price: x.w.tape('SAA', OPEN + 13 * MIN) });
   });
 
@@ -120,10 +122,14 @@ for (const hours of BOTH) {
       assertEquals((await ask('SAA', OPEN, T - 17 * MIN, '&limit=1&sort=desc')).body[key].map((r: { t: string }) => r.t), [iso(OPEN + 3 * MIN)]);
       assertEquals((await ask('SAA', OPEN, T - 14 * MIN)).status, 403);
     }
+    // the newest trade is a specially priced one, and no bar has its price
+    const newest = async (kind: string) => (await x.ask(`SAA/${kind}feed=sip&start=${iso(OPEN)}&end=${iso(T - 17 * MIN)}&limit=1&sort=desc`)).body;
+    const [trade, bar] = [(await newest('trades?')).trades[0], (await newest('bars?timeframe=1Min&')).bars[0]];
+    assert(trade.p > bar.h * 1.02, `a last trade at ${trade.p} beside a bar up to ${bar.h}`);
     // a stock nobody trades has neither: nothing of the day before stands in
     const y = supplier(hours, { to: OPEN + 60 * MIN, elsewhere: false });
     y.go(T);
-    for (const kind of ['trades?', 'bars?timeframe=1Min&']) assertEquals((await y.ask(`SAA/${kind}feed=sip&start=${iso(OPEN)}&end=${iso(T - 17 * MIN)}`)).body[kind.split('?')[0]], []);
+    for (const [kind, none] of [['trades?', []], ['bars?timeframe=1Min&', null]] as const) assertEquals((await y.ask(`SAA/${kind}feed=sip&start=${iso(OPEN)}&end=${iso(T - 17 * MIN)}`)).body[kind.split('?')[0]], none);
   });
 }
 
@@ -169,6 +175,92 @@ Deno.test('the supplier does not know which hours the app has in force: the same
     for (const p of paths) { const x = await a.ask(p); assertEquals(x, await b.ask(p), `${p} at ${iso(T)}`); seen.add(x.status); }
   }
   assertEquals([...seen].sort(), [200, 403]);
+});
+
+Deno.test("the first price of a 23-hour day is that day's: a night quote, else the first trade since 9:30 AM, never yesterday's", () => {
+  const { w } = supplier('extended'), DAY = '2027-01-07', rare = NAMES.filter((s) => w.added.kind(s) === 'rare');
+  w.quiet({ symbols: NAMES, from: OPEN, to: OPEN + 13 * MIN, quote: 'none', elsewhere: false });
+  assert(rare.length > 3, 'not enough stocks the night never quotes');
+  for (const s of rare) {
+    assert(w.live(s, OPEN + 5 * MIN), `${s}: a buy at 9:35 gets the trade from before`);
+    assertEquals(w.firstPrice(s, DAY), { at: OPEN + 13 * MIN, price: w.tape(s, OPEN + 13 * MIN) }, s);
+  }
+  const night = NAMES.map((s) => w.firstPrice(s, DAY)!).filter((p) => p.at < OPEN);
+  assert(night.length > 10, 'no stock was quoted at night');
+  assert(night.every((p) => p.at >= at('2027-01-07T02:00:00Z')), 'a price from before 9 PM');
+});
+
+for (const hours of BOTH) {
+  Deno.test(`${hours}: a wrong feed is refused, and day bars of every exchange stop 15 minutes back`, async () => {
+    const x = supplier(hours), T = OPEN + 60 * MIN, days = (feed: string, end?: number) => `bars?symbols=SAA,SBB&timeframe=1Day&start=2027-01-05&feed=${feed}${end ? `&end=${iso(end)}` : ''}`;
+    x.go(T);
+    for (const feed of ['delayed_sip', 'spi']) {
+      for (const p of [days(feed), `SAA/bars?timeframe=1Day&feed=${feed}`, `SAA/trades?feed=${feed}`, `bars?symbols=SAA&timeframe=1Min&feed=${feed}`]) {
+        const r = await x.ask(p);
+        assertEquals([r.status, r.body.message], [400, `invalid feed: ${feed}`], p);
+      }
+      for (const p of ['quotes/latest?symbols=SAA,SBB', 'SAA/quotes/latest?x=1', 'trades/latest?symbols=SAA', 'SAA/trades/latest?x=1']) assertEquals((await x.ask(`${p}&feed=${feed}`)).status, 400, p);
+    }
+    assertEquals([(await x.ask(days('sip', T))).status, (await x.ask(days('sip', T - 14 * MIN))).status], [403, 403]);
+    // to 10:14 only; and with no end asked for, to what the free plan shows
+    const upTo = (t: number) => Array.from({ length: (t - OPEN) / MIN + 1 }, (_, i) => x.w.tape('SAA', OPEN + i * MIN));
+    for (const [end, last] of [[T - 16 * MIN, T - 16 * MIN], [undefined, T - 15 * MIN]] as const) {
+      const bar = (await x.ask(days('sip', end))).body.bars.SAA.at(-1), all = upTo(last);
+      assertEquals([bar.o, bar.h, bar.l, bar.c], [all[0], Math.max(...all), Math.min(...all), all.at(-1)]);
+    }
+    assertEquals((await x.ask(days('iex'))).body.bars.SAA.at(-1).c, x.w.tape('SAA', T));
+    // ten minutes into the day it has no bar of it yet
+    x.go(OPEN + 10 * MIN);
+    assertEquals((await x.ask(days('sip'))).body.bars.SAA.map((b: { t: string }) => b.t.slice(0, 10)), ['2027-01-05', '2027-01-06']);
+  });
+}
+
+Deno.test('a stock without a price all session: its day bar opens where the day did', async () => {
+  const x = supplier('regular');
+  x.w.faults.push({ kind: 'unpriced', from: OPEN, to: OPEN + 390 * MIN, symbols: ['SAA'] });
+  x.go(OPEN + D);
+  const bar = (await x.ask('SAA/bars?timeframe=1Day&start=2027-01-07&feed=iex')).body.bars[0];
+  assertEquals([bar.o, bar.c], [x.w.tape('SAA', OPEN), x.w.tape('SAA', OPEN + 389 * MIN)]);
+  assertEquals(bar.o, x.w.dailyOpen('SAA', '2027-01-07'));
+});
+
+Deno.test('one name the supplier does not take spoils a shared request, and only that stock counts as broken', async () => {
+  const x = supplier('regular'), T = OPEN + 20 * MIN;
+  x.w.faults.push({ kind: 'bad', from: OPEN, to: OPEN + 60 * MIN, symbols: ['SAA'] });
+  x.go(T);
+  const many = await x.ask('trades/latest?symbols=SAA,SBB,SCC&feed=iex');
+  assertEquals([many.status, many.body.message], [400, 'invalid symbol: SAA']);
+  assertEquals([(await x.ask('trades/latest?symbols=SBB&feed=iex')).status, (await x.ask('SAA/trades/latest?feed=iex')).status], [200, 400]);
+  assertEquals([x.w.readBroken('SAA', T, T), x.w.readBroken('SBB', T, T)], [true, false]);
+  // an opening read never asks for one stock alone; any other run has to, unless its 30 requests for one stock are spent
+  assertEquals([x.w.leftUnread('SBB', T, true), x.w.leftUnread('SBB', T, false)], [true, false]);
+  for (const s of NAMES.filter((n) => !['SAA', 'SBB', 'SCC'].includes(n)).slice(0, 30)) await x.ask(`trades/latest?symbols=${s}&feed=iex`);
+  assertEquals([x.w.leftUnread('SCC', T, false), x.w.leftUnread('SDD', T, false)], [true, false]);
+  // SBB's trade was asked for alone, and it has traded today: that is its price, so no cap left it out
+  assertEquals(x.w.leftUnread('SBB', T, false), false);
+  // another league's opening had SBB in a request that worked
+  await x.ask(`bars?symbols=SBB,SBC&timeframe=1Min&feed=iex&start=${iso(OPEN)}&end=${iso(T)}`);
+  assertEquals(x.w.leftUnread('SBB', T, true), false);
+  // the app's own reading: a price for the others, and a failed read for this one
+  x.go(T + MIN);
+  const g = await readCurrentPrices({ symbols: ['SAA', 'SBB', 'SBC'], rule: 'today', sessionOpenMs: OPEN, budget: newReadBudget() }, 'k', 's', () => T + MIN, x.fetcher);
+  assertEquals([[...g.prices.keys()].sort(), [...g.fetchFailed]], [['SBB', 'SBC'], ['SAA']]);
+});
+
+Deno.test('a run may look up 20 stocks in the history, and may leave a stock out for two runs, not for three', async () => {
+  const x = supplier('regular');
+  // 25 and 27 do not trade; 27 has a tight quote. 26 trades as ever: it needs no history, so no cap excuses it
+  x.go(OPEN - MIN);
+  x.w.quiet({ symbols: [NAMES[25]], from: OPEN, to: OPEN + 60 * MIN, quote: 'wide', elsewhere: false });
+  x.w.quiet({ symbols: [NAMES[27]], from: OPEN, to: OPEN + 60 * MIN, quote: 'narrow', elsewhere: false });
+  for (let k = 0; k < 4; k++) {
+    x.go(OPEN + (20 + k) * MIN);
+    for (let i = 0; i < 20; i++) await x.ask(`${NAMES[i]}/bars?feed=sip&timeframe=1Min&start=${iso(OPEN)}&end=${iso(OPEN + 2 * MIN)}&sort=desc&limit=1`);
+    assertEquals([0, 25, 26, 27].map((i) => x.w.leftUnread(NAMES[i], OPEN + (20 + k) * MIN, false)), [false, k < 2, false, false]);
+  }
+  x.go(OPEN + 40 * MIN);
+  await x.ask(`${NAMES[0]}/bars?feed=sip&timeframe=1Min&start=${iso(OPEN)}&end=${iso(OPEN + 2 * MIN)}`);
+  assertEquals(x.w.leftUnread(NAMES[25], OPEN + 40 * MIN, false), false, 'no cap was spent');
 });
 
 Deno.test('newest first over a long range is the newest, and a feed the stand-in does not know is said out loud', async () => {

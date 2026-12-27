@@ -6,7 +6,8 @@
  * What was left undone is worked out from the DATA after the run (the games, the week's price rows, the claims, the
  * deletion ledger), never from the job's own message or its list of refusals: those are what the rule is about.
  * Work that is only waiting is not undone: a week that has not closed, a stock with no trade yet inside its deadline
- * (the 23-hour day: until the first regular open + 10 minutes, read 20 minutes later), a claim inside the 10 minutes trading is held for.
+ * (the 23-hour day: until the first regular open + 10 minutes, read 20 minutes later). Which waiting claims a run had to
+ * end is worked out run by run by claim_checks.ts, from the written rules and the prices of that minute.
  *
  * The status is read from the job's row for the day. A run that writes nothing is held to the row that stands, because
  * a run that leaves work undone always writes one (../../functions/_shared/job-status.ts).
@@ -18,8 +19,7 @@ import type { JobRun } from './scheduler.ts';
 import type { World } from './world.ts';
 import type { Outcome } from './scenario_faults.ts';
 
-const MIN = 60_000, DAY = 86_400_000;
-export const DEADLINE = 10 * MIN;
+const DAY = 86_400_000;
 
 /** A game, as far as this rule needs it. `scored` is whether its gains are saved. */
 export interface JobGame { week: number; playoff: boolean; round: number | null; t1: string | null; t2: string | null; scored: boolean; winner: string | null; start: number; end: number }
@@ -29,7 +29,6 @@ export interface JobLeague {
   id: string; status: string; week: number; playoffTeams: number; games: JobGame[]; rows: PriceRow[];
   /** How many results each manager's standings hold (won, lost and tied). */ results: Record<string, number>;
   /** Picks and buys with their shares, sells with minus their shares, oldest first. */ trades: Trade[];
-  /** Pending claims: the session date each is due on. */ claims: Array<{ user: string; symbol: string; due: string }>;
 }
 
 /**
@@ -116,15 +115,8 @@ export function unsavedCloses(l: JobLeague, now: number, added?: AddedHours): Un
   });
 }
 
-/** What a claims run at `now` had to do and did not: a claim due today or earlier that is still waiting once the hold is over. */
-export function undoneClaims(l: JobLeague, now: number, added?: AddedHours): string[] {
-  const night = added?.sessionAt(now), d = night?.date ?? etDate(now), b = added ? night : isSession(d) ? sessionBounds(d) : null;
-  if (!b || now < b.open + DEADLINE || now >= b.close) return [];
-  return l.claims.filter((c) => c.due <= d).map((c) => `${last4(c.user)}'s claim for ${c.symbol}, due ${c.due}, is still waiting`);
-}
-
 export const JUDGED: Record<string, (l: JobLeague, now: number, added?: AddedHours) => string[]> = {
-  'process-week-results': undoneScoring, 'snapshot-week-start': undoneWeekStart, 'snapshot-week-end': undoneWeekEnd, 'claims-run': undoneClaims,
+  'process-week-results': undoneScoring, 'snapshot-week-start': undoneWeekStart, 'snapshot-week-end': undoneWeekEnd,
 };
 
 export async function readJobLeagues(w: World): Promise<JobLeague[]> {
@@ -136,11 +128,10 @@ export async function readJobLeagues(w: World): Promise<JobLeague[]> {
     const games = await q<Record<string, string | null>>(`select week_number::text week, coalesce(is_playoff, false)::text playoff, playoff_round_number::text round, team1_user_id::text t1, team2_user_id::text t2,
         team1_gain::text g1, winner_user_id::text winner, week_start::text a, week_end::text b from matchups where league_id = $1`, [l.id]);
     const rows = await q<Record<string, string | null>>(`select user_id::text u, symbol, week_number::text week, entered_mid_week::text mid, week_start_price::text a, week_end_price::text b from week_snapshots where league_id = $1`, [l.id]);
-    const claims = await q<{ user: string; symbol: string; due: string }>(`select user_id::text "user", symbol, run_date::text due from claims where league_id = $1 and status = 'pending'`, [l.id]);
     const table = await q<{ u: string; n: string }>(`select user_id::text u, (wins + losses + ties)::text n from league_standings where league_id = $1`, [l.id]);
     out.push({
       results: Object.fromEntries(table.map((x) => [x.u, Number(x.n)])),
-      id: l.id, status: l.status, week: Number(l.week), playoffTeams: Number(l.teams ?? 0), claims,
+      id: l.id, status: l.status, week: Number(l.week), playoffTeams: Number(l.teams ?? 0),
       games: games.map((g) => ({ week: Number(g.week), playoff: g.playoff === 'true', round: n(g.round), t1: g.t1, t2: g.t2, scored: g.g1 !== null, winner: g.winner, start: instant(g.a), end: instant(g.b) })),
       rows: rows.map((r) => ({ user: r.u!, symbol: r.symbol!, week: Number(r.week), mid: r.mid === 'true', start: n(r.a), close: n(r.b) })),
       trades: (await events(w, l.id)).map((e) => ({ t: e.t, user: e.user, symbol: e.symbol, qty: e.kind === 'sell' ? -e.qty : e.qty })),
@@ -155,6 +146,7 @@ async function undoneDeletions(w: World, now: number): Promise<string[]> {
   return n ? [`${n} account deletions are not finished`] : [];
 }
 
+const dayOf = (t: number) => new Date(t).toISOString().split('T')[0];
 /** The Monday (UTC) a time's week began: a retry belongs to the week of the run that booked it. */
 const weekOf = (t: number) => Math.floor((t - Date.parse('2027-01-04T00:00:00Z')) / (7 * DAY));
 interface Booked { at: number; job: string; left: string[] }
@@ -171,11 +163,11 @@ export function notJudged(runs: JobRun[], keeps = keepsStatus): Record<string, s
     const fn = runs.find((r) => r.job === job && r.fn && r.kind !== 'skipped')?.fn;
     if (!fn) out[job] = 'its SQL called no function, so there is no status row: J6 says whether it failed';
     else if (!keeps(fn)) out[job] = `keeps no status row; ${BY_EFFECT[fn] ?? 'NOT JUDGED BY ANY RULE'}`;
-    else if (!JUDGED[fn] && fn !== DELETIONS) out[job] = 'J1 only: what it leaves undone is not worked out yet';
+    else if (!JUDGED[fn] && fn !== DELETIONS && fn !== CLAIMS) out[job] = 'J1 only: what it leaves undone is not worked out yet';
   }
   return out;
 }
-const DELETIONS = 'heal-account-deletions';
+const DELETIONS = 'heal-account-deletions', CLAIMS = 'claims-run';
 
 /** Whose work a job has to wait for: its own two firings (J3) are counted once these have left nothing undone. */
 const AFTER: Record<string, string[]> = { 'snapshot-week-end': ['snapshot-week-start'], 'process-week-results': ['snapshot-week-start', 'snapshot-week-end'] };
@@ -189,6 +181,8 @@ export class JobTape {
   /** Work seen undone, and how often its job has fired since nothing stood in its way. */
   private undone = new Map<string, { fn: string; league?: string; item: string; since: number; fired: number; told: boolean }>();
   private booked = new Map<string, Booked>();
+  /** The claims job's runs, each with the row that stood after it: judged once its claims have been walked through. */
+  private claimRuns: Array<{ at: number; job: string; status?: string; message: string }> = [];
   constructor(private w: World, private r: Rubric) {}
   /** The market outside the regular session, while its hours are in force. */
   private get added() { return this.w.prices.hours === 'extended' ? this.w.prices.added : undefined; }
@@ -196,28 +190,42 @@ export class JobTape {
   /** After a job's run: whatever it left undone, its row for the day must not say `success`. */
   async after(run: JobRun) {
     const { w, r } = this, fn = run.kind === 'handler' ? run.fn : undefined;
-    if (!fn || !(JUDGED[fn] || fn === DELETIONS)) return;
+    if (!fn || !(JUDGED[fn] || fn === DELETIONS || fn === CLAIMS)) return;
     this.judged.add(run.job);
     this.settle(fn, run.at);
-    const day = new Date(run.at).toISOString().split('T')[0];
+    const day = dayOf(run.at);
     const row = (await w.sqlOwner.query<{ status: string; error_message: string | null }>(`select status, error_message from cron_job_status where job_name = $1 and run_date = $2`, [fn, day])).rows[0];
+    if (fn === CLAIMS) { this.claimRuns.push({ at: run.at, job: run.job, status: row?.status, message: row?.error_message ?? '' }); return; }
     const left: Array<{ league?: string; items: string[] }> = [];
     if (fn === DELETIONS) left.push({ items: await undoneDeletions(w, run.at) });
     else {
       for (const l of await readJobLeagues(w)) left.push({ league: l.id, items: JUDGED[fn](l, run.at, this.added) });
     }
-    for (const { league, items } of left) {
-      r.examined('J2');
-      if (!items.length || row?.status !== 'success') continue;
-      r.fail({
-        rule: 'J2', league, at: run.at, what: `Job ${run.job} (${fn}) left work undone and its status row for ${day} says success.`,
-        expected: 'failed, or a retry that then runs', found: `success, "${row.error_message ?? ''}", with ${items.length} undone: ${items.slice(0, 3).join('; ')}`,
-      });
-    }
+    this.honest(run, fn, left, row?.status, row?.error_message ?? '');
     await this.repair(fn, run.at, left);
     const items = left.flatMap((x) => x.items);
     if (items.length) this.seen.push({ fn, at: run.at });
     if (items.length && row?.status === 'retrying') this.booked.set(fn, { at: run.at, job: run.job, left: items });
+  }
+
+  /** The claims job, once every league's claims have been walked through: what each run left undone, against its row. */
+  async claims(walks: Array<{ leagueId: string; undone: Map<number, string[]> }>) {
+    for (const run of this.claimRuns.splice(0)) {
+      const left = walks.map((x) => ({ league: x.leagueId, items: x.undone.get(run.at) ?? [] }));
+      this.honest(run, CLAIMS, left, run.status, run.message);
+      await this.repair(CLAIMS, run.at, left);
+      if (left.some((x) => x.items.length)) this.seen.push({ fn: CLAIMS, at: run.at });
+    }
+  }
+  private honest(run: { at: number; job: string }, fn: string, left: Array<{ league?: string; items: string[] }>, status: string | undefined, message: string) {
+    for (const { league, items } of left) {
+      this.r.examined('J2');
+      if (!items.length || status !== 'success') continue;
+      this.r.fail({
+        rule: 'J2', league, at: run.at, what: `Job ${run.job} (${fn}) left work undone and its status row for ${dayOf(run.at)} says success.`,
+        expected: 'failed, or a retry that then runs', found: `success, "${message}", with ${items.length} undone: ${items.slice(0, 3).join('; ')}`,
+      });
+    }
   }
 
   /** A run of `fn` at `at`: the retry that was booked has run, if this is still its week. */
@@ -265,7 +273,7 @@ export class JobTape {
     for (const u of this.undone.values()) {
       if (u.told || this.w.faultOn(now)) continue;
       const l = leagues.find((x) => x.id === u.league);
-      if (l && !JUDGED[u.fn](l, now, this.added).includes(u.item)) { this.r.examined('J3'); continue; }
+      if (l && JUDGED[u.fn] && !JUDGED[u.fn](l, now, this.added).includes(u.item)) { this.r.examined('J3'); continue; }
       this.stuck(u, now, 'and the season is over');
     }
     this.undone.clear();

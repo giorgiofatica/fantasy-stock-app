@@ -22,12 +22,16 @@
  * never by waiting, because timers run on the real clock.
  */
 import { etWallClockToUtc } from '../../functions/_shared/week-window.ts';
-import { AddedHours, hash, type Hours } from './added_hours.ts';
+import { AddedHours, hash, type Hours, LATE } from './added_hours.ts';
 import { closeEt, isSession } from './market_days.ts';
 
 const MIN = 60_000;
 const DAY = 86_400_000;
 const JSON_H = { 'content-type': 'application/json' };
+/** One stock with no bar in the range is answered `bars: null`, never an empty list. */
+const orNull = <T>(rows: T[]): T[] | null => (rows.length ? rows : null);
+/** Every feed the supplier has; it refuses any other name. */
+const FEEDS = ['iex', 'overnight', 'sip', 'boats', 'delayed_sip'];
 const ET = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit' });
 
 /**
@@ -52,21 +56,29 @@ export function sessionBounds(date: string): { open: number; lastMinute: number;
  * `timeout`, `refuse` and `no_trade` break a REQUEST; so does `left_out`: the supplier answers, but without the named
  * stocks, although they have traded (its data is behind), and has them again once it is over. `unpriced` breaks nothing: the named stocks have no
  * trade, quote or bar at all in that window, as a stock that has never traded, and every endpoint leaves
- * them out. The supplier itself is well, so it excuses nothing (`broken` lists only broken requests).
+ * them out. The supplier itself is well, so it excuses nothing (`broken` lists only broken requests). `bad`: a name the
+ * supplier does not take, so EVERY request with it in is a 400, whoever else it asked for. It counts as broken for that stock
+ * only: the others can be asked for without it.
  */
-export type FaultKind = 'timeout' | 'refuse' | 'no_trade' | 'left_out' | 'unpriced';
+export type FaultKind = 'timeout' | 'refuse' | 'no_trade' | 'left_out' | 'unpriced' | 'bad';
 export interface Fault { kind: FaultKind; from: number; to: number; symbols?: string[]; match?: RegExp }
 
 /**
  * No trade of these stocks on `iex` from `from` to `to` (whole minutes). What is left to price them by is chosen apart:
  *   quote      their `iex` quote: `none` (the one before the spell stays), `narrow` (two cents), or `wide` (3%)
- *   elsewhere  do they trade on the other exchanges, so in the `sip` history?
+ *   elsewhere  do they trade on the other exchanges, so in the `sip` history? There each minute's last trade is a specially
+ *              priced one, 3% off, which the trades show and no bar does (a price taken from the trades is a wrong one)
  * The overnight feed's quotes are not part of it: how much a stock is quoted at night is its kind (added_hours.ts).
  */
 export interface QuietSpell { symbols: string[]; from: number; to: number; quote: 'none' | 'narrow' | 'wide'; elsewhere: boolean }
 
 /** Did the supplier fail the request, rather than answer it? */
-const failed = (f?: Fault) => f?.kind === 'refuse' || f?.kind === 'timeout';
+const failed = (f?: Fault) => f?.kind === 'refuse' || f?.kind === 'timeout' || f?.kind === 'bad';
+/** The stocks a request names. */
+const namedIn = (url: URL): string[] => {
+  const one = /\/stocks\/([^/]+)\/(?:trades|quotes|bars|snapshot)/.exec(url.pathname)?.[1];
+  return (url.searchParams.get('symbols')?.split(',') ?? (one ? [decodeURIComponent(one)] : [])).map((s) => s.trim().toUpperCase()).filter(Boolean);
+};
 
 /** A company's size, from the seed and not from its price: $1 billion to $1 trillion, and a few nobody has a figure for. */
 export function marketCap(seed: number, sym: string): number | null {
@@ -85,6 +97,28 @@ export class PriceWorld {
   readBroken(sym: string, from: number, to: number): boolean {
     return this.broken.some((b) => b.at >= from && b.at <= to && (!b.symbols.length || b.symbols.includes(sym.toUpperCase())));
   }
+  private readonly asked = new Map<number, Array<{ named: string[]; path: string; /** One-minute bars of `iex`: what an opening reads. */ opening: boolean; sip: boolean; bad: boolean; failed: boolean }>>();
+  /**
+   * Did the claims run at `at` leave this stock without a price of its own accord? Either one bad name spoiled the request
+   * it shared, and it was not asked for alone (`opening`: that read never asks alone, and another league's may have had
+   * it); or a cap was spent before a request
+   * THIS stock still needed: 30 one-stock requests a run, 20 for the all-exchange history. One that has traded today needs
+   * no quote, and one with either needs no history. A stock left out goes first in the next run, so the third run in a row
+   * that leaves it out is not a cap's doing.
+   */
+  leftUnread(sym: string, at: number, opening: boolean): boolean {
+    const out = (t: number) => {
+      const all = this.asked.get(t) ?? [], S = sym.toUpperCase(), alone = all.filter((r) => r.named.length === 1 && r.named[0] === S);
+      const singles = all.filter((r) => r.named.length === 1 && !r.sip).length, history = all.filter((r) => r.sip).length;
+      const { open } = this.regular(etDate(t)), traded = (this.lastTradeAt(S, t)?.at ?? -Infinity) >= open;
+      const needs = traded ? ['trades'] : ['trades', 'quotes'];
+      const shared = all.some((r) => r.bad && r.named.length > 1 && r.named.includes(S));
+      if (shared && t === at && opening) return !all.some((r) => r.opening && !r.failed && r.named.includes(S));
+      const spoiled = shared && !needs.every((k) => alone.some((r) => r.path.includes(k)));
+      return (spoiled && singles >= 30) || (history >= 20 && !alone.some((r) => r.sip) && !traded && this.middle(S, t) === null);
+    };
+    return out(at) && !(out(at - MIN) && out(at - 2 * MIN));
+  }
   /** The clock the supplier answers by (the sim clock). */
   constructor(readonly seed: number, private now: () => number, /** The schedule in force: `extended` is the 23-hour day (added_hours.ts). */ readonly hours: Hours = 'regular') {
     this.added = new AddedHours(this.seed, (s, m) => this.tape(s, m), (s, t) => this.hasPrice(s, t), (s, date) => {
@@ -92,7 +126,7 @@ export class PriceWorld {
       while (!isSession(d)) d = addDays(d, -1);
       return this.dailyClose(s, d);
     }, (s, m) => !!this.pinned(s, m), (s, t) => this.faults.some((f) => f.kind === 'left_out' && t >= f.from && t < f.to && (!f.symbols || f.symbols.includes(s))),
-    (s, t) => this.lastTrade(s, t), (s, m) => this.spellAt(s, m)?.elsewhere === false);
+    (s, t) => this.lastTrade(s, t), (s, m) => this.spellAt(s, m)?.elsewhere === false, (s, m) => this.spellAt(s, m)?.elsewhere === true);
   }
   /** The market outside the regular session, and every feed but `iex`. Its own answers are the rules of the `extended` day. */
   readonly added: AddedHours;
@@ -181,8 +215,9 @@ export class PriceWorld {
   firstPrice(sym: string, date: string): { at: number; price: number } | null {
     if (!isSession(date)) return null;
     if (this.hours === 'extended') { // the first live one, from 9 PM the evening before
-      const w = this.added.window(date)!, S = sym.toUpperCase();
-      for (let at = w[0]; at < w[1]; at += MIN) { const p = this.added.live(S, at); if (p) return { at, price: p.price }; }
+      const w = this.added.window(date)!, S = sym.toUpperCase(), { open } = sessionBounds(date);
+      // in the regular session a trade of any age is live for a buy: one from before the open is not this day's price
+      for (let at = w[0]; at < w[1]; at += MIN) { const p = this.added.live(S, at); if (p && (at < open || p.at >= open)) return { at, price: p.price }; }
       return null;
     }
     const b = sessionBounds(date), s = sym.toUpperCase();
@@ -208,9 +243,9 @@ export class PriceWorld {
     const key = [sym, date, last, feed].join('|');
     const hit = this.rangeCache.get(key);
     if (hit !== undefined) return hit;
-    let o = 0, h = 0, l = Infinity, c = 0;
-    for (let m = b.open; m <= last; m += MIN) if (this.trades(sym, m, feed)) { c = this.tape(sym, m); h = Math.max(h, c); l = Math.min(l, c); if (!o && this.hasPrice(sym, m)) o = c; }
-    const out = h ? { o: o || c, h, l, c } : null; // no trade that day: no bar
+    let o = 0, first = 0, h = 0, l = Infinity, c = 0;
+    for (let m = b.open; m <= last; m += MIN) if (this.trades(sym, m, feed)) { c = this.tape(sym, m); first ||= c; h = Math.max(h, c); l = Math.min(l, c); if (!o && this.hasPrice(sym, m)) o = c; }
+    const out = h ? { o: o || first, h, l, c } : null; // no trade that day: no bar
     this.rangeCache.set(key, out);
     return out;
   }
@@ -222,10 +257,35 @@ export class PriceWorld {
     return isSession(d) && ms >= b.open && ms < b.close;
   }
   /** The session on at `ms`, or null. */
-  sessionAt(ms: number): { date: string; open: number } | null {
+  sessionAt(ms: number): { date: string; open: number; close: number } | null {
     if (this.hours === 'extended') return this.added.sessionAt(ms);
-    return this.marketOpen(ms) ? { date: etDate(ms), open: sessionBounds(etDate(ms)).open } : null;
+    return this.marketOpen(ms) ? { date: etDate(ms), ...this.regular(etDate(ms)) } : null;
   }
+
+  // ── what a claim may be filled at, source by source (claim_model.ts puts them in order) ──────────────────
+  /** Do the hours in force open a trading day in the evening before it? */
+  get evening(): boolean { return this.hours === 'extended'; }
+  regular(date: string): { open: number; close: number } { const { open, close } = sessionBounds(date); return { open, close }; }
+  lastTradeAt(sym: string, ms: number): { at: number; price: number } | null {
+    if (!this.hasPrice(sym, ms)) return null;
+    const x = this.lastTrade(sym.toUpperCase(), ms);
+    return { at: x.t, price: x.p };
+  }
+  /** The middle of its `iex` quote in the regular session: none when the quote is an old one, or too wide. */
+  middle(sym: string, ms: number): number | null {
+    const s = sym.toUpperCase(), t = Math.floor(ms / MIN) * MIN, x = this.spellAt(s, t);
+    return this.hasPrice(s, ms) && (!x || x.quote === 'narrow') ? this.tape(s, t) : null;
+  }
+  minuteClose(sym: string, from: number, to: number): { at: number; price: number } | null {
+    const s = sym.toUpperCase();
+    for (let t = Math.floor(to / MIN) * MIN; t >= from; t -= MIN) if (this.hasPrice(s, t) && this.trades(s, t, 'sip')) return { at: t, price: this.tape(s, t) };
+    return null;
+  }
+  liveQuote(sym: string, ms: number): number | null { return this.added.live(sym.toUpperCase(), ms)?.price ?? null; }
+  private readonly saves: Array<{ at: number; prices: Map<string, number> }> = [];
+  /** The app's stored prices were written now. */
+  noteSaved(prices: Map<string, number>) { this.saves.push({ at: this.now(), prices: new Map([...(this.saves.at(-1)?.prices ?? []), ...prices]) }); }
+  savedPrice(sym: string, ms: number): number | null { return this.saves.findLast((x) => x.at <= ms)?.prices.get(sym.toUpperCase()) ?? null; }
   /** The last trading day whose regular session had ended by `ms`. */
   lastClosedDay(ms: number): string {
     for (let i = 0, d = etDate(ms); i < 10; i++, d = addDays(d, -1)) if (isSession(d) && sessionBounds(d).close <= ms) return d;
@@ -256,7 +316,7 @@ export class PriceWorld {
   }
   private faultFor(url: URL, t = this.now()): Fault | undefined {
     return this.faults.find((f) => f.kind !== 'unpriced' && t >= f.from && t < f.to && (!f.match || f.match.test(url.pathname)) &&
-      (!f.symbols || f.symbols.some((s) => url.href.toUpperCase().includes(s))));
+      (!f.symbols || f.symbols.some((s) => f.kind === 'bad' ? namedIn(url).includes(s) : url.href.toUpperCase().includes(s))));
   }
 
   /**
@@ -289,12 +349,13 @@ export class PriceWorld {
     const now = this.now();
     this.requests.push({ at: now, url: url.href });
     const fault = this.faultFor(url);
+    const minutes = url.searchParams.get('timeframe') === '1Min', sip = url.searchParams.get('feed') === 'sip';
+    this.asked.set(now, [...(this.asked.get(now) ?? []), { named: namedIn(url), path: url.pathname, opening: minutes && !sip, sip: minutes && sip, bad: fault?.kind === 'bad', failed: failed(fault) }]);
     if (fault) {
-      const one = /\/stocks\/([^/]+)\/(?:trades|quotes|bars|snapshot)/.exec(url.pathname)?.[1];
-      const asked = url.searchParams.get('symbols')?.split(',') ?? (one ? [decodeURIComponent(one)] : []);
-      this.broken.push({ at: now, symbols: asked.map((s) => s.trim().toUpperCase()).filter((s) => s && (fault.kind !== 'left_out' || this.leftOut(s, now))) });
+      this.broken.push({ at: now, symbols: namedIn(url).filter((s) => fault.kind === 'bad' ? fault.symbols!.includes(s) : fault.kind !== 'left_out' || this.leftOut(s, now)) });
     }
     if (fault?.kind === 'timeout') throw new DOMException('The operation timed out.', 'TimeoutError');
+    if (fault?.kind === 'bad') return new Response(JSON.stringify({ message: `invalid symbol: ${fault.symbols![0]}` }), { status: 400, headers: JSON_H });
     if (fault?.kind === 'refuse') return new Response(JSON.stringify({ message: 'forbidden' }), { status: 403, headers: JSON_H });
     const ok = (b: unknown) => new Response(JSON.stringify(b), { status: 200, headers: JSON_H });
     const none = () => new Response(JSON.stringify({ message: 'no trade found' }), { status: 404, headers: JSON_H });
@@ -303,6 +364,8 @@ export class PriceWorld {
     const has = (s: string) => this.hasPrice(s, now) && !this.leftOut(s, now);
     const symbolsOf = () => (q.get('symbols') ?? '').split(',').map((s) => s.trim().toUpperCase()).filter(Boolean).filter(has);
     const feed = q.get('feed') ?? 'iex';
+    // a feed that does not exist is an error, never "no price"
+    if (!FEEDS.includes(feed)) return new Response(JSON.stringify({ message: `invalid feed: ${feed}` }), { status: 400, headers: JSON_H });
     // "no trade" is an answer of the `latest` requests only: the history still has the price
     const latest = p.endsWith('/latest');
     if (feed !== 'iex' && !(latest && fault?.kind === 'no_trade')) {
@@ -366,12 +429,13 @@ export class PriceWorld {
       const per = (s: string) => {
         if (!has(s)) return [];
         if (tf !== '1Day') return this.minutes(s, startMs, endMs, desc, limit).map((m) => { const c = this.tape(s, m); return { t: new Date(m).toISOString(), o: c, h: c, l: c, c, v: 100 }; });
-        const rows = this.dailyBars(s, etDate(startMs), etDate(endMs), now, feed);
+        // another feed's history ends 15 minutes back (or where it was asked to), and so does its bar of today
+        const rows = this.dailyBars(s, etDate(startMs), etDate(endMs), feed === 'iex' ? now : Math.min(endMs, now - LATE), feed);
         return (desc ? rows.reverse() : rows).slice(0, limit);
       };
       return multi
-        ? ok({ bars: Object.fromEntries(syms.map((s) => [s, per(s)])), next_page_token: null })
-        : ok({ symbol: syms[0], bars: per(syms[0]), next_page_token: null });
+        ? ok({ bars: Object.fromEntries(syms.map((s) => [s, per(s)] as const).filter(([, b]) => b.length)), next_page_token: null }) // a stock with none is left out
+        : ok({ symbol: syms[0], bars: orNull(per(syms[0])), next_page_token: null });
     }
     return new Response(JSON.stringify({ message: `price world: no such endpoint ${p}` }), { status: 404, headers: JSON_H });
   };

@@ -70,11 +70,14 @@ export class AddedHours {
     /** Is the supplier leaving the stock out of its answers then, though it has traded? */ readonly leftOut: (sym: string, ms: number) => boolean = () => false,
     /** The last trade on `iex` at or before a moment. */ private lastIex: (sym: string, ms: number) => Trade = (s, ms) => { const t = Math.floor(ms / MIN) * MIN; return { t, p: this.tape(s, t) }; },
     /** Is the stock in a spell without a trade on any exchange? */ private silent: (sym: string, minuteMs: number) => boolean = () => false,
+    /** Is a minute's last trade a specially priced one (3% off)? The trade history has it, and no bar does. */ private odd: (sym: string, minuteMs: number) => boolean = () => false,
   ) {}
 
+  /** Out of 20 stocks, how many are quoted all night. A scenario that needs many of them says so before anything is priced. */
+  busy = 9;
   kind(sym: string): Kind {
     const k = hash(this.seed, sym, 'kind') % 20;
-    return k < 9 ? 'busy' : k < 14 ? 'middle' : k < 18 ? 'rare' : 'day';
+    return k < this.busy ? 'busy' : k < 14 ? 'middle' : k < 18 ? 'rare' : 'day';
   }
 
   // ── the window ────────────────────────────────────────────────────────────────────────────
@@ -246,6 +249,8 @@ export class AddedHours {
     const names = () => [...new Set((q.get('symbols') ?? '').split(',').map((s) => s.trim().toUpperCase()).filter(Boolean))].sort();
     const m = /^\/stocks\/(?:([^/]+)\/)?(trades|quotes)\/latest$/.exec(path);
     if (m) {
+      // it answers these (15 minutes late), but the app never asks and nothing plays it: an error, not "no quote"
+      if (feed === 'delayed_sip') return send({ message: 'price world: the latest price of delayed_sip is not played' }, 400);
       // the paid feeds: refused on the free plan, on every measuring run
       if (feed === 'sip' || feed === 'boats') return send({ message: 'subscription does not permit querying recent SIP data' }, 403);
       const latest = (s: string) => {
@@ -260,11 +265,12 @@ export class AddedHours {
       return x ? send({ symbol: s, [kind]: x }) : send({ message: `no ${kind} found for ${s}` }, 404);
     }
     const h = /^\/stocks\/(?:([^/]+)\/)?(bars|trades)$/.exec(path);
-    if (!h || (h[2] === 'bars' && (q.get('timeframe') ?? '1Day') !== '1Min')) return null;
+    if (!h) return null;
     if (feed === 'delayed_sip') return send({ message: 'invalid feed: delayed_sip' }, 400);
     const from = time(q.get('start'), now - 5 * DAY, 'start');
     let to = time(q.get('end'), now, 'end');
     if (q.get('end') && to > now - LATE) return send({ message: 'subscription does not permit querying recent SIP data' }, 403);
+    if (h[2] === 'bars' && (q.get('timeframe') ?? '1Day') !== '1Min') return null; // day bars: price_world.ts has them, and stops them at the same 15 minutes
     to = Math.min(to, now - LATE);
     const desc = q.get('sort') === 'desc', limit = Number(q.get('limit') ?? 10_000);
     const rows = (s: string) => {
@@ -273,6 +279,7 @@ export class AddedHours {
       const add = (at: number) => {
         if (h[2] === 'bars') { const b = at >= from && at <= to ? this.bar(s, at) : null; if (b) out.push(b); return; }
         const ts = this.trades(s, at).filter((t) => t.t >= from && t.t <= to).map((t) => ({ t: new Date(t.t).toISOString(), p: t.p, s: 100, x: 'V' }));
+        if (ts.length && this.odd(s, at)) ts[ts.length - 1].p = Math.round(ts[ts.length - 1].p * 103) / 100;
         out.push(...(desc ? ts.reverse() : ts));
       };
       const first = Math.floor(from / MIN) * MIN, last = Math.floor(to / MIN) * MIN;
@@ -280,7 +287,7 @@ export class AddedHours {
       else for (let at = first; at <= last && out.length < limit; at += MIN) add(at);
       return out.slice(0, limit);
     };
-    if (h[1]) { const s = decodeURIComponent(h[1]).toUpperCase(); return send({ symbol: s, [h[2]]: rows(s), next_page_token: null }); }
+    if (h[1]) { const s = decodeURIComponent(h[1]).toUpperCase(); const r = rows(s); return send({ symbol: s, [h[2]]: h[2] === 'bars' && !r.length ? null : r, next_page_token: null }); }
     // many stocks: sorted by name, and a stock with nothing in the range is left out
     const all = names().map((s) => [s, rows(s)] as const);
     return send({ [h[2]]: Object.fromEntries(all.filter(([, r]) => r.length)), next_page_token: null });

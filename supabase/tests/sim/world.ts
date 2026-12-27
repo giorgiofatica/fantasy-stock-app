@@ -100,6 +100,13 @@ export class World {
   rpcCalls: Array<{ fn: string; at: number; user: string; req: Record<string, unknown>; res?: unknown }> = [];
   /** Every answer a manager's own client was given (its first 4,000 characters). */
   replies: Array<{ at: number; user: string; what: string; body: string }> = [];
+  /** Stocks that have left the list of those that can be bought, and when. */
+  readonly offList = new Map<string, number>();
+  /** As the nightly refresh of the stock list would: this stock no longer qualifies. */
+  async leaveList(symbol: string) {
+    await this.sqlOwner.query(`update symbols set is_draftable = false where symbol = $1`, [symbol]);
+    this.offList.set(symbol, clock.now());
+  }
   /** Leagues a scenario sets up so that their draft cannot start, and why (D1). */
   cannotStart = new Map<string, string>();
   /** Database requests of the server's own that fail for a while (prices have theirs: `prices.faults`). */
@@ -251,6 +258,7 @@ export class World {
         [s, `Sim ${s} Inc`, this.prices.priceAt(s, clock.now()), marketCap(this.opts.seed, s)]);
     }
     this.pricesSaved = this.prices.lastClosedDay(clock.now());
+    this.prices.noteSaved(new Map(SYMBOLS.map((s) => [s, this.prices.priceAt(s, clock.now())])));
   }
   /** The trading day whose close the saved prices are, or are newer than. */
   private pricesSaved: string | null = null;
@@ -264,6 +272,7 @@ export class World {
     if (this.pricesSaved === null || day <= this.pricesSaved) return;
     this.pricesSaved = day;
     const known = SYMBOLS.filter((s) => this.prices.hasPrice(s, now)); // one without a price keeps its last one
+    this.prices.noteSaved(new Map(known.map((s) => [s, this.prices.lastTrade(s, now).p])));
     await this.sqlOwner.query(`update symbols s set last_price = x.p, enriched_at = now() from unnest($1::text[], $2::numeric[]) x(s, p) where s.symbol = x.s`,
       [known, known.map((s) => this.prices.lastTrade(s, now).p)]);
   }
