@@ -233,14 +233,16 @@ Deno.test('one name the supplier does not take spoils a shared request, and only
   assertEquals([(await x.ask('trades/latest?symbols=SBB&feed=iex')).status, (await x.ask('SAA/trades/latest?feed=iex')).status], [200, 400]);
   assertEquals([x.w.readBroken('SAA', T, T), x.w.readBroken('SBB', T, T)], [true, false]);
   // an opening read never asks for one stock alone; any other run has to, unless its 30 requests for one stock are spent
+  const opening = (names: string) => x.ask(`bars?symbols=${names}&timeframe=1Min&feed=iex&start=${iso(OPEN)}&end=${iso(T)}`);
+  await opening('SAA,SBB,SCC');
   assertEquals([x.w.leftUnread('SBB', T, true), x.w.leftUnread('SBB', T, false)], [true, false]);
   for (const s of NAMES.filter((n) => !['SAA', 'SBB', 'SCC'].includes(n)).slice(0, 30)) await x.ask(`trades/latest?symbols=${s}&feed=iex`);
   assertEquals([x.w.leftUnread('SCC', T, false), x.w.leftUnread('SDD', T, false)], [true, false]);
   // SBB's trade was asked for alone, and it has traded today: that is its price, so no cap left it out
   assertEquals(x.w.leftUnread('SBB', T, false), false);
-  // another league's opening had SBB in a request that worked
-  await x.ask(`bars?symbols=SBB,SBC&timeframe=1Min&feed=iex&start=${iso(OPEN)}&end=${iso(T)}`);
-  assertEquals(x.w.leftUnread('SBB', T, true), false);
+  // another league's opening had SBB in a request that worked: that league read it, and this one still did not
+  await opening('SBB,SBC');
+  assertEquals([['SAA', 'SBB', 'SCC'], ['SBC', 'SBB']].map((stocks) => x.w.leftUnread('SBB', T, true, { stocks })), [true, false]);
   // the app's own reading: a price for the others, and a failed read for this one
   x.go(T + MIN);
   const g = await readCurrentPrices({ symbols: ['SAA', 'SBB', 'SBC'], rule: 'today', sessionOpenMs: OPEN, budget: newReadBudget() }, 'k', 's', () => T + MIN, x.fetcher);
@@ -255,12 +257,51 @@ Deno.test('a run may look up 20 stocks in the history, and may leave a stock out
   x.w.quiet({ symbols: [NAMES[27]], from: OPEN, to: OPEN + 60 * MIN, quote: 'narrow', elsewhere: false });
   for (let k = 0; k < 4; k++) {
     x.go(OPEN + (20 + k) * MIN);
+    await x.ask(`trades/latest?symbols=${NAMES.slice(0, 28).join()}&feed=iex`);
     for (let i = 0; i < 20; i++) await x.ask(`${NAMES[i]}/bars?feed=sip&timeframe=1Min&start=${iso(OPEN)}&end=${iso(OPEN + 2 * MIN)}&sort=desc&limit=1`);
     assertEquals([0, 25, 26, 27].map((i) => x.w.leftUnread(NAMES[i], OPEN + (20 + k) * MIN, false)), [false, k < 2, false, false]);
   }
   x.go(OPEN + 40 * MIN);
   await x.ask(`${NAMES[0]}/bars?feed=sip&timeframe=1Min&start=${iso(OPEN)}&end=${iso(OPEN + 2 * MIN)}`);
   assertEquals(x.w.leftUnread(NAMES[25], OPEN + 40 * MIN, false), false, 'no cap was spent');
+});
+
+Deno.test('the caps are counted run by run: not over another run of the same minute, nor over another job', async () => {
+  const x = supplier('regular'), T = OPEN + 20 * MIN, Q = NAMES[25];
+  x.go(OPEN - MIN);
+  x.w.quiet({ symbols: [Q, NAMES[26]], from: OPEN, to: OPEN + 60 * MIN, quote: 'wide', elsewhere: false });
+  x.go(T);
+  /** One run: it asks for all its stocks together, and looks `n` up in the history. */
+  const run = async (no: number, n: number, names = NAMES.slice(0, 26), fn = 'claims-run') => {
+    x.w.during({ no, fn });
+    await x.ask(`trades/latest?symbols=${names.join()}&feed=iex`);
+    for (let i = 0; i < n; i++) await x.ask(`${NAMES[i]}/bars?feed=sip&timeframe=1Min&start=${iso(OPEN)}&end=${iso(OPEN + 2 * MIN)}`);
+    x.w.during(null);
+  };
+  await run(1, 12); await run(2, 12);
+  assertEquals([1, 2].map((no) => x.w.leftUnread(Q, T, false, { run: no })), [false, false], 'twenty-four between them, and neither spent its twenty');
+  await run(3, 19); await run(4, 5, undefined, 'snapshot-week-start');
+  assertEquals([3, 4].map((no) => x.w.leftUnread(Q, T, false, { run: no })), [false, false], 'another job has caps of its own');
+  for (const no of [5, 6, 7]) { await run(no, 20); await run(no * 10, 20, undefined, 'snapshot-week-start'); }
+  assertEquals([5, 6, 7].map((no) => x.w.leftUnread(Q, T, false, { run: no })), [true, true, false], 'three runs in a row, though they share a minute');
+  assertEquals(x.w.leftUnread(NAMES[26], T, false, { run: 5 }), false, 'nobody asked for it');
+  await run(8, 20, NAMES.slice(0, 27));
+  assertEquals(x.w.leftUnread(NAMES[26], T, false, { run: 8 }), true, 'its first run out, whatever the runs before it did');
+  // the opening's own reads are no part of a run's 30 requests for one stock, though a league may have only one
+  x.w.faults.push({ kind: 'bad', from: T, to: T + MIN, symbols: [NAMES[40]] });
+  const singles = async (no: number, bars: number, alone: number) => {
+    x.w.during({ no, fn: 'claims-run' });
+    for (let i = 0; i < bars; i++) await x.ask(`bars?symbols=${NAMES[i]}&timeframe=1Min&feed=iex&start=${iso(OPEN)}&end=${iso(T)}`);
+    await x.ask(`trades/latest?symbols=${NAMES.join()}&feed=iex`);
+    for (let i = 0; i < alone; i++) await x.ask(`trades/latest?symbols=${NAMES[i]}&feed=iex`);
+    x.w.during(null);
+    return x.w.leftUnread(NAMES[39], T, false, { run: no });
+  };
+  assertEquals([await singles(20, 5, 26), await singles(21, 5, 30)], [false, true]);
+  // and a broken read is the run's that made it
+  x.w.faults.push({ kind: 'refuse', from: T, to: T + MIN, symbols: [Q] });
+  await run(9, 0);
+  assertEquals([[Q, 8], [Q, 9]].map(([s, no]) => x.w.readBroken(s as string, T, T, no as number)), [false, true]);
 });
 
 Deno.test('newest first over a long range is the newest, and a feed the stand-in does not know is said out loud', async () => {

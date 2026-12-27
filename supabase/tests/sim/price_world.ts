@@ -72,6 +72,10 @@ export interface Fault { kind: FaultKind; from: number; to: number; symbols?: st
  */
 export interface QuietSpell { symbols: string[]; from: number; to: number; quote: 'none' | 'narrow' | 'wide'; elsewhere: boolean }
 
+/** One request for prices: the stocks it names, and what kind it was. */
+interface Ask { named: string[]; path: string; /** One-minute bars of `iex`: what a 9:30 opening reads. */ opening: boolean; sip: boolean; bad: boolean; failed: boolean }
+interface Pass { at: number; asked: Ask[]; before?: Pass }
+
 /** Did the supplier fail the request, rather than answer it? */
 const failed = (f?: Fault) => f?.kind === 'refuse' || f?.kind === 'timeout' || f?.kind === 'bad';
 /** The stocks a request names. */
@@ -90,34 +94,58 @@ export class PriceWorld {
   readonly requests: Array<{ at: number; url: string }> = [];
   readonly faults: Fault[] = [];
   /** Every request an injected fault broke, and the stocks it asked for (none: it was about no stock, such as the clock). */
-  readonly broken: Array<{ at: number; symbols: string[] }> = [];
+  readonly broken: Array<{ at: number; symbols: string[]; /** The run of a job that made it. */ run?: number }> = [];
   /** How many requests a fault has broken so far (a caller compares it before and after its own call). */
   get faultHits(): number { return this.broken.length; }
-  /** Did a fault break a request in [from, to] that this stock's price could have come from? */
-  readBroken(sym: string, from: number, to: number): boolean {
-    return this.broken.some((b) => b.at >= from && b.at <= to && (!b.symbols.length || b.symbols.includes(sym.toUpperCase())));
+  /** Did a fault break a request in [from, to] that this stock's price could have come from (`run`: one that run of a job made)? */
+  readBroken(sym: string, from: number, to: number, run?: number): boolean {
+    return this.broken.some((b) => b.at >= from && b.at <= to && (run === undefined || b.run === run) && (!b.symbols.length || b.symbols.includes(sym.toUpperCase())));
   }
-  private readonly asked = new Map<number, Array<{ named: string[]; path: string; /** One-minute bars of `iex`: what an opening reads. */ opening: boolean; sip: boolean; bad: boolean; failed: boolean }>>();
+  private job: { no: number; fn: string } | null = null;
+  /** From now on this run of a job asks (null: nobody's run, such as a manager's own trade). */
+  during(job: { no: number; fn: string } | null) { this.job = job; }
+  /** What one run of the claims job asked for (or, outside any run, what was asked at one instant), and the run before it. */
+  private readonly passes = new Map<number, Pass>();
+  private last: { run?: Pass; none?: Pass } = {};
+  private note(at: number, ask: Ask) {
+    if (this.job && this.job.fn !== 'claims-run') return;
+    const key = this.job?.no ?? at, kind = this.job ? 'run' : 'none';
+    let p = this.passes.get(key);
+    if (!p) this.passes.set(key, this.last[kind] = p = { at, asked: [], before: this.last[kind] });
+    p.asked.push(ask);
+  }
   /**
-   * Did the claims run at `at` leave this stock without a price of its own accord? Either one bad name spoiled the request
-   * it shared, and it was not asked for alone (`opening`: that read never asks alone, and another league's may have had
-   * it); or a cap was spent before a request
-   * THIS stock still needed: 30 one-stock requests a run, 20 for the all-exchange history. One that has traded today needs
-   * no quote, and one with either needs no history. A stock left out goes first in the next run, so the third run in a row
-   * that leaves it out is not a cap's doing.
+   * Did this run of the claims job (`of.run`; without it, whatever was asked at `at`) leave the stock without a price of
+   * its own accord?
+   *
+   * `opening`, the 9:30 one: each league's read is its own, spends no cap and never asks for one stock alone. So only a
+   * bad name in the request for THIS league's stocks (`of.stocks`) leaves one out.
+   *
+   * Any other run: one bad name spoiled the request the stock shared and it was not asked for alone, or a cap was spent
+   * before a request the stock still needed: 30 one-stock requests a run, 20 for the all-exchange history. One that has
+   * traded today needs no quote, and one with either needs no history. A stock left out goes first in the next run, so the
+   * third run in a row that leaves it out is not a cap's doing. A run that never named the stock did not leave it out for a
+   * cap: nobody needed it then, or it was forgotten.
    */
-  leftUnread(sym: string, at: number, opening: boolean): boolean {
-    const out = (t: number) => {
-      const all = this.asked.get(t) ?? [], S = sym.toUpperCase(), alone = all.filter((r) => r.named.length === 1 && r.named[0] === S);
+  leftUnread(sym: string, at: number, opening: boolean, of: { run?: number; stocks?: string[] } = {}): boolean {
+    const S = sym.toUpperCase(), pass = this.passes.get(of.run ?? at);
+    if (!pass) return false;
+    if (opening && !this.evening) {
+      const has = pass.asked.filter((r) => r.opening && r.named.includes(S)), key = (xs: string[]) => [...new Set(xs.map((x) => x.toUpperCase()))].sort().join();
+      const own = of.stocks ? has.filter((r) => key(r.named) === key(of.stocks!)) : has, reads = own.length ? own : has;
+      return reads.some((r) => r.bad && r.named.length > 1) && reads.every((r) => r.failed);
+    }
+    const out = (p: Pass | undefined) => {
+      if (!p || this.sessionAt(p.at)?.date !== this.sessionAt(at)?.date) return false;
+      const all = p.asked.filter((r) => !r.opening), named = all.filter((r) => r.named.includes(S)), alone = named.filter((r) => r.named.length === 1);
+      if (!named.length) return false;
       const singles = all.filter((r) => r.named.length === 1 && !r.sip).length, history = all.filter((r) => r.sip).length;
-      const { open } = this.regular(etDate(t)), traded = (this.lastTradeAt(S, t)?.at ?? -Infinity) >= open;
-      const needs = traded ? ['trades'] : ['trades', 'quotes'];
-      const shared = all.some((r) => r.bad && r.named.length > 1 && r.named.includes(S));
-      if (shared && t === at && opening) return !all.some((r) => r.opening && !r.failed && r.named.includes(S));
-      const spoiled = shared && !needs.every((k) => alone.some((r) => r.path.includes(k)));
-      return (spoiled && singles >= 30) || (history >= 20 && !alone.some((r) => r.sip) && !traded && this.middle(S, t) === null);
+      const { open, close } = this.regular(etDate(p.at)), traded = (this.lastTradeAt(S, p.at)?.at ?? -Infinity) >= open;
+      const needs = p.at < open || p.at >= close ? ['quotes'] : traded ? ['trades'] : ['trades', 'quotes'];
+      const spoiled = named.some((r) => r.bad && r.named.length > 1) && !needs.every((k) => alone.some((r) => r.path.includes(k)));
+      return (spoiled && singles >= 30) || (history >= 20 && !alone.some((r) => r.sip) && !traded && this.middle(S, p.at) === null);
     };
-    return out(at) && !(out(at - MIN) && out(at - 2 * MIN));
+    return out(pass) && !(out(pass.before) && out(pass.before?.before));
   }
   /** The clock the supplier answers by (the sim clock). */
   constructor(readonly seed: number, private now: () => number, /** The schedule in force: `extended` is the 23-hour day (added_hours.ts). */ readonly hours: Hours = 'regular') {
@@ -134,6 +162,8 @@ export class PriceWorld {
   live(sym: string, ms: number): boolean {
     return this.hours === 'regular' ? this.hasPrice(sym, ms) : this.added.live(sym.toUpperCase(), ms) !== null;
   }
+  /** Could a live trade have had a price for it then: has it one, and could it be read? */
+  tradable(sym: string, ms: number): boolean { return this.live(sym, ms) && this.canPrice(sym, ms); }
   /** What the trading rules ask: a stock without a live price is one that cannot be bought or sold. */
   readonly forTrades = { priceAt: (s: string, ms: number) => this.priceAt(s, ms), hasPrice: (s: string, ms: number) => this.live(s, ms), marketOpen: (ms: number) => this.marketOpen(ms) };
   /** A stock's first and last price of a scored week. */
@@ -350,9 +380,9 @@ export class PriceWorld {
     this.requests.push({ at: now, url: url.href });
     const fault = this.faultFor(url);
     const minutes = url.searchParams.get('timeframe') === '1Min', sip = url.searchParams.get('feed') === 'sip';
-    this.asked.set(now, [...(this.asked.get(now) ?? []), { named: namedIn(url), path: url.pathname, opening: minutes && !sip, sip: minutes && sip, bad: fault?.kind === 'bad', failed: failed(fault) }]);
+    this.note(now, { named: namedIn(url), path: url.pathname, opening: minutes && !sip, sip: minutes && sip, bad: fault?.kind === 'bad', failed: failed(fault) });
     if (fault) {
-      this.broken.push({ at: now, symbols: namedIn(url).filter((s) => fault.kind === 'bad' ? fault.symbols!.includes(s) : fault.kind !== 'left_out' || this.leftOut(s, now)) });
+      this.broken.push({ at: now, run: this.job?.no, symbols: namedIn(url).filter((s) => fault.kind === 'bad' ? fault.symbols!.includes(s) : fault.kind !== 'left_out' || this.leftOut(s, now)) });
     }
     if (fault?.kind === 'timeout') throw new DOMException('The operation timed out.', 'TimeoutError');
     if (fault?.kind === 'bad') return new Response(JSON.stringify({ message: `invalid symbol: ${fault.symbols![0]}` }), { status: 400, headers: JSON_H });

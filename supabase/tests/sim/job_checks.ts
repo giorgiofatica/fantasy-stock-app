@@ -182,7 +182,7 @@ export class JobTape {
   private undone = new Map<string, { fn: string; league?: string; item: string; since: number; fired: number; told: boolean }>();
   private booked = new Map<string, Booked>();
   /** The claims job's runs, each with the row that stood after it: judged once its claims have been walked through. */
-  private claimRuns: Array<{ at: number; job: string; status?: string; message: string }> = [];
+  private claimRuns: Array<{ no?: number; at: number; job: string; status?: string; message: string }> = [];
   constructor(private w: World, private r: Rubric) {}
   /** The market outside the regular session, while its hours are in force. */
   private get added() { return this.w.prices.hours === 'extended' ? this.w.prices.added : undefined; }
@@ -195,7 +195,7 @@ export class JobTape {
     this.settle(fn, run.at);
     const day = dayOf(run.at);
     const row = (await w.sqlOwner.query<{ status: string; error_message: string | null }>(`select status, error_message from cron_job_status where job_name = $1 and run_date = $2`, [fn, day])).rows[0];
-    if (fn === CLAIMS) { this.claimRuns.push({ at: run.at, job: run.job, status: row?.status, message: row?.error_message ?? '' }); return; }
+    if (fn === CLAIMS) { this.claimRuns.push({ no: run.no, at: run.at, job: run.job, status: row?.status, message: row?.error_message ?? '' }); return; }
     const left: Array<{ league?: string; items: string[] }> = [];
     if (fn === DELETIONS) left.push({ items: await undoneDeletions(w, run.at) });
     else {
@@ -211,7 +211,7 @@ export class JobTape {
   /** The claims job, once every league's claims have been walked through: what each run left undone, against its row. */
   async claims(walks: Array<{ leagueId: string; undone: Map<number, string[]> }>) {
     for (const run of this.claimRuns.splice(0)) {
-      const left = walks.map((x) => ({ league: x.leagueId, items: x.undone.get(run.at) ?? [] }));
+      const left = walks.map((x) => ({ league: x.leagueId, items: x.undone.get(run.no ?? run.at) ?? [] }));
       this.honest(run, CLAIMS, left, run.status, run.message);
       await this.repair(CLAIMS, run.at, left);
       if (left.some((x) => x.items.length)) this.seen.push({ fn: CLAIMS, at: run.at });

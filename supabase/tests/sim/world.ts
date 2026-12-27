@@ -195,14 +195,19 @@ export class World {
             from public.trading_window_status(now()) t where t.status = 'closed' and exists (select 1 from claims where status = 'pending')`)).rows[0];
         return r?.t ? Number(r.t) : null;
       },
-      deliver: async (url, headers, body) => {
-        const hits = w.faultHits;
+      deliver: async (url, headers, body, no) => {
+        const hits = w.faultHits, fn = /\/functions\/v1\/([\w-]+)/.exec(url)?.[1] ?? '';
+        // two runs of the claims job can share a minute: what each wrote, and what each asked for, tells them apart
+        const last = async () => Number((await w.sqlOwner.query<{ n: string }>(`select coalesce(max(id), 0)::text n from sim_audit_claims`)).rows[0].n);
+        const from = fn === 'claims-run' ? await last() : null;
+        w.prices.during({ no, fn });
         const res = await fetch(url.replace(/^https:\/\/[^/]+/, SUPABASE_URL), {
           method: 'POST', headers: { 'content-type': 'application/json', ...headers }, body: JSON.stringify(body ?? {}),
         });
         let b: unknown = null; try { b = await res.json(); } catch { /* none */ }
         await w.rest.idle(); // work a handler left running after it answered finishes before the next step
-        return { status: res.status, body: b, faulted: w.faultHits > hits };
+        w.prices.during(null);
+        return { status: res.status, body: b, faulted: w.faultHits > hits, wrote: from === null ? undefined : [from, await last()] };
       },
       onRun: (r) => w.log.job(r),
       after: async (r) => { await w.savePrices(); for (const f of w.afterJob) await f(r); },

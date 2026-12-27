@@ -84,6 +84,20 @@ Deno.test('J2 and J3 claims: a run that left a claim it had to end is no success
   assertEquals(await play([40]), { broke: '', looked: 3, seen: 1 });
   assertEquals(await play([42]), { broke: 'J3', looked: 3, seen: 1 }); // the last run of the season: nothing repaired it
 });
+Deno.test('J2 claims: of two runs in one minute, only the one that left work undone is held to its row', async () => {
+  const t = at('2027-01-05T14:50:00Z');
+  const play = async (undone: number) => {
+    let status = 'failed';
+    const query = (sql: string) => Promise.resolve({ rows: /cron_job_status/.test(sql) ? [{ status, error_message: 'm' }] : [] });
+    const r = new Rubric(), tape = new JobTape({ sqlOwner: { query }, faultOn: () => false, prices: { hours: 'regular' } } as unknown as World, r);
+    await tape.after({ no: 7, at: t, job: 'claims_run_check', kind: 'handler', fn: 'claims-run' });
+    status = 'success';
+    await tape.after({ no: 8, at: t, job: 'claims_run', kind: 'handler', fn: 'claims-run' });
+    await tape.claims([{ leagueId: 'L', undone: new Map([[undone, ['a claim is still waiting']]]) }]);
+    return r.violations.map((v) => v.rule);
+  };
+  assertEquals([await play(7), await play(8)], [[], ['J2']]);
+});
 
 Deno.test('J1 and J2: every job played that they do not judge is named, a new one included', () => {
   const run = (job: string, fn?: string): JobRun => ({ at: 0, job, kind: fn ? 'handler' : 'sql', fn });
