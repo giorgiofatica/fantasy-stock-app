@@ -66,7 +66,7 @@ export async function runSeason(seed: number, outDir = '', keep?: (k: Kept) => v
   const hoursUnread = (t: number) => w.prices.hours === 'extended' && w.dbFaults.some((f) => t >= f.from && t < f.to && f.match.test('/rest/v1/rpc/trading_window_status'));
   const rubric = new Rubric(), jobs = new JobTape(w, rubric), tape = new ScoreTape(w), met = new Set<Met>(), judged = new Set<string>(), traded = new Set<string>();
   const walks: Walk[] = [];
-  const claimRuns = () => w.scheduler.runs.filter((r) => r.kind === 'handler' && r.fn === 'claims-run').map((r) => ({ at: r.at, able: r.status! < 300 && !(r.faulted && w.dbFaults.some((f) => r.at >= f.from && r.at < f.to)) }));
+  const claimRuns = () => w.scheduler.runs.filter((r) => r.kind === 'handler' && r.fn === 'claims-run').map((r) => ({ at: r.at, no: r.no, wrote: r.wrote, able: r.status! < 300 && !(r.faulted && w.dbFaults.some((f) => r.at >= f.from && r.at < f.to)) }));
   const judgeTrades = async (league: string) => {
     const l = await readLedger(w, league), trades = tradeCalls(w, league);
     traded.add(league);
@@ -89,9 +89,9 @@ export async function runSeason(seed: number, outDir = '', keep?: (k: Kept) => v
   const load: SeasonResult['load'] = { supplierPerRun: 0, supplierJob: '', dbPerRun: 0, dbJob: '', jobRuns: 0 };
   let sup0 = 0, db0 = 0;
   const origDeliver = w.scheduler['hooks'].deliver;
-  w.scheduler['hooks'].deliver = async (u, h, b) => {
+  w.scheduler['hooks'].deliver = async (u, h, b, no) => {
     sup0 = w.prices.requests.length; db0 = w.rest.calls.length;
-    const r = await origDeliver(u, h, b);
+    const r = await origDeliver(u, h, b, no);
     const fn = /\/functions\/v1\/([\w-]+)/.exec(u)?.[1] ?? u;
     const sup = w.prices.requests.length - sup0, dbn = w.rest.calls.length - db0;
     if (sup > load.supplierPerRun) { load.supplierPerRun = sup; load.supplierJob = fn; }

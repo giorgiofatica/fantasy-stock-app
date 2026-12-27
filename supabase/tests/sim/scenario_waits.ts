@@ -57,7 +57,7 @@ const DOWN = {
   alone: 'a league beside it, settled on time although one name spoils the shared request',
   firstLate: 'a stock that first trades at 9:31, filled at that opening price while others have none',
   inTime: 'a stock that first trades just as the history requests run out, and is filled at once',
-  unsaved: 'an opening that cannot be saved until 9:51, with a stock that first trades at 9:43',
+  unsaved: 'an opening that cannot be saved until 9:50, with a stock that first trades at 9:43',
 } as const;
 
 export async function playWaits(w: World, outage = false): Promise<ClaimFacts> {
@@ -410,7 +410,7 @@ export async function playWaits(w: World, outage = false): Promise<ClaimFacts> {
     // the one ahead waits for a price, the one behind for them: neither can read why, and all they can read is the same
     const [a, z, , , s] = two;
     const read = async (u: string) => {
-      const own = async (cols: string) => { const r = await w.as(u).from('claims').select(cols).eq('league_id', B.id).eq('symbol', s).eq('user_id', u); return r.error ? 'refused' : JSON.stringify(r.data); };
+      const own = async (cols: string) => { const r = await w.as(u).from('claims').select(cols).eq('league_id', B.id).eq('symbol', s).eq('user_id', u); return r.error ? (r.error.code === '42501' ? 'refused' : `another error: ${r.error.code}`) : JSON.stringify(r.data); }; // (42501: no right to read it)
       return new Map([['their own claim that waits', await own('status, stage, waiting_since, reason, run_date')], ['why it waits', await own('wait_reason')]]);
     };
     const first = await read(a);
@@ -631,23 +631,24 @@ export async function playWaits(w: World, outage = false): Promise<ClaimFacts> {
       }
     }
     await until(reg(day) + 30 * MIN);
-    const over = Array.from({ length: 10 }, (_, i) => reg(day) + (15 + i) * MIN).filter((t) => [...quiet].some((s) => w.prices.leftUnread(s, t, false)));
+    const over = w.scheduler.runs.filter((r) => r.fn === 'claims-run' && r.at >= reg(day) + 15 * MIN && r.at < reg(day) + 25 * MIN && [...quiet].some((s) => w.prices.leftUnread(s, r.at, false, { run: r.no }))).map((r) => r.at);
     say(`${n} quiet stocks claimed; the runs that left some unread: ${over.map((t) => new Date(t).toISOString().slice(11, 16)).join(', ') || 'none'}`);
     if (over.length) came.add(DOWN.capped);
     await settled(day);
 
-    // ── Wednesday: no run can save anything until 9:51. (Not 9:50: claims_run_check calls the job as well every five
-    // minutes while a league is late, and two runs in one simulated minute are judged as one) ──────────────────────────────────
+    // ── Wednesday: no run can save anything until 9:50. That minute has two when claims_run_check comes first: it calls the
+    // job as well, every five minutes while a league is late. The first run settles the opening, and the second fills what that
+    // one left waiting. When claims_run comes first no league is late any more, and the next run is 9:51's ──────────────────────
     await evening('2027-01-13');
     const e = await cast(E), t = await cast(T);
     const on = one(e, canBeBusy);
     if (on) { take(e, [on[0]], [on[2]]); isBusy(on[1]); isBusy(on[2]); await claim(E, on[0], on[2], on[1]); }
     const late = one(e, canBeQuiet);
     if (late) { take(e, [late[0]], [late[2]]); isBusy(late[1]); hush(late[2], 13); await claim(E, late[0], late[2], late[1]); }
-    if (on && late) plan(DOWN.unsaved, { l: E, uid: on[0], symbol: on[2], is: ['won'], within: [21, 21] }, { l: E, uid: late[0], symbol: late[2], is: ['won'], within: [22, 22] });
+    if (on && late) plan(DOWN.unsaved, { l: E, uid: on[0], symbol: on[2], is: ['won'], within: [20, 20] }, { l: E, uid: late[0], symbol: late[2], is: ['won'], within: [20, 21] });
     else skip(DOWN.unsaved, E);
-    w.dbFaults.push({ from: reg(day), to: reg(day) + 21 * MIN, method: 'POST', match: /\/rpc\/commit_claims_run/, hits: 0 });
-    say(`no claims run can save anything for the first 21 minutes of ${day}`);
+    w.dbFaults.push({ from: reg(day), to: reg(day) + 20 * MIN, method: 'POST', match: /\/rpc\/commit_claims_run/, hits: 0 });
+    say(`no claims run can save anything for the first 20 minutes of ${day}`);
     // the hold is for the league with claims, and for ten minutes; a league with none trades from the open
     const inE = one(e, canBeBusy), inT = one(t, canBeBusy);
     await until(reg(day) + 5 * MIN + 10_000);
