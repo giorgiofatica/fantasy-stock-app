@@ -84,3 +84,56 @@ test('--check: a CRLF rewrite of an unchanged migration does not go stale', (t) 
 
   assert.equal(gen(root, '--check').status, 0, 'line endings alone must not make the map stale');
 });
+
+// The map's OUTPUT can change while every source the index fingerprints stays the same:
+// an edit to the generator itself (flow definitions, attribution rules), to
+// annotations.json, or to a source line a flow anchor resolves against. Reproduced
+// 2026-12-21 on fix/arch-weekly-scoring-anchors: a generator-only change with
+// origin/main's architecture.json copied back over the regenerated one, and --check
+// still said "current" with the same sourceHash. So --check also rebuilds the map and
+// compares it with the committed one; "current" now means "regenerating would write the
+// same map", which is the claim CI's step name makes.
+test('--check: stale after a generator-only change, current again after regenerating', (t) => {
+  const root = scratchRoot();
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  assert.equal(gen(root).status, 0);
+  assert.equal(gen(root, '--check').status, 0);
+
+  const script = join(root, 'scripts/gen-architecture.mjs');
+  const src = readFileSync(script, 'utf8');
+  const before = "title: 'Join a league by code',";
+  assert.ok(src.includes(before), 'probe flow title moved; update this test');
+  writeFileSync(script, src.replace(before, "title: 'Join a league by invite code',"));
+
+  const stale = gen(root, '--check');
+  assert.equal(stale.status, 1, `a generator-only change must make --check exit 1:\n${stale.stdout}${stale.stderr}`);
+  assert.match(stale.stderr, /STALE/);
+  assert.match(stale.stderr, /flows/, `diff should name the section that changed:\n${stale.stderr}`);
+
+  assert.equal(gen(root).status, 0);
+  assert.equal(gen(root, '--check').status, 0, 'regenerating must make the map current again');
+});
+
+test('--check: stale after an annotations.json-only change', (t) => {
+  const root = scratchRoot();
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  assert.equal(gen(root).status, 0);
+  const ann = join(root, 'docs/architecture/annotations.json');
+  const a = JSON.parse(readFileSync(ann, 'utf8'));
+  a['flow.join-by-code'] = 'probe annotation';
+  writeFileSync(ann, JSON.stringify(a, null, 2) + '\n');
+
+  const stale = gen(root, '--check');
+  assert.equal(stale.status, 1, `an annotation change must make --check exit 1:\n${stale.stdout}${stale.stderr}`);
+  assert.match(stale.stderr, /flows/);
+});
+
+test('--check: a generator change that does not change the map stays current', (t) => {
+  const root = scratchRoot();
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  assert.equal(gen(root).status, 0);
+  const script = join(root, 'scripts/gen-architecture.mjs');
+  writeFileSync(script, readFileSync(script, 'utf8') + '\n// a comment changes no output\n');
+  const r = gen(root, '--check');
+  assert.equal(r.status, 0, `output-neutral edit should stay current:\n${r.stderr}`);
+});
