@@ -1,0 +1,261 @@
+# Scope: the simulated season on the 23-hour hours
+
+Written by the Planner, 2026-12-26, for the Test Lead, at the Orchestrator's request. It is
+one of the things left before the hours switch. **Simulator only: the setting in production
+stays `regular`.** No code is written here and nothing is approved by it; the switch is
+still Giorgio's.
+
+Facts are from `origin/main` @ `98726e05`. The Planner read the files named and ran nothing.
+Times are Eastern, the market's clock.
+
+Rules: [`../PRODUCT_RULES.md`](../PRODUCT_RULES.md), Trading, "The app follows the market's
+hours" and what sits under it. Specs: the switch
+([`2026-12-02-market-hours-switch-build-spec.md`](2026-12-02-market-hours-switch-build-spec.md)),
+the prices ([`2026-12-05-prices-in-the-added-hours-spec.md`](2026-12-05-prices-in-the-added-hours-spec.md)),
+claims ([`2026-12-18-claims-wait-at-regular-open-plan.md`](2026-12-18-claims-wait-at-regular-open-plan.md)).
+
+## 0. Where the simulator stands, as read
+
+- `--hours extended` plays any scenario on the 23-hour day (`run.ts`), and `winter`,
+  `spring` and `autumn` are whole seasons on the real 2027 calendar (`scenario_season.ts`,
+  `market_days.ts`).
+- The nightly's 21 plays are all on today's hours (`nightly.ts`, the workflow). Nothing
+  plays the 23-hour day on a schedule.
+- No play changes the hours with a season running. They are set once, when the market is
+  seeded (`World.seedMarket`), and the price world keeps one setting for the whole run
+  (`PriceWorld.hours`).
+- The `outage` week times every break from 9:30 AM under both hours (`scenario_waits.ts`,
+  `down`). No break is planted at an evening opening.
+- The list of known 23-hour failures is empty (`known_failures.ts`).
+
+## 1. What must be played under `extended`
+
+Each line is a situation that has to come up in some league. One that comes up in none is
+a finding, as in the claims weeks. "Seen" is what the Planner saw in a scenario file; the
+Test Lead confirms from a run.
+
+**1a. Sunday 9:00 PM, the week opens**
+
+| | Situation | Seen on main |
+|---|---|---|
+| 1 | A sale at 8:59:30 PM is refused. After 9:00 PM a buy of a busy stock goes through at its live price | not seen at this minute |
+| 2 | A buy made on Sunday evening counts once in the new week, as a mid-week buy | not seen |
+| 3 | Starting prices: a busy stock's is its first trade from 9:00 PM; a quiet stock's arrives with its first trade, in the night or at Monday 9:30 AM; a stock with no trade by Monday 9:40 AM takes the last regular close. Each is written when it arrives, and the run that finds some still waiting does not fail | `scenario_scoring.ts` opens the week on Sunday |
+| 4 | A stock held at 9:00 PM and sold at 9:00:03 PM, before its starting price is saved, still gets its starting row and its gain (the claims plan, section 2.5, "to verify") | not seen |
+| 5 | Both Sundays on which the clocks change: 2027-03-14 and 2027-11-07 | `spring`, `autumn` |
+| 6 | A Monday holiday: the week opens Monday 9:00 PM (2027-01-18, 2027-02-15) | `winter`, `spring` |
+| 7 | A draft that is running across 9:00 PM on a Sunday | `scenario_draft.ts` restarts one at 10:00 PM; none seen crossing |
+
+**1b. Friday 8:00 PM, the week closes**
+
+| | Situation | Seen on main |
+|---|---|---|
+| 1 | A trade at 8:00:00 PM is refused for the hours | `scenario_trading.ts`, "seconds after Friday's close" |
+| 2 | The week's last price is the last trade up to 8:00 PM, trades from 4:00 to 8:00 PM included, although nobody could trade in the app then | the price world's `weekEnd` |
+| 3 | A scoring run before the closing prices are saved skips the week. They are saved by the 8:25 PM run and the week is scored at 8:45 PM | `scenario_faults.ts` header |
+| 4 | Standings, the claim order, the playoff seeds and the champion are all in place before Sunday 9:00 PM | not seen as a check |
+| 5 | A claim still waiting at 8:00 PM is carried to Sunday 9:00 PM and can be cancelled over the weekend | `scenario_waits.ts`, "carried" |
+| 6 | A claims pass that starts at 7:59:58 PM fills nothing after 8:00 PM | not seen |
+| 7 | A Friday holiday: the week closes Thursday 8:00 PM (2027-03-26). A half-day Friday: 5:00 PM (2027-11-26) | `spring`, `autumn` |
+
+**1c. The hour from 8:00 to 9:00 PM, Monday to Thursday**
+
+| | Situation | Seen on main |
+|---|---|---|
+| 1 | Every buy and sale is refused for the hours. The hard case: a busy stock at 8:30 PM, which already has a fresh overnight quote | `scenario_trading.ts`, "in the evening"; the 8:30 PM case not seen |
+| 2 | Claims can be placed, cancelled and reordered. One placed at 8:30 PM runs at 9:00 PM the same evening | not seen |
+| 3 | A claim carried at 8:00 PM runs again at 9:00 PM as an ordinary claim: the order at that run decides | not seen on a weeknight |
+| 4 | No claim is settled between 8:00 and 9:00 PM | C2's check |
+
+**1d. Claims at 9:00 PM the evening before**
+
+| | Situation | Seen on main |
+|---|---|---|
+| 1 | Both stocks busy: the claim fills in the 9:00 or 9:01 PM pass at that minute's live price, the buy and the sale from the same pass | `scenario_claims.ts`, `scenario_waits.ts` |
+| 2 | A quiet stock on either side: the claim waits through the night and fills after 9:30 AM at a price from that day's session. Never a last trade at night, and never the wide 4:00 AM quote that stays all day | `scenario_waits.ts` |
+| 3 | A stock whose overnight quote fails one test only (old, wide, or few shares) | `scenario_waits.ts`, `scenario_trading.ts` |
+| 4 | No trade all day: carried at 8:00 PM | 1b.5 |
+| 5 | The league's hold lifts when the 9:00 PM pass commits; a busy claim fills in the pass that leaves a quiet one waiting | the plan's test 15; not seen in a season |
+| 6 | At night, a buy of a stock that a waiting claim blocks is refused as `no_live_price`, and the sale of the stock that pays for it as `claim_locked` | `scenario_waits.ts` |
+| 7 | A second choice that waits, and one that runs, at night | `scenario_waits.ts` |
+| 8 | The week is scored late (a Monday heal), so the order is reset while a claim waits: the order at the pass that fills it decides | not seen |
+| 9 | The evening before a holiday has no opening (Wednesday 2027-11-24). Claims placed then run at 9:00 PM on the holiday | `scenario_season.ts` claims on a holiday |
+
+**1e. Holidays and half days.** `winter`, `spring` and `autumn` hold every such day of
+2027 that falls in them: the Monday holidays of January and February, Good Friday,
+Thanksgiving inside a week, and the half day that ends a week. No real day through 2027 is a half day followed by an opening the same evening,
+so that is not played.
+
+**1f. A switch with a season running.** New. On a Saturday at noon, with a season in its
+regular weeks, the simulator makes the two statements Giorgio would (`price_ready`, then
+the schedule in force), and the season goes on to a champion.
+
+| | Situation |
+|---|---|
+| 1 | The week that ended before the switch was scored before it. Its scores, standings and claim order are the same after |
+| 2 | Claims placed before the switch, on Friday evening and Saturday morning, run on Sunday at 9:00 PM. None runs on Monday at 9:30 AM, and none ends for a missed day |
+| 3 | Claims placed after the switch, the same weekend |
+| 4 | The next week opens Sunday 9:00 PM and closes Friday 8:00 PM, and is scored once |
+| 5 | A league whose draft finished before the switch plays its first week after it. A draft on the Sunday after it |
+| 6 | Trades on Saturday are refused before and after the switch; one at Sunday 9:05 PM goes through |
+| 7 | The switch lands in the playoffs in one play |
+| 8 | **Unclean:** Friday's closing prices could not be saved before the switch (a planted break), and the week is saved and scored after it. See question 1 |
+| 9 | **Back:** on a later weekend the hours go back to `regular`. Claims placed on Saturday run on Monday at 9:30 AM, and the week opens then. See question 2 |
+
+For this the simulator's own answers have to follow the hours in force at each moment, not
+the hours the run began with.
+
+**The plays.**
+
+1. The nightly's 21 plays, each with `--hours extended`.
+2. `winter`, `spring` and `autumn` with `--hours extended`, two seeds each.
+3. The switch (1f): the clean season on two seeds; the unclean one and the one that goes
+   back, one seed each.
+4. A week whose supplier fails at night (section 5).
+5. A week in which the claims job does not fire (section 5).
+6. Two seasons on a supplier that answers the other way (section 3).
+
+## 2. The rules of `docs/testing/RUBRIC.md` under `extended`
+
+No rule's sentence changes: the ones that depend on the hours already say "the hours in
+force". What changes is the right answer at a given moment.
+
+| Rule | The right answer on the 23-hour day |
+|---|---|
+| O6 | Trading from Sunday 9:00 PM to Friday 8:00 PM, shut from 8:00 to 9:00 PM. Shut from 8:00 PM the evening before a holiday to 9:00 PM on it, and from 5:00 PM on a half day |
+| O4, O5 | Outside 9:30 AM to 4:00 PM a trade needs a live quote and fills at its middle. With none it is refused as `no_live_price`. On the made-up supplier no stock has one from 4:00 to 8:00 PM or from 4:00 to 9:30 AM |
+| C1 | A claim can be placed only in the shut stretches above |
+| C2 | The opening run is at 9:00 PM the evening before. A claim that waits is tried every minute until 8:00 PM the next day, then carried |
+| C4 | The order is reset when the week is scored, on Friday evening. If the week is scored late, the order at the pass that fills a claim decides |
+| C8, C9 | Already written for both hours. The evening run fills at the live price of the minute it runs, however late it runs |
+| D10 | Already written for both hours. On a weekend the price is the last trade |
+| W2, W4, W5, W10 | The week's first price is the first trade from Sunday 9:00 PM, waited for until Monday 9:40 AM, and its last the last trade up to Friday 8:00 PM. A buy from Sunday 9:00 PM on is a mid-week buy |
+| W3 | The closing prices are saved by a run 20 minutes or more after the close, and the week is scored at the next scoring run (the note of 2026-12-24) |
+| J2, J5 | A week-start run that is only waiting is no failure (the note of 2026-12-21) |
+| J3 | "Two firings" are counted on the 23-hour day's firings |
+
+**The same answer under both:** D1 to D9, O1 to O3, O7, O8, C3, C5, C6, C7, C10, W1, W6
+to W9, S1 to S5, J1, J4, J6, P1 to P4. They still have to be checked on the 23-hour day:
+done (section 4) asks for every rule.
+
+**Rubric text the Planner owes, handed to the Test Lead with the checks:**
+
+- **C6's note says a claim whose run did not happen "is not ruled". That is out of date.**
+  It moves to the next opening by itself (the claims plan, sections 9 and 10; the plan
+  approved 2026-11-23, live since 2026-12-09). No path writes `missed_run`. The note is
+  corrected before play 5.
+- A note under O6 with the shut stretches of the table above.
+- A note for the switch, once question 1 is answered.
+
+## 3. What the made-up price supplier does at night
+
+`added_hours.ts` already holds the night as measured on the free plan (price spec, section
+2). Keep it. Of every 20 stocks:
+
+| Kind | How many | At night, 8:00 PM to 4:00 AM | The rest of the added hours |
+|---|---|---|---|
+| Busy | 9 | A quote seconds old and a fraction of a percent wide; trades most minutes, readable 15 minutes late | Trades, and no live price |
+| Middle | 5 | A good quote about half the time. Now and then one that fails a single test, and not by much | The same |
+| Rare | 4 | A quote half an hour old or more, and 30% wide. A handful of trades | The same |
+| No night session | 2 | No quote and no trade | Some trades |
+
+For every kind: one last, wide quote at 4:00 AM that then stays all day; the all-exchange
+history readable once it is 15 minutes old and refused before that; the one-exchange feed
+silent from 4:00 PM to 9:30 AM; spells of three hours with no trade at all.
+
+**To add.**
+
+- **A stock that trades only from 9:30 AM to 4:00 PM**: no quote and no trade in any added
+  hour. At least one in every league's holdings in the whole seasons. Its starting price is
+  its first trade on Monday morning, its closing price Friday's 4:00 PM trade, and a claim
+  on it placed in the evening fills the next morning.
+- **Two seasons on a supplier that answers the other way**, because these are assumed and
+  not measured (price spec, section 9; the claims plan, section 11):
+  1. The all-exchange history holds no trade between 8:00 PM and 4:00 AM. Every starting
+     price then waits for the morning.
+  2. No overnight quote shows 100 shares a side. Every stock then waits at night.
+
+  In both nothing may break: trades are refused for the price, claims wait and fill in the
+  morning, weeks are scored right and on time.
+- **Every report names what is measured and what is assumed.** Also assumed: the shape of
+  the many-stock overnight quote reply, quotes being fresh in the first two minutes after
+  9:00 PM, the one-exchange feed staying silent from 8:00 to 9:30 AM, and 5:00 PM as the
+  close on a half day.
+
+How many stocks really wait on a Sunday night is unmeasured. The mix above is invented, and
+a report must not give its share of waiting stocks as a forecast.
+
+## 4. What counts as done
+
+1. Every play of section 1 has run on one named commit of main, and its report is in the
+   one reports place and on the dashboard.
+2. Every rule of the rubric was checked at least once under `extended`, and every
+   situation of section 1 came up. A rule nobody checked, or a situation that came up in no
+   league, is a problem, as the nightly already counts it.
+3. No rule is broken and the list of known failures is still empty. A failure is fixed in
+   the app and the play is run again. No rule is loosened to make a run pass.
+4. Every "not judged" and "not played" line in the reports is one that section 6 or 7
+   names. Any other is a finding.
+5. On the same commit the nightly's 21 plays on today's hours still pass.
+6. Each new check is shown to fail on broken data, as the smoke set does for the others:
+   the switch, the night outage, the claims job that did not fire.
+7. The same seed gives the same season twice for the switch plays.
+8. The Test Lead reports to the Orchestrator what was played, on which commit, and what is
+   assumed about the supplier.
+
+Done here means the app keeps its rules against the made-up supplier. It does not mean the
+real supplier behaves that way: the measuring runs stay open (price spec, section 9).
+
+## 5. The three gaps the Orchestrator named
+
+- **Supplier outages on the long day: in this scope.** The rules exist (J2 to J4; "our
+  price read failed: the claim waits and the run is recorded as failed"). One week with:
+  every request failing from 8:58 to 9:12 PM across an evening opening; the overnight feed
+  alone refusing for an hour in the night while a claim waits; the history failing from
+  8:20 to 8:40 PM on a Friday; one stock left out of the answers for an evening. It is the
+  `outage` week with its breaks timed from the opening in force.
+- **A claims job that does not fire: in this scope, small.** The evening opening is the
+  one nobody is awake for. Two cases. Stopped for 20 minutes across 9:00 PM: the first
+  pass fills at that minute's price and is recorded as late. Stopped for a whole window
+  (`claims_run` alone; `claims_run_check` and `claims_move_unrun` still fire): every claim
+  is carried to the next opening, none is ended and none is lost, and the late-run check
+  says so.
+- **A price request that hangs: not in this scope.** The simulator answers a timeout at
+  once, so no time passes inside a run. What a real hang adds is a run that meets its own
+  time limit, or a minute's pass still going when the next one starts. That is the same on
+  today's hours, and it needs the clock to move inside a request, which is a change to the
+  simulator's engine. The Planner's recommendation: its own piece of work, judged by J1, J2
+  and C2 under both hours.
+
+## 6. Open questions, for the Orchestrator
+
+None goes to Giorgio from the Planner.
+
+1. **A week traded on today's hours and saved or scored after the switch: which prices
+   end it?** No ruling names this case. The Planner's reading, from "the scoring window and
+   the trading window are the same window, always" (2026-12-02): that week ends at Friday
+   4:00 PM, the hours it was traded on, and a price from 7:59 PM would score four hours
+   nobody could trade. What the app does was not read. Recommended whatever the answer:
+   the switch's checklist gains one line, "no finished week is unscored", checked by a
+   query before the statement. Until this is answered, situation 1f.8 is played and that
+   week is reported as not judged.
+2. **Is going back to `regular` played?** The Planner's recommendation: yes, once. Going
+   back is what would be done if something breaks after the switch, and the switch spec
+   tests a claim through it in both directions.
+3. **Does a 23-hour part join the nightly now?** Recommended: a small one (a season, a
+   claims week that waits, one calendar season), so the hours do not rot before the switch.
+   After the switch the nightly plays the hours production is on.
+4. **The hanging request:** agree it is its own piece, and say when.
+5. **The Claims report's day.** No rule checks which day a fill is listed under, and on
+   the 23-hour day it is Sunday (ruled 2026-12-05). The server change is built and held
+   until after the push of 2026-12-29. Add a rule and a check once it is on main?
+
+## 7. Not in this scope
+
+- A switch made while a window is open under either set of hours. No function refuses it
+  (the switch is kept light, 2026-12-02); the checklist is what prevents it.
+- A stock with no trade in a whole week, or one that stops trading. The first keeps its
+  matchup pending; neither has a ruling beyond the bought-out case, and the plan is owed.
+- Many leagues at once on the long day (the edge-read cap), and random seasons.
+- The app's screens. The simulator plays the server.
+- The real supplier, any key, and anything in production.
