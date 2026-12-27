@@ -698,6 +698,30 @@ building anything, and don't reopen a rule without him.
     elsewhere. Fuller market coverage is part of the price-supplier decision. A stock that
     has stopped trading for good (delisted) is a separate case that this rule makes
     necessary to design: its last price cannot be used for ever.
+  - **A stock held on Monday, sold in the week, with no trade on Friday: its league's week
+    closes a few minutes after the others, and that is accepted** (the Planner's reading,
+    2026-12-26; raised by the Orchestrator as STATUS item 88, with the recommendation to
+    accept; not his words, and not put to him: no ruling of his changes and the result is
+    right). Read by the Planner on main `98726e05`.
+    - What happens. The week's close wants a closing price for every stock a manager held
+      on Monday, sold since or not, and writes nothing for the league until it has them all
+      (`snapshot-week-end/close.ts`, `buildCloseWork`). Friday's first two tries, at 21:05Z
+      and 21:10Z, find no price for a stock with no trade that day. The third, at 21:15Z,
+      takes that stock's most recent real close from the same week
+      (`weekEndPriceRequest`). A quiet stock still held on Friday waits the same way.
+    - The result is right. A stock sold in full is scored from its sale price
+      (`process-week-results/user-score.ts`), so the closing price put on its row moves no
+      figure.
+    - Why the sold stock is not simply left out. The scorer counts a manager as closed only
+      when every one of their rows has a closing price (`userWeekEndPricesComplete`). Left
+      out of the close alone, that manager would not be scored at all. Both would have to
+      change, inside the rule that never closes a week in part, to save ten minutes.
+    - What it costs. That league is scored at a later run the same evening: the 21:15Z run
+      if the close lands first, else 22:00Z (from the job times; not seen in a run). Never
+      a week late, and no screen promises a time (rubric W3).
+    - On the longer hours a week's closing price is the stock's last trade of the week
+      (price spec, section 7), so this is a case of today's hours. Not read in the code
+      for the longer hours.
   - **A missing number never shows as zero** (2026-11-18, on build 1.3.0 (17); typed in the
     Planner's chat). On his phone, the card for NVTS in the league test_081126 read "Week
     gain $0.00 / 0.00%" while the same card showed the stock down 4.21% that day. His words:
