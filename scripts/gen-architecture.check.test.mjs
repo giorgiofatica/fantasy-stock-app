@@ -186,4 +186,10 @@ test('--check: line endings alone do not make the page stale', (t) => {
   writeFileSync(page, readFileSync(page, 'utf8').replace(/\r\n/g, '\n').replace(/\n/g, '\r\n'));
   const r = gen(root, '--check');
   assert.equal(r.status, 0, `line endings alone must not make the page stale:\n${r.stderr}`);
+
+  // The template too: the page's GENERATED banner is placed by matching the template's first lines.
+  const tpl = join(root, 'scripts/architecture-viewer.html');
+  writeFileSync(tpl, readFileSync(tpl, 'utf8').replace(/\r\n/g, '\n').replace(/\n/g, '\r\n'));
+  const r2 = gen(root, '--check');
+  assert.equal(r2.status, 0, `a CRLF template must not make the page stale:\n${r2.stderr}`);
 });

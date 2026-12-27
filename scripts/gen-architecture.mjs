@@ -1319,7 +1319,8 @@ function renderPage(map) {
   // the data (a code snippet, a policy name) to terminate the <script> block early.
   const inline = JSON.stringify(map).replace(/</g, '\\u003c');
   const PLACEHOLDER = '__ARCHITECTURE_JSON__';
-  const tpl = read(TEMPLATE);
+  // LF, so the banner below is placed whatever the checkout's line endings are.
+  const tpl = read(TEMPLATE).replace(/\r\n/g, '\n');
   if (!tpl.includes(PLACEHOLDER)) {
     fail(`scripts/architecture-viewer.html has no ${PLACEHOLDER} placeholder — refusing to write a data-less viewer.`);
   }
