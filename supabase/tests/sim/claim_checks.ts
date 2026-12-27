@@ -16,10 +16,11 @@ import { type Claim, type ClaimTape, type Found, HOLD, OPENING_WAIT, runPrice, t
 export type { Claim, ClaimTape } from './claim_model.ts';
 import { rank, shown } from './score_checks.ts';
 
-export type ClaimEvent =
-  | { at: number; claim: Claim | null; was: Claim | null }
+/** `id`: its place among all that was written, which says whose run wrote it when two share a minute. */
+export type ClaimEvent = { id?: number; at: number } & (
+  | { claim: Claim | null; was: Claim | null }
   /** The whole claim order, front first. */
-  | { at: number; line: string[] };
+  | { line: string[] });
 export interface Game { week: number; playoff: boolean; t1: string; t2: string | null; /** Gains in cents. */ g1: number | null; g2: number | null; winner: string | null; /** When it was scored. */ at: number | null }
 export interface ClaimBook {
   leagueId: string;
@@ -52,6 +53,12 @@ const WORKED_OUT = ['symbol_owned', 'not_draftable', 'not_owned', 'roster_full',
 const NEVER = ['no_price', 'invalid_price'];
 /** Allowed when true, but not worked out here. */
 const UNCHECKED = ['draft_not_completed', 'season_completed'];
+/**
+ * What a live buy or swap may be refused for besides the claims rules (record-trade's own answers). Any other answer to a buy
+ * of a stock somebody claimed is a fault: claims are blind, so a new word there needs looking at before it is added here.
+ */
+const REFUSALS = ['market_closed', 'league_not_found', 'not_a_member', 'draft_not_completed', 'season_completed', 'not_owned', 'symbol_owned', 'not_draftable', 'unknown_symbol', 'roster_full',
+  'over_budget', 'budget_reserve', 'no_eligible_slot', 'would_strand_slot', 'no_proceeds', 'proceeds_unavailable', 'price_unavailable', 'invalid_price', 'trade_conflict'];
 const cents = (n: number) => Math.round(n * 100);
 const usd = (n: number) => `$${n.toFixed(2)}`;
 const iso = (ms: number) => new Date(ms).toISOString();
@@ -64,17 +71,17 @@ export async function readClaims(w: World, ledger: Ledger, gone: string[], end: 
   const q = async <T>(sql: string) => (await w.sqlOwner.query<T>(sql, [L])).rows;
   const claim = (x: Record<string, unknown> | null): Claim | null => x && ({
     id: String(x.id), user: String(x.user_id), symbol: String(x.symbol), sell: x.sell_symbol as string | null, runDate: String(x.run_date), status: String(x.status),
-    reason: x.reason as string | null, order: x.claim_order == null ? null : Number(x.claim_order), buy: x.buy_trade_id as string | null, sale: x.sell_trade_id as string | null,
+    reason: x.reason as string | null, stage: x.stage as string | undefined, order: x.claim_order == null ? null : Number(x.claim_order), buy: x.buy_trade_id as string | null, sale: x.sell_trade_id as string | null,
   });
-  const ev = await q<{ at: string; kind: string; now: Record<string, unknown> | null; was: Record<string, unknown> | null; line: string[] | null }>(
-    `select at, kind, now, was, line from sim_audit_claims where league_id = $1 order by id`);
+  const ev = await q<{ id: string; at: string; kind: string; now: Record<string, unknown> | null; was: Record<string, unknown> | null; line: string[] | null }>(
+    `select e.id::text id, e.at, e.kind, e.now, e.was, e.line from sim_audit_claims e where e.league_id = $1 order by e.id`);
   const games = await q<Record<string, unknown>>(
     `select m.week_number week, coalesce(m.is_playoff, false) playoff, m.team1_user_id::text t1, m.team2_user_id::text t2, m.team1_gain g1, m.team2_gain g2, m.winner_user_id::text winner,
             (select max(a.at) from sim_audit_matchup a where a.matchup_id = m.id) at from matchups m where m.league_id = $1`);
   const c = (v: unknown) => (v == null ? null : shown(Number(v)));
   return {
     leagueId: L, ledger, gone, end,
-    events: ev.map((e) => e.kind === 'line' ? { at: instant(e.at), line: e.line ?? [] } : { at: instant(e.at), claim: claim(e.now), was: claim(e.was) }),
+    events: ev.map((e) => e.kind === 'line' ? { id: Number(e.id), at: instant(e.at), line: e.line ?? [] } : { id: Number(e.id), at: instant(e.at), claim: claim(e.now), was: claim(e.was) }),
     draftOrder: (await q<{ u: string }>(`select user_id::text u from league_draft_order where league_id = $1 order by position`)).map((x) => x.u),
     members: (await q<{ u: string; j: string }>(`select user_id::text u, joined_at j from league_members where league_id = $1`)).map((x) => ({ user: x.u, joined: instant(x.j) })),
     games: games.map((g) => ({ week: Number(g.week), playoff: g.playoff === true, t1: String(g.t1), t2: g.t2 as string | null, g1: c(g.g1), g2: c(g.g2), winner: g.winner as string | null, at: g.at == null ? null : instant(g.at) })),
@@ -101,12 +108,15 @@ export function standings(games: Game[], members: ClaimBook['members'], throughW
 // ── C1, C2, C4 to C8, C10 ───────────────────────────────────────────────────────────────────
 /** A claim that waited, from the run that left it waiting to the one that did not. */
 export interface Wait { claim: Claim; why: Why; from: number; to: number }
-/** One firing of the claims job. `able`: nothing injected kept it from doing its work. */
-export interface ClaimRun { at: number; able: boolean }
+/**
+ * One firing of the claims job. `able`: nothing injected kept it from doing its work. `no`: its place among all the runs of all
+ * jobs. `wrote`: the last change to a claim before it, and the last once it was over; what came in between is its own.
+ */
+export interface ClaimRun { at: number; able: boolean; no?: number; wrote?: [number, number] }
 /** What the walk through a league's claims found out, for the rules of live trades (C9, O4) and of the job (J2, J3). */
 export interface Walk {
   leagueId: string;
-  /** Per run, the claims it had to end, or to move to the day's line, and left as they were. */
+  /** Per run (its `no`, or its time), the claims it had to end, or to move to the day's line, and left as they were. */
   undone: Map<number, string[]>;
   waits: Wait[];
   /** Per trading day with claims due, when its first run settled the league: until then every trade in it is held. */
@@ -121,6 +131,15 @@ export function checkClaims(
   const league = B.leagueId;
   const fail = (rule: string, at: number, what: string, expected: string, found: string, user?: string) => r.fail({ rule, league, user, at, what, expected, found });
   const legs = (c: Claim) => [c.symbol, c.sell].filter((x): x is string => !!x);
+  /** The job's runs in the order they came, and the first that has not been worked out. */
+  const list = runs ?? minutes();
+  let next = 0;
+  /** Every sale that paid for a claim, and when each trade of a claim was written: a second run in the same minute starts from what the first one filled. */
+  const paid = new Set(B.events.flatMap((e) => (!('line' in e) && e.claim?.status === 'won' && e.claim.sale ? [e.claim.sale] : [])));
+  const filled = new Map<string, number>();
+  const ledger = (at: number): Ledger => [...filled.values()].includes(at) ? { ...B.ledger, rows: B.ledger.rows.map((x) => (filled.get(x.id) === at ? { ...x, t: at - 1 } : x)) } : B.ledger;
+  /** The run that has just left a claim `waiting` that was not: the opening that settled the league. */
+  let began: ClaimRun | undefined;
   const broken = (cs: Claim[], from: number, to: number) => cs.some((c) => legs(c).some((x) => tape.readBroken(x, from, to)));
   const waiting = new Map<string, Claim>();
   const placed: Array<{ at: number; user: string; symbol: string; /** claims this manager then had waiting */ mine: number; /** other managers waiting for the same stock */ others: number }> = [];
@@ -136,8 +155,6 @@ export function checkClaims(
   /** For a claim that waited: the later claims of the same manager that filled in the meantime (C10). */
   const overtaken = new Map<string, Array<{ at: number; claim: Claim }>>();
   let line: string[] | null = null;
-  /** Every run before this moment has been worked out. */
-  let looked = -Infinity;
   /** The last week the order was reset after. */
   let resetThrough = 0;
   /** The last week whose every matchup, and every earlier week's, was scored by `at`. */
@@ -153,7 +170,9 @@ export function checkClaims(
 
   for (let i = 0; i < B.events.length; i++) {
     const e = B.events[i];
-    idle(e.at);
+    idle((x) => (x.wrote && e.id !== undefined ? x.wrote[1] < e.id : x.at < e.at));
+    /** The run that wrote this. */
+    const by = wroteIt(list[next], e) ? list[next] : undefined;
     if ('line' in e) { orderSet(e.at, e.line); continue; }
     const { claim, was } = e;
     if (!was && claim) {
@@ -183,6 +202,7 @@ export function checkClaims(
     }
     if (claim.status === 'pending') {
       if (claim.runDate !== was.runDate) { carried(e.at, was, claim); release(claim.id, e.at); hold(claim, e.at); }
+      if (by && was.stage !== 'waiting' && claim.stage === 'waiting') began = by;
       waiting.set(claim.id, claim);
       continue;
     }
@@ -194,10 +214,10 @@ export function checkClaims(
       continue;
     }
 
-    // ── a run: everything that ended at this one moment ────────────────────────────────────────
+    // ── a run: everything one run ended, or all that ended at one moment outside any ───────────────
     const ended = new Map<string, Claim>();
     let j = i, after: string[] | null = null;
-    for (; j < B.events.length && B.events[j].at === e.at; j++) {
+    for (; j < B.events.length && B.events[j].at === e.at && (by?.wrote ? wroteIt(by, B.events[j]) : !(list[next]?.wrote && wroteIt(list[next], B.events[j]))); j++) {
       const x = B.events[j];
       if ('line' in x) after = x.line; // the last one is what the run left
       // (a claim still waiting here only moved up its manager's list)
@@ -207,7 +227,12 @@ export function checkClaims(
       else if (x.was && !x.claim) gone(x.at, x.was);
     }
     // (with nothing but claims whose day passed there was no run, so a new order here is judged like any other)
-    if (ended.size) { run(e.at, ended, after ?? line ?? []); looked = e.at + 1; }
+    if (ended.size) {
+      run(e.at, ended, after ?? line ?? [], by);
+      for (const c of ended.values()) for (const id of [c.buy, c.sale]) if (id) filled.set(id, e.at);
+      if (by?.wrote) next++;
+      else while (next < list.length && !list[next].wrote && list[next].at <= e.at) next++;
+    }
     else if (after) orderSet(e.at, after);
     for (const id of ended.keys()) drop(id, e.at);
     // a claim the run left waiting may have moved up its manager's list
@@ -215,7 +240,7 @@ export function checkClaims(
     line = after ?? line;
     i = j - 1;
   }
-  idle(B.end);
+  idle((x) => x.at < B.end);
   for (const w of open.values()) walk.waits.push({ ...w, to: B.end });
 
   // what the managers asked for, against what was kept
@@ -261,19 +286,31 @@ export function checkClaims(
     return (x: string) => { let p = seen.get(x); if (p === undefined) seen.set(x, p = runPrice(tape, x, at, day, opening)); return p; };
   }
 
-  /** The runs before `upTo` that ended nothing: did the rules leave them nothing to end? */
-  function idle(upTo: number) {
-    if (!waiting.size) { looked = Math.max(looked, upTo); return; }
-    if (looked === -Infinity) looked = B.events[0].at;
-    if (runs) {
-      for (let k = firstFrom(runs, looked); k < runs.length && runs[k].at < upTo; k++) look(runs[k].at, runs[k].able);
-    } else for (let t = Math.ceil(looked / MIN) * MIN; t < upTo; t += MIN) look(t, true);
-    looked = Math.max(looked, upTo);
+  /** With no list of runs: one a minute. */
+  function minutes(): ClaimRun[] {
+    const from = Math.ceil((B.events[0]?.at ?? B.end) / MIN) * MIN;
+    return Array.from({ length: Math.max(0, Math.ceil((B.end - from) / MIN)) }, (_, k) => ({ at: from + k * MIN, able: true }));
   }
-  function look(at: number, able: boolean) {
+  function wroteIt(x: ClaimRun | undefined, e: ClaimEvent) { return !!x && (x.wrote && e.id !== undefined ? x.wrote[0] < e.id && e.id <= x.wrote[1] : x.at === e.at); }
+  /** The runs that came first and ended nothing: did the rules leave them nothing to end? */
+  function idle(first: (x: ClaimRun) => boolean) { for (; next < list.length && first(list[next]); next++) if (waiting.size) look(list[next]); }
+  /** Did this run leave the stock unread, or was its read broken? */
+  function unread(x: string, at: number, opening: boolean, no: number | undefined, claims: Claim[]) {
+    return tape.readBroken(x, at, at, no) || !!tape.leftUnread?.(x, at, opening, { run: no, stocks: claims.flatMap(legs) });
+  }
+  /** C2: the 9:30 opening settles nobody while a claimed stock has no price yet (three minutes), or could not be read (ten). */
+  function tooSoon(at: number, s: { date: string; open: number }, claims: Claim[], price: (x: string) => Found | null, got: (x: string) => boolean, what: string) {
+    if (tape.evening) return;
+    const all = claims.flatMap(legs), lacks = at < s.open + OPENING_WAIT ? all.find((x) => !price(x)) : undefined, failed = at < s.open + HOLD ? all.find((x) => !got(x)) : undefined;
+    if (!lacks && !failed) return;
+    fail('C2', at, 'The opening settled claims while the whole league had to wait.', failed ? `nothing before ${iso(s.open + HOLD)}: ${failed} could not be read` : `nothing before ${iso(s.open + OPENING_WAIT)}: ${lacks} has no price yet`, what);
+    told.add(s.date);
+  }
+  function look(x: ClaimRun) {
+    const { at, able, no } = x;
     const s = tape.sessionAt(at);
     if (!s) return;
-    const left = (c: Claim) => { walk.undone.set(at, [...(walk.undone.get(at) ?? []), `${c.user.slice(-4)}'s claim for ${c.symbol}, due ${c.runDate}, is still waiting`]); };
+    const left = (c: Claim) => { walk.undone.set(no ?? at, [...(walk.undone.get(no ?? at) ?? []), `${c.user.slice(-4)}'s claim for ${c.symbol}, due ${c.runDate}, is still waiting`]); };
     // a claim whose day is over has to be back in line for this one
     if (at > s.open + 2 * MIN) {
       const olds = [...waiting.values()].filter((c) => c.runDate < s.date), old = olds[0];
@@ -284,15 +321,17 @@ export function checkClaims(
     if (!due.length) return;
     const opening = !walk.settled.has(s.date), price = pricesAt(at, s, opening);
     const early = opening && !tape.evening && at < s.open + OPENING_WAIT && due.some((c) => legs(c).some((x) => !price(x)));
-    let { verdicts } = early ? { verdicts: [] } : workOut(B.ledger, due, line ?? [], at, (x) => (tape.leftUnread?.(x, at, opening) ? null : price(x)?.price ?? null), undefined, (x) => tape.savedPrice(x, at), offList(at)); // (what a cap leaves for the next run is not undone; what a failed read leaves is)
+    let { verdicts } = early ? { verdicts: [] } : workOut(ledger(at), due, line ?? [], at, (x) => (tape.leftUnread?.(x, at, opening, { run: no, stocks: due.flatMap(legs) }) ? null : price(x)?.price ?? null), undefined, (x) => tape.savedPrice(x, at), offList(at)); // (what a cap leaves for the next run is not undone; what a failed read leaves is)
     for (const v of verdicts) if (v.status !== 'waiting') left(v.claim);
     if (!able) return;
-    const unread = (x: string) => tape.readBroken(x, at, at) || !!tape.leftUnread?.(x, at, opening);
-    if (due.some((c) => legs(c).some(unread))) {
+    const got = (x: string) => !unread(x, at, opening, no, due);
+    // it ended nothing, and yet it settled the league: its claims wait one by one from now on, and live trading is open again
+    if (opening && began === x) { tooSoon(at, s, due, price, got, 'every claim was left waiting'); if (told.has(s.date)) { ran.add(s.date); walk.settled.set(s.date, at); return; } }
+    if (due.some((c) => legs(c).some((x) => !got(x)))) {
       // the 9:30 opening is held for a read that failed
       if (opening && !tape.evening && at < s.open + HOLD) { for (const c of due) stop(c.id, at); return; }
       // any other run goes on: only a claim whose own stock could not be read waits for it, and keeps its place
-      ({ verdicts } = workOut(B.ledger, due, line ?? [], at, (x) => unread(x) ? null : price(x)?.price ?? null, undefined, (x) => tape.savedPrice(x, at), offList(at)));
+      ({ verdicts } = workOut(ledger(at), due, line ?? [], at, (x) => got(x) ? price(x)?.price ?? null : null, undefined, (x) => tape.savedPrice(x, at), offList(at)));
     }
     ran.add(s.date);
     r.examined('C2');
@@ -346,7 +385,7 @@ export function checkClaims(
   }
 
   /** A run that ended claims. */
-  function run(at: number, ended: Map<string, Claim>, now: string[]) {
+  function run(at: number, ended: Map<string, Claim>, now: string[], by?: ClaimRun) {
     const s = tape.sessionAt(at);
     r.examined('C2', ended.size);
     if (!s) return fail('C2', at, `${ended.size} claims were processed while the market was closed.`, 'claims run while the market is open', iso(at));
@@ -366,17 +405,11 @@ export function checkClaims(
     // C2, C4, C6, C8 and C10: who got what, and who had to wait
     const unknown = (c: Claim) => { const got = ended.get(c.id); return got?.status === 'failed' && UNCHECKED.includes(got.reason ?? ''); };
     // a request that failed: that the app has the price shows only in a claim it filled
-    const got = (x: string) => !(tape.readBroken(x, at, at) || tape.leftUnread?.(x, at, opening)) || [...ended.values()].some((c) => c.status === 'won' && legs(c).includes(x));
+    const got = (x: string) => !unread(x, at, opening, by?.no, claims) || [...ended.values()].some((c) => c.status === 'won' && legs(c).includes(x));
     const saved = (x: string) => tape.savedPrice(x, at), priced = (x: string) => (got(x) ? price(x)?.price ?? null : null);
-    // C2: the 9:30 opening settles nobody while a claimed stock has no price yet (three minutes), or could not be read (ten)
-    if (opening && !tape.evening) {
-      const all = claims.flatMap(legs), lacks = at < s.open + OPENING_WAIT ? all.find((x) => !price(x)) : undefined, failed = at < s.open + HOLD ? all.find((x) => !got(x)) : undefined;
-      if (lacks || failed) {
-        fail('C2', at, 'The opening settled claims while the whole league had to wait.', failed ? `nothing before ${iso(s.open + HOLD)}: ${failed} could not be read` : `nothing before ${iso(s.open + OPENING_WAIT)}: ${lacks} has no price yet`, `${ended.size} claims ended`);
-        told.add(s.date);
-      }
-    }
-    const mine = workOut(B.ledger, claims, line ?? [], at, priced, unknown, saved, offList(at));
+    // (a league whose season is over has no price to wait for: its claims end at once)
+    if (opening && ![...ended.values()].every(unknown)) tooSoon(at, s, claims, price, got, `${ended.size} claims ended`);
+    const mine = workOut(ledger(at), claims, line ?? [], at, priced, unknown, saved, offList(at));
     r.examined('C4', mine.verdicts.length);
     const off = mine.verdicts.filter((v) => {
       const e = ended.get(v.claim.id), why = e?.reason ?? '';
@@ -402,7 +435,7 @@ export function checkClaims(
       // their own trade in between, or a price beyond twice the saved one, is not the later claim's doing
       const rows = new Set(took.flatMap((x) => [x.claim.buy, x.claim.sale])), p = price(e.symbol)?.price ?? null, was = saved(e.symbol);
       if (B.ledger.rows.some((x) => x.user === e.user && !x.claim && x.t > took[0].at && x.t < at) || p === null || (B.ledger.mode === 'budget_cap' && (was === null || p > 2 * was))) continue;
-      const alone = workOut({ ...B.ledger, rows: B.ledger.rows.filter((x) => !rows.has(x.id)) }, [{ ...e, status: 'pending' }], line ?? [], at, priced, undefined, saved, offList(at)).verdicts[0];
+      const alone = workOut({ ...B.ledger, rows: ledger(at).rows.filter((x) => !rows.has(x.id)) }, [{ ...e, status: 'pending' }], line ?? [], at, priced, undefined, saved, offList(at)).verdicts[0];
       if (alone.status === 'won') fail('C10', at, `A later claim of the same manager cost their claim on ${e.symbol} its fill.`, `won: without ${took.map((x) => x.claim.symbol).join(' and ')} it would have`, `${e.status}: ${e.reason}`, e.user);
     }
     for (const w of [...ended.values()].filter((c) => c.status === 'won')) {
@@ -414,7 +447,6 @@ export function checkClaims(
     }
     keep(at, mine.verdicts, (c) => !ended.has(c.id));
     // C5 and C8, claim by claim
-    const paid = new Set([...ended.values()].filter((c) => c.status === 'won' && c.sale).map((c) => c.sale!));
     for (const c of ended.values()) {
       if (c.status !== 'won') {
         if (!c.sell) continue;
@@ -435,7 +467,6 @@ export function checkClaims(
     }
   }
 }
-const firstFrom = (xs: ClaimRun[], from: number) => { let a = 0, b = xs.length; while (a < b) { const m = (a + b) >> 1; if (xs[m].at < from) a = m + 1; else b = m; } return a; };
 /** Which rule a claim broke that did not come out as the rules say. */
 function ruleOf(v: Verdict, got: Claim | undefined): string {
   if (!got) return v.status === 'won' ? 'C2' : 'C6';
@@ -458,6 +489,7 @@ export function checkBlocks(r: Rubric, L: Ledger, calls: TradeCall[], walk: Walk
     r.examined('C9');
     r.fail({ rule: 'C9', league: L.leagueId, user: e.user, at: e.t, what: `A ${e.kind} of ${e.symbol} went through while a claim ${e.kind === 'buy' ? 'on it waited for a price' : 'it pays for waited'}.`, expected: 'refused', found: 'it went through' });
   }
+  let blank = 0;
   for (const c of calls) {
     if (c.ok) continue;
     const buys = c.action === 'sell' ? undefined : c.symbol, sells = c.action === 'swap' ? c.sellSymbol : c.action === 'sell' ? c.symbol : undefined;
@@ -481,12 +513,20 @@ export function checkBlocks(r: Rubric, L: Ledger, calls: TradeCall[], walk: Walk
     if (c.reason === 'claim_locked') r.fail({ rule: 'C3', league: L.leagueId, user: c.user, at: c.at, what: `A manager asked to ${label} and was told of a claim that is not theirs.`, expected: 'an answer that names no claim', found: answer });
     if (!buys || !claimed(buys, c.at)) continue;
     // the block answers last, and as a stock without a price would be answered at that hour. An answer another rule gave
-    // first is no trial of it
-    if (!NO_PRICE.includes(c.reason ?? '')) continue;
-    r.examined('C9');
+    // first is no trial of it, but it has to be such a rule's answer, and true
+    if (!NO_PRICE.includes(c.reason ?? '')) {
+      const holder = (x: string) => { let by: string | undefined; for (const e of L.rows) if (e.t < c.at && e.symbol === x) by = e.kind === 'sell' ? undefined : e.user; return by; };
+      const lie = (c.reason === 'symbol_owned' && !holder(buys)) || (c.reason === 'not_owned' && !!sells && holder(sells) === c.user);
+      r.examined('C3');
+      if (lie || !(REFUSALS.includes(c.reason ?? '') || c.status >= 500)) r.fail({ rule: 'C3', league: L.leagueId, user: c.user, at: c.at, what: `The refusal to ${label} is ${lie ? 'not true' : 'one no other rule gives'}, so it tells of the claim.`, expected: 'what a stock nobody claimed would be answered', found: answer });
+      continue;
+    }
+    // refused only because of the claim, or for want of a price it did not have anyway? Only the first tries the rule
+    if ([buys, sells].every((x) => !x || (tape.tradable?.(x, c.at) ?? true))) r.examined('C9'); else blank++;
     const word = c.at >= reg.open && c.at < reg.close ? 'no_price' : 'no_live_price';
     if (c.reason !== word) r.fail({ rule: 'C3', league: L.leagueId, user: c.user, at: c.at, what: `The refusal to ${label} is not the one a stock without a price gets at that hour, so it tells of the claim.`, expected: `refused: ${word}`, found: answer });
   }
+  if (blank) r.notes.push(`${blank} refused buys of a claimed stock are not counted for C9: a stock in them had no price then, so they would have been refused with no claim on it.`);
 }
 /** Every live trade was asked for once, and every trade of a claim belongs to that one claim (C6). */
 export function checkOneTradeEach(r: Rubric, L: Ledger, B: ClaimBook, calls: TradeCall[]) {

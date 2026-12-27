@@ -9,6 +9,8 @@ import { type Ledger, type LedgerRow, type Slot, slotTakes } from './trading_che
 
 export interface Claim {
   id: string; user: string; symbol: string; sell: string | null; runDate: string; status: string; reason: string | null;
+  /** `waiting` once an opening has been settled without ending it. Read only to see THAT a run settled the league, never what a claim should come to. */
+  stage?: string;
   /** The claim's place in its manager's own list while it waits (1 = first). */
   order: number | null;
   buy: string | null; sale: string | null;
@@ -36,10 +38,12 @@ export interface ClaimTape {
   liveQuote(symbol: string, ms: number): number | null;
   /** The price the app has stored for it, at most about two trading days old. */
   savedPrice(symbol: string, ms: number): number | null;
-  /** Did an injected fault break a request for this stock's price in [from, to]? */
-  readBroken(symbol: string, from: number, to: number): boolean;
-  /** Did the run at `at` leave the stock unread: one bad name in a shared request, or a cap? */
-  leftUnread?(symbol: string, at: number, opening: boolean): boolean;
+  /** Did an injected fault break a request for this stock's price in [from, to] (`run`: one that run of the job made)? */
+  readBroken(symbol: string, from: number, to: number, run?: number): boolean;
+  /** Did a run at `at` leave the stock unread: one bad name in a shared request, or a cap? `of`: which run, and every stock its league's claims need. */
+  leftUnread?(symbol: string, at: number, opening: boolean, of?: { run?: number; stocks?: string[] }): boolean;
+  /** Could a live trade have had a price for the stock then, whoever claimed it? */
+  tradable?(symbol: string, ms: number): boolean;
 }
 
 const MIN = 60_000;
