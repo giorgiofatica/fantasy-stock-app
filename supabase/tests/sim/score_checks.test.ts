@@ -48,7 +48,7 @@ function season(): SeasonBook {
       { at: run(3), status: 'playoffs', games: at(3), table: two(), order: ORDER }, { at: run(4), status: 'completed', games: at(4), table: two(), order: ORDER },
     ],
     scoredAt: new Map(all.map((g) => [g.id, run(g.week)])), runs: [1, 2, 3, 4].flatMap((wk) => [{ at: run(wk), n: 3 * wk + 1, faulted: false }, { at: run(wk) + 45 * 60_000, n: 3 * wk + 2, faulted: false }]),
-    closes: [1, 2, 3, 4].map((wk) => ({ at: run(wk) - 10 * 60_000, n: 3 * wk, faulted: false, unsaved: [] })), wait: 0,
+    closes: [1, 2, 3, 4].map((wk) => ({ at: run(wk) - 10 * 60_000, n: 3 * wk, faulted: false, unsaved: [] })), wait: () => 0,
     events: ['a', 'b', 'c', 'd'].map(pick), leaves: [{ at: DRAFT - 1_800_000, user: 'b', ok: false }, { at: start(2), user: 'a', ok: false }], handovers: [],
     renewals: [{ at: run(4) + DAY, user: 'b', ok: false }, { at: run(4) + DAY, user: 'a', ok: true }],
     results: { then: { matchups: 'x', trades: 'y' }, now: { matchups: 'x', trades: 'y' } },
@@ -160,14 +160,14 @@ Deno.test('W3: the first week-end run that could read the prices must save them'
   assertEquals(rules((b) => late(b, false)), ['W3']);
   assertEquals(rules((b) => late(b, true)), []); // a run with no prices to read could not
   // the prices can be read ten minutes after the close, and that run came after five
-  assertEquals(rules((b) => { late(b, false); b.wait = 10 * 60_000; for (const c of b.closes.slice(2)) c.at += 7 * 60_000; }), []);
+  assertEquals(rules((b) => { late(b, false); b.wait = () => 10 * 60_000; for (const c of b.closes.slice(2)) c.at += 7 * 60_000; }), []);
   // one manager's price is missing: their game waits, and the week's other game does not
   assertEquals(rules((b) => { late(b, true); b.closes[0].unsaved.pop(); b.scoredAt.set('1c', run(1)); }), []);
   assertEquals(rules((b) => { late(b, true); b.closes[0].unsaved.pop(); }), ['W3']);
 });
 Deno.test('W3: a week-end run that comes only before the prices can be read is no run at all', () => {
   // five minutes after the close, when they can be read after ten; nothing is saved and nothing is scored
-  assertEquals(rules((b) => { b.wait = 10 * 60_000; b.closes = b.closes.map((c) => ({ ...c, at: c.at + (c.n === 12 ? 0 : 7 * 60_000) })); for (const id of ['4a']) b.scoredAt.delete(id); }), ['W3']);
+  assertEquals(rules((b) => { b.wait = () => 10 * 60_000; b.closes = b.closes.map((c) => ({ ...c, at: c.at + (c.n === 12 ? 0 : 7 * 60_000) })); for (const id of ['4a']) b.scoredAt.delete(id); }), ['W3']);
 });
 Deno.test('W3: a week scored a week late fails, even when its prices were saved late and it was the first run after that', () => {
   const lines = broken((b) => {

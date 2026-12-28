@@ -40,8 +40,8 @@ export interface SeasonBook {
   runs: Array<{ at: number; n: number; faulted: boolean }>;
   /** Every week-end run, and the closing prices of ended weeks still not saved after it. */
   closes: Array<{ at: number; n: number; faulted: boolean; unsaved: Unsaved[] }>;
-  /** How long after a close its prices can first be read. */
-  wait: number;
+  /** How long after a week's close its prices can first be read, by when the week began. */
+  wait: (weekStart: number) => number;
   events: Event[];
   leaves: Call[]; handovers: Call[]; renewals: Call[];
   /** The finished season's rows when it finished, and at the end of the run. */
@@ -204,17 +204,17 @@ export function checkScores(r: Rubric, b: SeasonBook, prices: World['prices'], m
     }
     // this game's own two managers' prices: the other games of the week do not wait for them, nor it for theirs
     const lacks = (c: SeasonBook['closes'][number]) => c.unsaved.some((x) => x.week === g.week && (x.user === g.t1 || x.user === g.t2));
-    const can = b.closes.filter((c) => c.at >= g.end + b.wait), first = can.find((c) => !c.faulted), saved = can.find((c) => !lacks(c));
+    const can = b.closes.filter((c) => c.at >= g.end + b.wait(g.start)), first = can.find((c) => !c.faulted), saved = can.find((c) => !lacks(c));
     if (at !== undefined && (!saved || at < saved.at)) {
       r.examined('W3');
       fail('W3', `Week ${g.week}'s matchup was scored before its closing prices were saved.`, saved ? `no score before ${iso(saved.at)}` : 'no score', found, { week: g.week, at });
       continue;
     }
     // two scoring runs have come since the prices could be read, and no week-end run: nobody is saving them
-    const waited = b.runs.filter((x) => x.at >= g.end + b.wait);
+    const waited = b.runs.filter((x) => x.at >= g.end + b.wait(g.start));
     if (!can.length && waited.length >= 2) {
       r.examined('W3');
-      fail('W3', `Week ${g.week}'s closing prices were not saved: no week-end run came that could read them.`, `a week-end run after ${iso(g.end + b.wait)}`, `none by ${iso(waited.at(-1)!.at)}`, { week: g.week, at: waited[1].at });
+      fail('W3', `Week ${g.week}'s closing prices were not saved: no week-end run came that could read them.`, `a week-end run after ${iso(g.end + b.wait(g.start))}`, `none by ${iso(waited.at(-1)!.at)}`, { week: g.week, at: waited[1].at });
       continue;
     }
     if (!first) { if (can.length) r.notes.push(`W3 not judged for week ${g.week}: a fault broke every week-end run after it.`); continue; }
@@ -407,7 +407,7 @@ export class ScoreTape {
       if (j.kind !== 'handler') return;
       if (j.fn === 'snapshot-week-end') {
         const unsaved = new Map<string, Unsaved[]>();
-        for (const l of await readJobLeagues(this.w)) unsaved.set(l.id, unsavedCloses(l, j.at, this.w.prices.hours === 'extended' ? this.w.prices.added : undefined));
+        for (const l of await readJobLeagues(this.w)) unsaved.set(l.id, unsavedCloses(l, j.at, this.w.prices.addedFor));
         this.closes.push({ at: j.at, n: ++this.count, faulted: j.faulted === true, unsaved });
       }
       if (j.fn !== 'process-week-results') return;
@@ -466,7 +466,7 @@ export class ScoreTape {
     const then = this.results.get(league), finishedAt = time(l.done);
     return {
       league, playoffTeams: l.teams, draftDates, finishedAt, boss: l.boss, members, shots: this.shots.get(league) ?? [], scoredAt, runs: this.runs,
-      closes: this.closes.map((c) => ({ ...c, unsaved: c.unsaved.get(league) ?? [] })), wait: w.prices.hours === 'extended' ? EDGE_READ : 0,
+      closes: this.closes.map((c) => ({ ...c, unsaved: c.unsaved.get(league) ?? [] })), wait: (start) => w.prices.addedFor(start) ? EDGE_READ : 0,
       events: await events(w, league), leaves: door('leave'), handovers: door('transfer'), renewals,
       results: then ? { then, now: await this.rowsOf(league) } : null, final: finishedAt === null ? null : await finalOrder(w, league, l.boss),
     };

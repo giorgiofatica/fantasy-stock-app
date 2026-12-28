@@ -43,16 +43,23 @@ Deno.test('J2 on the 23-hour day: a stock may wait for its first trade, and only
   const l = league({ games: [g], trades: bought, rows: [row('user-aaaa', 'AAA')] });
   const world = (first: number | null) => Object.assign(new AddedHours(1, () => 50, () => true, () => 50), { firstTrade: (_s: string, from: number, to: number) => (first !== null && first >= from && first <= to ? { t: first, p: 50 } : null) });
   const four = at('2027-01-04T09:00:00Z');
-  assertEquals(undoneWeekStart(l, at('2027-01-04T14:35:00Z'), world(null)), []);
-  assertEquals(undoneWeekStart(l, at('2027-01-04T15:05:00Z'), world(null)).length, 1); // 9:40 AM and 20 minutes to read it
-  assertEquals(undoneWeekStart(l, four + 25 * 60_000, world(four)).length, 1); // it traded at 4 AM, and that can be read
-  assertEquals(undoneWeekStart(l, four + 10 * 60_000, world(four)), []);
+  assertEquals(undoneWeekStart(l, at('2027-01-04T14:35:00Z'), () => world(null)), []);
+  assertEquals(undoneWeekStart(l, at('2027-01-04T15:05:00Z'), () => world(null)).length, 1); // 9:40 AM and 20 minutes to read it
+  assertEquals(undoneWeekStart(l, four + 25 * 60_000, () => world(four)).length, 1); // it traded at 4 AM, and that can be read
+  assertEquals(undoneWeekStart(l, four + 10 * 60_000, () => world(four)), []);
   // the supplier leaves it out: nobody can know that it traded, until the wait is over
   const behind = Object.assign(world(four), { leftOut: () => true });
-  assertEquals(undoneWeekStart(l, four + 25 * 60_000, behind), []);
-  assertEquals(undoneWeekStart(l, at('2027-01-04T15:05:00Z'), behind).length, 1);
-  assertEquals(undoneWeekEnd(l, at('2027-01-09T01:05:00Z'), world(null)), []);
-  assertEquals(undoneWeekEnd(l, at('2027-01-09T01:25:00Z'), world(null)).length, 2);
+  assertEquals(undoneWeekStart(l, four + 25 * 60_000, () => behind), []);
+  assertEquals(undoneWeekStart(l, at('2027-01-04T15:05:00Z'), () => behind).length, 1);
+  assertEquals(undoneWeekEnd(l, at('2027-01-09T01:05:00Z'), () => world(null)), []);
+  assertEquals(undoneWeekEnd(l, at('2027-01-09T01:25:00Z'), () => world(null)).length, 2);
+  // the hours changed over the weekend: the week still holds today's hours' window until a run writes the new one
+  const old = league({ games: [game(1, { start: at('2027-01-04T14:30:00Z'), end: at('2027-01-08T21:00:00Z') })], trades: bought, rows: [] });
+  assertEquals(undoneWeekStart(old, four + 25 * 60_000, () => world(four)).length, 2);
+  assertEquals(undoneWeekEnd(old, at('2027-01-08T21:30:00Z'), () => world(null)), []); // 4:30 PM: its close is at 8:00 PM now
+  assertEquals(undoneWeekEnd(old, at('2027-01-09T01:25:00Z'), () => world(null)).length, 2);
+  // and a week traded on today's hours is judged on them
+  assertEquals(undoneWeekEnd(old, at('2027-01-08T21:30:00Z'), () => undefined).length, 2);
 });
 Deno.test('J2 week-start: one manager of two without an opening price', () => {
   const l = league({ trades: bought, rows: [row('user-aaaa', 'AAA')] });

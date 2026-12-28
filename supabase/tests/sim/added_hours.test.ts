@@ -106,3 +106,25 @@ Deno.test('history that is not 15 minutes old is refused, and the paid feeds alw
   const [, bars] = await ask(`/stocks/bars?symbols=${NAMES.join()}&timeframe=1Min&feed=sip&start=${iso(T - H)}`);
   for (const list of Object.values((bars as { bars: Record<string, Array<{ t: string }>> }).bars)) assert(list.every((b) => at(b.t) <= T - 15 * MIN));
 });
+
+Deno.test('a change of hours over a weekend: every moment, day and week is answered by the hours it was traded on', () => {
+  let now = Date.parse('2027-01-09T17:00:00Z'); // Saturday noon ET
+  const w = new PriceWorld(3, () => now), ms = (s: string) => Date.parse(s), iso = (t: number) => new Date(t).toISOString();
+  const MON = ms('2027-01-11T14:30:00Z'), SUN9 = ms('2027-01-11T02:00:00Z'), OLD = ms('2027-01-04T14:30:00Z');
+  const first = w.weekStartPrice('SAA', OLD), last = w.weekEndPrice('SAA', OLD, ms('2027-01-08T21:00:00Z'));
+  assertEquals(iso(w.nextSession(now).open), iso(MON));
+  w.switchHours('extended');
+  assertEquals([w.hours, w.hoursAt(now - 1)], ['extended', 'regular']);
+  assertEquals([w.nextSession(now).date, iso(w.nextSession(now).open)], ['2027-01-11', iso(SUN9)]);
+  assertEquals(iso(w.nextSession(ms('2027-01-08T22:00:00Z')).open), iso(SUN9)); // a claim placed on Friday evening, before the change
+  assertEquals([w.marketOpen(ms('2027-01-08T00:30:00Z')), w.marketOpen(ms('2027-01-15T00:30:00Z'))], [false, true]); // 7:30 PM on a Thursday, before and after
+  assertEquals(w.sessionAt(SUN9 + 1)?.open, SUN9);
+  assertEquals([w.weekStartPrice('SAA', OLD), w.weekEndPrice('SAA', OLD, ms('2027-01-08T21:00:00Z'))], [first, last]);
+  assertEquals([!!w.addedFor(OLD), !!w.addedFor(SUN9)], [false, true]);
+  now = ms('2027-01-10T14:00:00Z'); // and back, on Sunday morning
+  w.switchHours('regular');
+  assertEquals(iso(w.nextSession(now).open), iso(MON));
+  now = ms('2027-01-12T00:30:00Z'); // Monday 7:30 PM ET: shut today, open on the 23-hour day
+  let said = ''; try { w.switchHours('extended'); } catch (e) { said = (e as Error).message; }
+  assertEquals(said.includes('only while the market is shut'), true);
+});

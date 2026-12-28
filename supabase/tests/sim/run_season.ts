@@ -26,7 +26,7 @@ import { checkScores, type Met, ScoreTape } from './score_checks.ts';
 import { checkTrading, readLedger, tradeCalls } from './trading_checks.ts';
 import { type Blind, checkBlind, checkBlocks, checkClaims, checkOneTradeEach, claimCalls, type ClaimBook, readClaims, type Walk } from './claim_checks.ts';
 import { checkSameSeason, JobTape, notJudged } from './job_checks.ts';
-import { checkGateway, checkHoldings, checkJobEnded, checkNoServerError, checkOneOwner, checkScoredOnce, checkSeasonEnded, checkSqlJobs, checkWeekGains, Rubric } from './rubric_checks.ts';
+import { checkGateway, checkHoldings, checkJobEnded, checkNoServerError, checkOneOwner, checkReadsTrusted, checkScoredOnce, checkSeasonEnded, checkSqlJobs, checkWeekGains, Rubric } from './rubric_checks.ts';
 import type { SeasonResult } from './report.ts';
 import { markKnown } from './known_failures.ts';
 import { useRealCalendar } from './market_days.ts';
@@ -63,7 +63,7 @@ export async function runSeason(seed: number, outDir = '', keep?: (k: Kept) => v
     try { clean = []; for (const l of (await playFaults(twin, false)).leagueIds) clean.push(await outcome(twin, l)); } finally { await twin.close(); }
   }
   const w = await World.create({ seed, outDir, hours, include: wholeSeason(scenario) || scenario === 'claims' || scenario === 'waits' || scenario === 'outage' || scenario === 'access' ? SEASON_JOBS : scenario === 'faults' ? FAULT_JOBS : WEEK_JOBS });
-  const hoursUnread = (t: number) => w.prices.hours === 'extended' && w.dbFaults.some((f) => t >= f.from && t < f.to && f.match.test('/rest/v1/rpc/trading_window_status'));
+  const hoursUnread = (t: number) => w.prices.hoursAt(t) === 'extended' && w.dbFaults.some((f) => t >= f.from && t < f.to && f.match.test('/rest/v1/rpc/trading_window_status'));
   const rubric = new Rubric(), jobs = new JobTape(w, rubric), tape = new ScoreTape(w), met = new Set<Met>(), judged = new Set<string>(), traded = new Set<string>();
   const walks: Walk[] = [], stopped = { buys: 0, sales: 0 };
   const claimRuns = () => w.scheduler.runs.filter((r) => r.kind === 'handler' && r.fn === 'claims-run').map((r) => ({ at: r.at, no: r.no, wrote: r.wrote, able: r.status! < 300 && !(r.faulted && w.dbFaults.some((f) => r.at >= f.from && r.at < f.to)) }));
@@ -104,6 +104,7 @@ export async function runSeason(seed: number, outDir = '', keep?: (k: Kept) => v
     if (r.kind !== 'handler') return;
     await checkJobEnded(w, rubric, r.job, r.fn, r.at);
     checkNoServerError(rubric, r.job, r.fn ?? '?', r.status ?? 0, r.at, r.faulted === true);
+    checkReadsTrusted(rubric, r);
     await jobs.after(r);
   });
   let facts: Played | undefined;
@@ -146,6 +147,8 @@ export async function runSeason(seed: number, outDir = '', keep?: (k: Kept) => v
     // C9 has two halves, and one count for both: a refused sale must not hide that no buy was ever tried
     if (scenario === 'waits') facts.missing = [...(facts.missing ?? []), ...(stopped.buys ? [] : ['a live buy that only a waiting claim stopped']), ...(stopped.sales ? [] : ['a live sale that only a waiting claim stopped'])];
     else if (stopped.sales && !stopped.buys) rubric.notes.push('C9 was tried on sales only: no live buy was refused for nothing but a claim that waited.');
+    // a week scored on the 23-hour day had its prices read that way: a count of none means the runs stopped saying
+    if (hours === 'extended' && rubric.counts.get('W3') && !rubric.counts.get('READ')) facts.missing = [...(facts.missing ?? []), 'a week job that said how it read its prices'];
     // last, so that a rule broken on the way there is named too: a situation nobody met is not a pass
     for (const m of facts.notPlayed ?? []) rubric.notes.push(`Not played: ${m}.`);
     for (const m of facts.missing ?? []) rubric.fail({ rule: 'RUN', what: `The season never had ${m}, so that rule was not played.`, expected: m, found: 'none' });

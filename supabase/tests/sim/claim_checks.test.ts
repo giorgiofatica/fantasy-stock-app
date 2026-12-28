@@ -23,7 +23,6 @@ const tapeWith = (over: Partial<ClaimTape> = {}): ClaimTape => {
     marketOpen,
     sessionAt: (t) => (marketOpen(t) ? { date: day(t), open: openOn(day(t)), close: openOn(day(t)) + 390 * MIN } : null),
     nextSession: (t) => { for (let d = t; ; d += DAY) { const o = openOn(day(d)); if (o > t && marketOpen(o)) return { date: day(o), open: o }; } },
-    evening: false,
     regular: (date) => ({ open: openOn(date), close: openOn(date) + 390 * MIN }),
     firstPrice: (s, date) => ({ at: openOn(date), price: PRICE[s] }),
     // unless a test says otherwise a stock trades from its first price on, and nothing else prices it
@@ -702,7 +701,7 @@ Deno.test('C6: every trade belongs to one accepted request or to one claim that 
 Deno.test('the 23-hour day: the 9 PM opening fills on a live quote at once, and never on the last trade', () => {
   const NIGHT = Date.parse('2027-01-04T02:00:00Z'), end = Date.parse('2027-01-05T01:00:00Z');
   const night = (live: string[]) => tapeWith({
-    evening: true, marketOpen: (t) => t >= NIGHT && t < end, sessionAt: (t) => (t >= NIGHT && t < end ? { date: '2027-01-04', open: NIGHT, close: end } : null),
+    marketOpen: (t) => t >= NIGHT && t < end, sessionAt: (t) => (t >= NIGHT && t < end ? { date: '2027-01-04', open: NIGHT, close: end } : null),
     nextSession: () => ({ date: '2027-01-04', open: NIGHT }), liveQuote: (s, t) => (t < NIGHT + 7 * 60 * MIN && live.includes(s) ? PRICE[s] : null),
   });
   const play = (t: number, live: string[]) => { const c = good(t); c.tape = night(live); c.book.end = t + 1; return rulesOf(found(c)); };

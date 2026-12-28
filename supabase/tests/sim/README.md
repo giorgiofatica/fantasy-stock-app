@@ -33,10 +33,12 @@ trading rules O2 to O6 and O8, the claim rules C1 to C8 on whatever claims it ma
 season rules W2, W3, W5 to W10, S1 and S3 to S5 on whatever it scored. The report names every rule of the rubric that was not checked.
 
 A bot action that does not end as the scenario expects is reported as `ACT`. That is an expectation
-of the scenario, not a rule of the rubric. `GATE` and `CLOSE` are the same
+of the scenario, not a rule of the rubric. `GATE`, `CLOSE` and `READ` are the same
 kind of thing. `GATE`: a request the stand-in could not answer as production would (an unknown shape or
 address, or a column, table or function that is not there; `Rest.gaps` in `harness.ts`, with one named
-exception). `CLOSE`: a stock held at the week's close has a closing price on its snapshot row.
+exception). `CLOSE`: a stock held at the week's close has a closing price on its snapshot row. `READ`: on the
+23-hour day a week job never gives up on an answer for many stocks and reads them one by one (the prices come out the same,
+so nothing else would show it).
 
 | File | What |
 |---|---|

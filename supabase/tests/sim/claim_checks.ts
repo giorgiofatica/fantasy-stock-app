@@ -12,7 +12,7 @@ import type { World } from './world.ts';
 import type { Rubric } from './rubric_checks.ts';
 import { instant } from './price_world.ts';
 import { type Ledger, NO_PRICE, type TradeCall } from './trading_checks.ts';
-import { type Claim, type ClaimTape, type Found, HOLD, OPENING_WAIT, replay, runPrice, type Verdict, type Why, workOut } from './claim_model.ts';
+import { byEvening, type Claim, type ClaimTape, type Found, HOLD, OPENING_WAIT, replay, runPrice, type Verdict, type Why, workOut } from './claim_model.ts';
 export type { Claim, ClaimTape } from './claim_model.ts';
 import { rank, shown } from './score_checks.ts';
 
@@ -310,7 +310,7 @@ export function checkClaims(
   }
   /** C2: the 9:30 opening settles nobody while a claimed stock has no price yet (three minutes), or could not be read (ten). */
   function tooSoon(at: number, s: { date: string; open: number }, claims: Claim[], price: (x: string) => Found | null, got: (x: string) => boolean, what: string) {
-    if (tape.evening) return;
+    if (byEvening(tape, s)) return;
     const all = claims.flatMap(legs), lacks = at < s.open + OPENING_WAIT ? all.find((x) => !price(x)) : undefined, failed = at < s.open + HOLD ? all.find((x) => !got(x)) : undefined;
     if (!lacks && !failed) return;
     fail('C2', at, 'The opening settled claims while the whole league had to wait.', failed ? `nothing before ${iso(s.open + HOLD)}: ${failed} could not be read` : `nothing before ${iso(s.open + OPENING_WAIT)}: ${lacks} has no price yet`, what);
@@ -335,7 +335,7 @@ export function checkClaims(
     const due = [...waiting.values()].filter((c) => c.runDate === s.date);
     if (!due.length) return;
     const opening = !walk.settled.has(s.date), price = pricesAt(at, s, opening);
-    const early = opening && !tape.evening && !over(at) && at < s.open + OPENING_WAIT && due.some((c) => legs(c).some((x) => !price(x)));
+    const early = opening && !byEvening(tape, s) && !over(at) && at < s.open + OPENING_WAIT && due.some((c) => legs(c).some((x) => !price(x)));
     let { verdicts } = early ? { verdicts: [] } : judged(at, due, (x) => (tape.leftUnread?.(x, at, opening, { run: no, stocks: due.flatMap(legs) }) ? null : price(x)?.price ?? null)); // (what a cap leaves for the next run is not undone; what a failed read leaves is)
     for (const v of verdicts) if (v.status !== 'waiting') left(v.claim);
     if (!able) return;
@@ -344,7 +344,7 @@ export function checkClaims(
     if (opening && began === x) { tooSoon(at, s, due, price, got, 'every claim was left waiting'); if (told.has(s.date)) { ran.add(s.date); walk.settled.set(s.date, at); return; } }
     if (!over(at) && due.some((c) => legs(c).some((x) => !got(x)))) {
       // the 9:30 opening is held for a read that failed
-      if (opening && !tape.evening && at < s.open + HOLD) { for (const c of due) stop(c.id, at); return; }
+      if (opening && !byEvening(tape, s) && at < s.open + HOLD) { for (const c of due) stop(c.id, at); return; }
       // any other run goes on: only a claim whose own stock could not be read waits for it, and keeps its place
       ({ verdicts } = judged(at, due, (x) => got(x) ? price(x)?.price ?? null : null));
     }
@@ -480,7 +480,7 @@ export function checkClaims(
         const t = id ? trades.get(id) : undefined, p = price(sym);
         if (!p && off.some((v) => v.claim.id === c.id)) continue; // named above: it had to wait
         if (!t || !p || cents(t.price) !== cents(p.price)) {
-          fail('C8', at, `A claim's ${side} of ${sym} did not fill at ${opening && !tape.evening ? "the stock's opening price" : "the stock's price in that run"}.`, p ? `${usd(p.price)}, its price at ${iso(p.at)}` : 'no fill: it had no price', t ? usd(t.price) : 'no trade', c.user);
+          fail('C8', at, `A claim's ${side} of ${sym} did not fill at ${opening && !byEvening(tape, s) ? "the stock's opening price" : "the stock's price in that run"}.`, p ? `${usd(p.price)}, its price at ${iso(p.at)}` : 'no fill: it had no price', t ? usd(t.price) : 'no trade', c.user);
         }
       }
     }

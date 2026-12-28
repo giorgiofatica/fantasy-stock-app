@@ -207,7 +207,8 @@ export class World {
         let b: unknown = null; try { b = await res.json(); } catch { /* none */ }
         await w.rest.idle(); // work a handler left running after it answered finishes before the next step
         w.prices.during(null);
-        return { status: res.status, body: b, faulted: w.faultHits > hits, wrote: from === null ? undefined : [from, await last()] };
+        return { status: res.status, body: b, faulted: w.faultHits > hits, wrote: from === null ? undefined : [from, await last()],
+          distrusted: (b as { edgeReadBudget?: { distrustedBatches?: number } } | null)?.edgeReadBudget?.distrustedBatches };
       },
       onRun: (r) => w.log.job(r),
       after: async (r) => { await w.savePrices(); for (const f of w.afterJob) await f(r); },
@@ -255,8 +256,7 @@ export class World {
       await q(`update market_calendar set close_et = '13:00' where session_date = any($1::date[])`, [halfDays()]);
     }
     const hours = this.prices.hours;
-    if (hours === 'extended') await q(`update trading_schedules set price_ready = true where name = 'extended'`);
-    await q(`update trading_schedule_in_force set schedule = $1`, [hours]);
+    await this.writeHours(hours);
     for (const s of SYMBOLS) {
       await q(`insert into symbols (symbol, name, exchange, is_etf, active, is_draftable, last_price, last_price_at, enriched_at, market_cap)
                values ($1, $2, 'NASDAQ', false, true, true, $3, now(), now(), $4) on conflict (symbol) do nothing`,
@@ -264,6 +264,12 @@ export class World {
     }
     this.pricesSaved = this.prices.lastClosedDay(clock.now());
     this.prices.noteSaved(new Map(SYMBOLS.map((s) => [s, this.prices.priceAt(s, clock.now())])));
+  }
+  /** Change the hours with a season running, by the two statements Giorgio would make (in this throwaway database only). */
+  async setHours(hours: Hours) { this.prices.switchHours(hours); await this.writeHours(hours); }
+  private async writeHours(hours: Hours) {
+    if (hours === 'extended') await this.db.query(`update trading_schedules set price_ready = true where name = 'extended'`);
+    await this.db.query(`update trading_schedule_in_force set schedule = $1`, [hours]);
   }
   /** The trading day whose close the saved prices are, or are newer than. */
   private pricesSaved: string | null = null;
