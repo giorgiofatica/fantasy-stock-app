@@ -134,7 +134,9 @@ The same seed and the same code give the same season, line for line (`SIM_DETERM
   somebody has read must not change.
 - A live buy that a waiting claim stops may be told only what a stock nobody claimed would be told, and it has to be
   TRUE. `checkBlocks` works that out as if the trade were a claim of that moment. A new word in record-trade is a C3
-  finding until it is added to `REFUSALS` with the test of its truth (`so`).
+  finding until it is added to `REFUSALS` with the test of its truth (`so`). One word is not fully checked: `trade_conflict`
+  passes when anything at all was traded in the league within a second. The app compares every trade of the league, so
+  anyone's may be the cause, but it gives up only after losing three times, or to a change of the rules, and neither is looked for.
 - C9 counts blocked buys and blocked sales apart: `waits` says `RUN` when no buy, or no sale, was stopped by a claim alone.
 - Not played: a claim still waiting when the season ends. By hand only (`claim_checks.test.ts`): once the last playoff
   week is over every claim ends `season_completed` at once, whatever its price, and before that none may.

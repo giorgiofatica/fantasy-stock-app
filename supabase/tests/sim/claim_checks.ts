@@ -12,7 +12,7 @@ import type { World } from './world.ts';
 import type { Rubric } from './rubric_checks.ts';
 import { instant } from './price_world.ts';
 import { type Ledger, NO_PRICE, type TradeCall } from './trading_checks.ts';
-import { type Claim, type ClaimTape, type Found, HOLD, OPENING_WAIT, runPrice, type Verdict, type Why, workOut } from './claim_model.ts';
+import { type Claim, type ClaimTape, type Found, HOLD, OPENING_WAIT, replay, runPrice, type Verdict, type Why, workOut } from './claim_model.ts';
 export type { Claim, ClaimTape } from './claim_model.ts';
 import { rank, shown } from './score_checks.ts';
 
@@ -431,6 +431,7 @@ export function checkClaims(
     r.examined('C4', mine.verdicts.length);
     const off = mine.verdicts.filter((v) => {
       const e = ended.get(v.claim.id), why = e?.reason ?? '';
+      if (over(at)) return e?.status !== 'failed' || why !== 'season_completed'; // that one ending, and no other word for it
       return (e?.status ?? 'waiting') !== v.status || (v.status === 'failed' && (NEVER.includes(why) || ([...WORKED_OUT, ...SEASON].includes(why) && !v.reasons.includes(why))));
     });
     const unruled = mine.verdicts.filter((v) => !off.includes(v) && v.status === 'failed' && ![...WORKED_OUT, ...SEASON].includes(ended.get(v.claim.id)!.reason ?? ''));
@@ -553,9 +554,14 @@ export function checkBlocks(r: Rubric, L: Ledger, calls: TradeCall[], walk: Walk
   function so(c: TradeCall, buys: string, sells: string | undefined): boolean {
     if (c.reason === 'season_completed') return walk.over(c.at);
     if (c.reason === 'not_a_member') return !walk.seated(c.user, c.at);
-    // another trade got in between, or spent the sale: then there is one of that very moment
-    if (c.reason === 'trade_conflict') return L.rows.some((e) => Math.abs(e.t - c.at) < 1000);
-    if (c.reason === 'proceeds_unavailable') return L.mode === 'fixed_notional' && !sells;
+    const then = L.rows.filter((e) => Math.abs(e.t - c.at) < 1000);
+    // another write got in between: whoever's and of whatever stock, for the app compares every trade of the league. It takes three; one is enough here
+    if (c.reason === 'trade_conflict') return then.length > 0;
+    // the sale the manager named is not theirs to spend, or a buy of their own took the money at that very moment
+    if (c.reason === 'proceeds_unavailable') {
+      const theirs = replay(L, c.at).sales.get(c.user ?? '') ?? [];
+      return L.mode === 'fixed_notional' && !sells && (then.some((e) => e.kind === 'buy' && e.user === c.user) || (!!c.sale && !theirs.some((e) => e.id === c.sale)));
+    }
     const asked: Claim = { id: '', user: c.user ?? '', symbol: buys, sell: sells ?? null, runDate: '', status: 'pending', reason: null, order: 1, buy: null, sale: null };
     const price = (x: string) => ((tape.tradable?.(x, c.at) ?? true) ? tape.priceAt(x, c.at) : null);
     return workOut(L, [asked], [], c.at, price, undefined, walk.offList(c.at)).verdicts[0].reasons.includes(c.reason ?? '');

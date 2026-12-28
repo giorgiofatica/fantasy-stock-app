@@ -207,7 +207,9 @@ Deno.test('C6: once the season is over every claim ends for that, and for nothin
   assertEquals(play(MON), play(Infinity), 'at the very end of the last week it is not over yet');
   assertEquals(rulesOf(play(Infinity)), ['C2', 'C6']);
   const over = 'C6: failed: the season is over | ';
-  assertEquals(play(SUN + 60 * MIN, (x) => ends(x, 'failed', 'roster_full'))[0], `${over}failed: roster_full`);
+  // a listed reason, ones no rule lists, a server error's, and none at all
+  for (const why of ['roster_full', 'league_not_found', 'not_a_member', 'unhandled', 'a_new_reason']) assertEquals(play(SUN + 60 * MIN, (x) => ends(x, 'failed', why)), [`${over}failed: ${why}`], why);
+  for (const why of ['', null]) assertEquals(play(SUN + 60 * MIN, (x) => ends(x, 'failed', why)), [`${over}failed`], 'no reason');
   assertEquals(play(SUN + 60 * MIN, (x) => (x.id === 'c1' ? x : ends(x, 'failed', 'season_completed')))[0], `${over}still waiting`);
   assertEquals(play(SUN + 60 * MIN, (x) => x)[0], `C6: failed at ${new Date(MON).toISOString()}: the season is over | still waiting`);
 });
@@ -606,6 +608,19 @@ Deno.test('C9: nobody buys a stock a claim waits on for its price, and its manag
   assertEquals(play({ action: 'swap', sellSymbol: 'C', reason: 'roster_full' }), [`${blind}roster_full`], 'the sale makes the place');
   assertEquals(play({ reason: 'trade_conflict' }, { symbol: 'Y' }), [], 'another trade got in between');
   assertEquals(play({ user: 'stranger', reason: 'not_a_member' }), []);
+  // each word it could borrow is let through where it is true
+  assertEquals(play({ reason: 'symbol_owned' }, { t: SUN, kind: 'pick', user: 'u2' }), [], 'somebody drafted it');
+  c.book.over = T - MIN;
+  assertEquals(play({ reason: 'season_completed' }).filter((x) => x.startsWith('C3')), [], 'the season is over');
+  delete c.book.over;
+  // the money of a sale: only for a sale the manager named and does not have, or one their own buy of that moment took
+  c.book.ledger.mode = 'fixed_notional';
+  const money = (call: Partial<TradeCall>, row?: Partial<LedgerRow>) => play({ reason: 'proceeds_unavailable', ...call }, row), sold = { t: T - 5 * MIN, kind: 'sell' as const, symbol: 'C' }, lie = [`${blind}proceeds_unavailable`];
+  assertEquals([money({}), money({}, { symbol: 'Y', user: 'u2' }), money({ sale: 'z' }, sold)], [lie, lie, lie], 'none named, another manager bought, and theirs to spend');
+  assertEquals([money({}, { symbol: 'Y' }), money({ sale: 'gone' }), money({ sale: 'z' }, { ...sold, user: 'u2', symbol: 'B' })], [[], [], []], 'their own buy took it, no such sale, and another manager\'s');
+  assertEquals(money({ sale: 'gone', action: 'swap', sellSymbol: 'C' }), lie, 'a swap pays for itself');
+  c.book.ledger.mode = 'budget_cap';
+  assertEquals([money({ sale: 'gone' }), money({}, { symbol: 'Y' })], [lie, lie], 'only Equal stakes spends a sale');
   c.book.offList = new Map([['X', T - MIN]]);
   assertEquals(play({ reason: 'not_draftable' }).filter((x) => x.startsWith('C3')), [], 'it has left the list');
   delete c.book.offList;
