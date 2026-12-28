@@ -231,11 +231,27 @@ real supplier behaves that way: the measuring runs stay open (price spec, sectio
   8:20 to 8:40 PM on a Friday; one stock left out of the answers for an evening. It is the
   `outage` week with its breaks timed from the opening in force.
 - **A claims job that does not fire: in this scope, small.** The evening opening is the
-  one nobody is awake for. Two cases. Stopped for 20 minutes across 9:00 PM: the first
-  pass fills at that minute's price and is recorded as late. Stopped for a whole window
-  (`claims_run` alone; `claims_run_check` and `claims_move_unrun` still fire): every claim
-  is carried to the next opening, none is ended and none is lost, and the late-run check
-  says so.
+  one nobody is awake for. Three cases (two as first written; corrected 2026-12-28 after
+  the Test Lead played them, see below).
+  1. All three claims jobs stopped for 20 minutes across 9:00 PM: the first pass fills at
+     that minute's price and is recorded as late (the run's status row reads "late 1
+     (after the hold lifted)" and `failed`, which is how the app marks a late pass). No
+     `claims_run_late` row, because the check counts a league late only from 15 minutes
+     after the opening.
+  2. `claims_run` alone stopped for a whole window, `claims_run_check` and
+     `claims_move_unrun` still firing: 15 minutes after the opening the check writes the
+     league's late row and calls the claims function itself, so the claims fill at 9:15
+     PM at that minute's price. Nothing is carried, and the late row ends as worked.
+  3. No request reaches the claims function for a whole window: the late row is written,
+     every claim is carried to the next opening, none is ended and none is lost, and the
+     claims fill there.
+  - **What was wrong here.** The first version had two cases and said case 2 ends as
+    case 3 does. It does not: the check is a second caller of the claims function, not
+    only a record (`20261224000000_claims_run_check_and_move.sql`: every minute, a post
+    in a league's first late minute and every 5 minutes while it stays late). Claims are
+    carried only when no call arrives at all. The Planner had read the check as a
+    record. No rule changes: a late run filling inside the window, and a missed window
+    being carried, are both in the claims plan (sections 9 and 10) and the C6 note.
 - **A price request that hangs: not in this scope.** The simulator answers a timeout at
   once, so no time passes inside a run. What a real hang adds is a run that meets its own
   time limit, or a minute's pass still going when the next one starts. That is the same on
