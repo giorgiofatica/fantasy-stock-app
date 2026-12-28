@@ -131,6 +131,24 @@ building anything, and don't reopen a rule without him.
     walkthrough lines about the open and the close, which have to change with the hours
     switch. Any other entry here that still says "owed in the next copy summary" was not in
     this list and stands as written.
+  - **Five more, three minutes later** (about 10:56 AM PT, the same chat, checked the same
+    way): "yes, keep all five as they are". The Planner had told the Orchestrator that four
+    entries here were still marked owed and had not been in its table; the Orchestrator
+    showed him those and one more, word for word, and asked "Are you good with these five,
+    or is there one you'd change?". Now his:
+    1. The first filter on Stocks: "All".
+    2. You make a claim and the stock you picked to sell will not raise enough: "Selling
+       {drop} won't cover {symbol}." (shown as "Selling DIS won't cover AMGN.").
+    3. The app cannot read the week's dates: Matchup's intro says only "Best performance
+       wins.", and Home leaves out "Scoring starts ...".
+    4. Sunday evening on the longer hours: Home shows only "+$8.40 since the close", with
+       no "today" figure.
+    5. VoiceOver on a pending claim: "Move up" and "Move down".
+  - **Still owed after both answers:** the walkthrough cards on Stocks and Portfolio, word
+    by word (under Onboarding). What he was told: he will see all of their words together
+    when the cards about the open and the close are reworded for the longer hours. Also
+    not shown: the two "Last trade" forms for an earlier day (under Trading), and the two
+    lines that are not built ("Waiting on 3 managers", the bought-out notification).
 - **Generic scoring copy:** rules, marketing and onboarding say "best performance wins",
   never "best return" or "biggest dollar gain", because capital varies by stake mode.
   - **Exception: a definition popup names what decides the winner** (2026-11-11). The "i"
@@ -2657,8 +2675,8 @@ building anything, and don't reopen a rule without him.
       morning, and "Season starts Sun 6:00 PM PT" already sits above that card.
     - Not on the board, because they stay true: the lines that name only Friday's close.
     - **Two cuts, when the week's times cannot be read from the server** (2026-12-07;
-      the Orchestrator's, for the build; NOT yet shown to him and not approved: they go
-      in the next copy summary for him to strike). The line that carries the week's
+      the Orchestrator's, for the build; **approved by him 2026-12-28** in the copy
+      summary, "yes, keep all five as they are", Direction). The line that carries the week's
       times, where it is used as a walkthrough's first page (Matchup), reads "Best
       performance wins." alone. The week card's "Scoring starts ..." line is not drawn.
       Neither ever prints a typed or made-up day or time. Cuts of approved lines, no new
@@ -2684,7 +2702,8 @@ building anything, and don't reopen a rule without him.
       its date, picked by date. The board drew Home; a stock's own "today" follows the
       same rule.
     - **Sunday evening on the longer hours** (the Design Lead's ruling at the part 2
-      gate, 2026-12-09; not a pick of his, owed to him in the next copy summary). After
+      gate, 2026-12-09; **approved by him 2026-12-28** in the copy summary, "yes, keep all
+      five as they are", Direction). After
       trading opens (6:00 PM Pacific) Home shows "+$8.40 since the close" alone, counted
       from Friday's close, with no "today" figure: Friday's change is not "today" on a
       Sunday. Before the window opens on Saturday and Sunday, no figures. Without this a
@@ -2970,8 +2989,8 @@ building anything, and don't reopen a rule without him.
       in a league whose slots are tied to a category.)*
     - Copy: **"All"** is new and was marked as the one new word on the board and in the
       question put to him ("is 'All' approved?"). His answer named only the letters; it is
-      treated as approved with the pick, as board copy has been before, and goes in the next
-      copy summary for him to strike if he disagrees.
+      treated as approved with the pick, as board copy has been before. **Approved in words
+      2026-12-28** in the copy summary ("yes, keep all five as they are", Direction).
     - Told to him with the board, and not objected to: the star (the watchlist) and the
       brown after-hours plus (a claim) belong to the October watchlist and claims plan and
       are not built; in the first version the plus after hours opens the stock's sheet, which
@@ -3776,8 +3795,9 @@ building anything, and don't reopen a rule without him.
     - **A:** a grip at the right of each pending claim; drag it, or press and hold the row.
       B (up and down buttons) was not picked. "Move up" and "Move down" are what VoiceOver
       reads for A and are never on screen; the board marked them as new words and his
-      answer named only the letter, so they are treated as approved with the pick and go
-      in the next copy summary for him to strike.
+      answer named only the letter, so they were treated as approved with the pick.
+      **Approved in words 2026-12-28** in the copy summary ("yes, keep all five as they
+      are", Direction).
     - **No notification, no message.** The board asked only about the void claim (1, none;
       2, one like the others). His answer is wider than 1: it covers every claim that did
       not go through, whether it lost to another manager, could not be completed, or was
@@ -3945,8 +3965,9 @@ building anything, and don't reopen a rule without him.
         falls short) was not picked. When no stock covers it: "Selling any one stock won't
         cover {symbol}." If the server still refuses the drop picked, at review, which a
         price that moved on the phone can cause: "Selling {drop} won't cover {symbol}.",
-        the line the board showed for A, kept as B's fallback; it goes in the next copy
-        summary for him to strike in that use. A stock with no price in the app is still
+        the line the board showed for A, kept as B's fallback; **approved in that use
+        2026-12-28** in the copy summary ("yes, keep all five as they are", Direction). A
+        stock with no price in the app is still
         offered; the server decides.
       - **"Remaining budget" (A)** (`#call-budget-noun`), not "remaining balance". In
         every place "your budget left" was: "{symbol} costs more than your remaining
