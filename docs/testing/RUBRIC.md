@@ -243,8 +243,17 @@ League lifecycle, "League size").
     is such a call (2026-12-28, seen by the Test Lead): 15 minutes after the opening it
     writes the league's late row and calls the claims function itself, so stopping the
     claims job alone gives a late run, not a carried claim. In that play a claim that
-    could fill at that minute and was carried instead fails C6. One that waits for a
-    price (C2) is not judged by this: it is carried at the window's close as on any day.
+    could fill at that minute and was carried instead fails C6.
+  - **A claim that waits while the claims job is stopped** (2026-12-28; seen by the Test
+    Lead, and in the claims-wait plan, section 6, "the stale arm"). The check also calls
+    the claims function every 5 minutes while claims wait and nobody has tried them. So
+    with the claims job stopped a waiting claim is still tried, every 5 minutes and not
+    every minute, and fills on its own day at the first call that finds a price, at that
+    minute's price (C8). C2's "every minute" is judged only while the claims job runs.
+    With it stopped: a call that found a price and did not fill the claim fails C2; so
+    does a claim carried at the close when some call that day found a price for it; a
+    fill up to about 5 minutes after the price first shows does not. A claim with no
+    price at any call is carried at the window's close as on any day.
 - **W6 and W10, a manager in cash and the percent** (2026-12-23). Raised by the Test
   Lead. Two things decided games and no rule wrote them down. First, the rules said a
   manager with no stocks loses, and did not say whether a manager who sold everything is
