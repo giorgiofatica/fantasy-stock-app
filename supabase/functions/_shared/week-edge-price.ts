@@ -416,7 +416,10 @@ export async function searchEdgeBar(
 //
 // A PAGE THAT FAILS. A stock's bars are taken only when its block is COMPLETE: the read ended
 // (no next_page_token), or a later symbol followed it (the documented symbol-first order). The
-// last stock of the last page read is never complete if more pages were due. So a failed,
+// last stock of the last page read is never complete if more pages were due. A week's END asks for more:
+// a stock's last bar so far is its closing one only if no later page goes on with it, so there "a later
+// symbol followed it" counts only once the NEXT page has been read and did not go back. (For a START the
+// first bar seen is the first one either way.) So a failed,
 // malformed or capped page prices nothing it did not fully cover; those stocks fall to single
 // reads. A page that goes back before the last symbol of the page before it, or that carries a symbol not asked
 // for, or a bar outside the window, makes the WHOLE batch untrusted: nothing from it is used.
@@ -529,6 +532,7 @@ export async function readEdgeBatch(
     const asked = new Set(group);
     const best = new Map<string, { price: number; tMs: number }>();
     const complete = new Set<string>();
+    let unconfirmed: string[] = []; // an END: followed by a later symbol, on a page whose next page is not read yet
     let lastKey: string | null = null;
     let lastT: number | null = null;
     let token: string | null = null;
@@ -559,6 +563,7 @@ export async function readEdgeBatch(
         untrusted = true;
         break;
       }
+      const followed: string[] = [];
       for (const k of parsed.keys) {
         // Symbol first, ascending: a page may only continue the previous page's last symbol (equal
         // to the last key read) or come after it. Anything else breaks the order the completeness
@@ -569,7 +574,7 @@ export async function readEdgeBatch(
           break;
         }
         if (lastKey !== null && k !== lastKey) {
-          complete.add(lastKey);
+          followed.push(lastKey);
           lastT = null;
         }
         lastKey = k;
@@ -587,6 +592,9 @@ export async function readEdgeBatch(
         if (untrusted) break;
       }
       if (untrusted) break;
+      for (const s of unconfirmed) complete.add(s);
+      unconfirmed = order === 'desc' ? followed : [];
+      if (order === 'asc') for (const s of followed) complete.add(s);
       if (parsed.next === null) {
         ended = true;
         break;

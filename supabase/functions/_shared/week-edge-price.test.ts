@@ -775,18 +775,31 @@ Deno.test('the order of the stocks INSIDE a page means nothing: the batch is use
   assertEquals([p.prices.get('SPY'), p.prices.get('AMZN'), p.prices.get('KO')], [5, 6, 7]);
   assertEquals([singleSymbols(one.calls).length, p.distrustedBatches, p.errors.length], [0, 0, 0]);
   assertEquals(new URL(one.calls[0]).searchParams.get('symbols'), 'AMZN,KO,SPY', 'asked for by name order');
-  // More to come, and the next page fails. SPY is the last by name, so SPY is the one whose bars may go on: a week's
-  // END read must not take its last bar here for its closing one, whichever stock the page happens to list last.
+  // More to come, and the next page fails. For a week's END the last bar seen of a stock is its closing one only if no
+  // later page goes on with it, and that page never came: neither is taken from here, not even AMZN, which SPY followed.
   const end = CLOSE.getTime() + 25 * MIN;
   const late = (m: number) => iso(CLOSE.getTime() - m * MIN);
   const cut = fakeAlpaca({
-    nowMs: end, tape: { SPY: [tr(iso(CLOSE.getTime() - 30_000), 9)] },
+    nowMs: end, tape: { SPY: [tr(iso(CLOSE.getTime() - 30_000), 9)], AMZN: [tr(iso(CLOSE.getTime() - 30_000), 8)] },
     batchRaw: { page: 0, body: { bars: { SPY: [bar(late(30), 1)], AMZN: [bar(late(2), 2)] }, next_page_token: '1' } },
     batchFail: { page: 1, status: 500, body: 'oops' },
   });
   const q = await fetchWeekEdgePrices(endReq(['SPY', 'AMZN'], end), 'k', 's', cut.fetchFn);
-  assertEquals(singleSymbols(cut.calls), ['SPY']);
-  assertEquals([q.prices.get('AMZN'), q.prices.get('SPY')], [2, 9]);
+  assertEquals(singleSymbols(cut.calls).sort(), ['AMZN', 'SPY']);
+  assertEquals([q.prices.get('AMZN'), q.prices.get('SPY')], [8, 9]);
+  // The next page does come, and only the third fails: it confirms AMZN (it goes on after it), and nothing more.
+  const three = fakeAlpaca({ nowMs: end, tape: { SPY: [tr(iso(CLOSE.getTime() - 30_000), 9)], KO: [tr(iso(CLOSE.getTime() - 30_000), 7)] } });
+  const pages = [
+    { bars: { KO: [bar(late(30), 1)], AMZN: [bar(late(2), 2)] }, next_page_token: '1' },
+    { bars: { SPY: [bar(late(30), 1)], KO: [bar(late(20), 1)] }, next_page_token: '2' },
+  ];
+  const r = await fetchWeekEdgePrices(endReq(['SPY', 'KO', 'AMZN'], end), 'k', 's', (url, init) => {
+    if (!BATCH.test(url)) return three.fetchFn(url, init);
+    const page = pages[Number(new URL(url).searchParams.get('page_token') ?? '0')];
+    return Promise.resolve(new Response(JSON.stringify(page ?? 'oops'), { status: page ? 200 : 500 }));
+  });
+  assertEquals(singleSymbols(three.calls).sort(), ['KO', 'SPY']);
+  assertEquals([r.prices.get('AMZN'), r.prices.get('KO'), r.prices.get('SPY')], [2, 7, 9]);
 });
 
 Deno.test('a malformed batch page, a symbol not asked for, a bar outside the window, or PAGES out of symbol order: NOTHING from the batch is used', async () => {
