@@ -58,10 +58,12 @@ Deno.test({
       await t.step('a week that would be stranded stops it, whichever part of it is missing', async () => {
         const week = 'a week is not finished with';
         const cases: Array<[string, string, number, string]> = [
-          ['the whole week unscored', `update matchups set team1_gain = null, team2_gain = null where week_number = 1`, 1, 'finished, not scored'],
-          ['one game of two unscored', `update matchups set team1_gain = null, team2_gain = null where week_number = 1 and team1_user_id = '${A}'`, 1, 'finished, not scored'],
-          ['one SIDE of one game unscored', `update matchups set team2_gain = null where week_number = 1 and team1_user_id = '${A}'`, 1, 'finished, not scored'],
-          ['unscored with no saved rows at all', `delete from week_snapshots; update matchups set team1_gain = null where week_number = 1`, 1, 'finished, not scored'],
+          ['the whole week unscored', `update matchups set team1_gain = null, team2_gain = null where week_number = 1`, 1, 'finished, not scored yet'],
+          ['one game of two unscored', `update matchups set team1_gain = null, team2_gain = null where week_number = 1 and team1_user_id = '${A}'`, 1, 'finished, not scored yet'],
+          ['one SIDE of one game unscored', `update matchups set team2_gain = null where week_number = 1 and team1_user_id = '${A}'`, 1, 'NEEDS A PERSON: only one side of a game is scored'],
+          ['unscored with no saved rows at all', `delete from week_snapshots; update matchups set team1_gain = null, team2_gain = null where week_number = 1`, 1, 'finished, not scored yet'],
+          ['an old week no job will reach', `update matchups set team1_gain = null, team2_gain = null, week_start = '2027-01-25T14:30Z', week_end = '2027-01-29T21:00Z'
+             where week_number = 1`, 1, 'NEEDS A PERSON: finished over 3 days ago, not scored'],
           ['next week already has a starting price', `insert into week_snapshots (league_id, user_id, symbol, week_number, week_start_price, quantity)
              values ('${L}', '${A}', 'AAA', 2, 100, 1)`, 2, 'starting prices already saved'],
           ['a week under way', `update matchups set week_start = '2027-02-05T14:30Z' where week_number = 2`, 2, 'still being played'],
@@ -87,6 +89,19 @@ Deno.test({
         const said = ['a claim is still being processed'];
         assertEquals((await after(`update claims set run_date = '2027-02-05'`)).stop, said);
         assertEquals((await after(`update claims set stage = 'waiting', wait_reason = 'price', waiting_since = '2027-02-05T14:30Z'`)).stop, said);
+      });
+
+      await t.step('a half day, a Monday holiday and the clock change move the hours', async () => {
+        const at = (iso: string, more = '') => after(`update test_clock.t set at = '${iso}'; update matchups set team1_gain = 1, team2_gain = 1; delete from claims; ${more}`);
+        const next = 'next_open_on_the_longer_hours_pacific';
+        const half = `update market_calendar set close_et = '13:00' where session_date = '2027-02-05'`;
+        assertEquals((await at('2027-02-05T21:30:00Z', half)).stop, ['the market is open']); // 4:30 PM ET: the longer hours end at 5 on a half day
+        assertEquals((await at('2027-02-05T22:00:00Z', half)).stop, []);
+        const holiday = await at('2027-02-15T02:30:00Z'); // Sunday 9:30 PM ET before Presidents' Day: nothing opens tonight
+        assertEquals([holiday.stop, holiday[next]], [[], 'Mon 2027-02-15 18:00']);
+        const spring = await at('2027-03-14T18:00:00Z'); // the Sunday the clocks change
+        assertEquals([spring.stop, spring[next]], [[], 'Sun 2027-03-14 18:00']);
+        assertEquals((await at('2027-03-15T01:00:00Z')).stop, ['the market is open']); // 9 PM in summer time
       });
 
       await t.step('the hours: when it may be run, and what must be in place', async () => {

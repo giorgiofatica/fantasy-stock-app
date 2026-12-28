@@ -17,8 +17,14 @@
 --
 -- WHY THE WEEKS. The weekly jobs cut every week from the hours in force NOW, and refuse a week whose stored
 -- window is not that cut (_shared/week-select.ts storedWindowStale). So a week that has saved rows and no result
--- when the hours change is never closed or scored until a person acts. If "weeks" names one, wait: the weekend
--- jobs close it Sat and Sun 14:35Z and score it Sun 15:00Z. Then run this again.
+-- when the hours change is never closed or scored until a person acts. If "weeks" names one, read its "why":
+--   finished, not scored yet     wait: the weekend jobs close it Sat and Sun 14:35Z and score it Sun 15:00Z.
+--                                Then run this again. Still there after that: it needs a person.
+--   NEEDS A PERSON: ...          waiting will not help. Either it ended over 3 days ago, so every job that could
+--                                have scored it has run, or a game has only its first side scored, and scoring
+--                                looks only for games with no first side.
+--   still being played           come back after its last close.
+--   starting prices already saved  the week has not started but has rows: find out why before switching.
 --
 -- A week counts by BOTH sides' results: a game with one side scored is not finished with. A bye (no second
 -- side) and a playoff place nobody holds yet are not waiting for anything.
@@ -46,7 +52,8 @@ hours AS (
          (SELECT v.covered_through FROM public.market_calendar_coverage v WHERE v.id) AS covered_through
 ),
 unscored AS (
-  SELECT m.league_id, m.week_number, min(m.week_start) AS starts, max(m.week_end) AS ends
+  SELECT m.league_id, m.week_number, min(m.week_start) AS starts, max(m.week_end) AS ends,
+         bool_or(m.team1_gain IS NOT NULL) AS half_scored
     FROM public.matchups m
    WHERE m.team1_user_id IS NOT NULL
      AND (m.team1_gain IS NULL OR (m.team2_user_id IS NOT NULL AND m.team2_gain IS NULL))
@@ -55,7 +62,9 @@ unscored AS (
 weeks AS (
   SELECT l.name AS league, u.week_number AS week, u.ends,
          r.saved, r.unclosed,
-         CASE WHEN u.ends <= c.t THEN 'finished, not scored'
+         CASE WHEN u.half_scored THEN 'NEEDS A PERSON: only one side of a game is scored'
+              WHEN u.ends <= c.t - interval '3 days' THEN 'NEEDS A PERSON: finished over 3 days ago, not scored'
+              WHEN u.ends <= c.t THEN 'finished, not scored yet'
               WHEN u.starts <= c.t THEN 'still being played'
               ELSE 'starting prices already saved' END AS why
     FROM unscored u
