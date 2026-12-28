@@ -83,6 +83,29 @@ async function baseDb(): Promise<File | Blob> {
   return BASE;
 }
 
+/** The largest reply that is still safe: PGlite 0.2's buffer is 16 MB, and a larger reply damages the database's memory without saying so. */
+export const REPLY_LIMIT = 15 * 1024 * 1024;
+/** From the first reply over the limit on, every statement fails with the name of the one that was too large. */
+export function limitReplies(db: PGlite) {
+  type Raw = { execProtocolRaw: (message: Uint8Array, options?: unknown) => Promise<Uint8Array>; close: () => Promise<void> };
+  const d = db as unknown as Raw, send = d.execProtocolRaw.bind(db), close = d.close.bind(db);
+  let asked = '', broken: Error | null = null;
+  d.execProtocolRaw = async (message, options) => {
+    if (broken) throw broken;
+    // a statement is parsed ('P') and then executed: the reply comes with the later message
+    if (message[0] === 80 || message[0] === 81) asked = new TextDecoder().decode(message.slice(5, 400)).replace(/[^\x20-\x7e]+/g, ' ').trim();
+    const tooLarge = (how: string) => broken = new Error(`the simulator read too much at once (${how}; the limit is ${REPLY_LIMIT / 1048576} MB): read it in parts. The statement: ${asked}`);
+    try {
+      const reply = await send(message, options);
+      if (reply.length > REPLY_LIMIT) throw tooLarge(`${(reply.length / 1048576).toFixed(1)} MB`);
+      return reply;
+    } catch (e) {
+      throw e instanceof WebAssembly.RuntimeError ? tooLarge('the database died of it') : e;
+    }
+  };
+  d.close = async () => { if (!broken) await close(); };
+}
+
 let WORLDS = 0;
 export interface WorldOpts { seed: number; outDir: string; /** The schedule in force in this world's own database (default: today's hours). */ hours?: Hours; /** What the supplier answers on the 23-hour day where nobody has measured it. */ answers?: Answers; /** Share handler instances (and their caches) with other worlds: only for the isolation control. */ sharedHandlers?: boolean; include?: (job: string, w: World) => boolean }
 
@@ -140,6 +163,7 @@ export class World {
     // seeding, so the first world of a process and every later one start from the same random stream.
     const base = await baseDb();
     w.db = new PGlite({ loadDataDir: base });
+    limitReplies(w.db);
     seedRandom(opts.seed);
     await w.db.exec(`set timezone = 'UTC'`);
     // Postgres's random() (the draft's random order, among others) is seeded from the run's seed.

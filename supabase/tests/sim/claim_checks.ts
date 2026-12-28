@@ -76,8 +76,14 @@ export async function readClaims(w: World, ledger: Ledger, gone: string[], end: 
     id: String(x.id), user: String(x.user_id), symbol: String(x.symbol), sell: x.sell_symbol as string | null, runDate: String(x.run_date), status: String(x.status),
     reason: x.reason as string | null, stage: x.stage as string | undefined, order: x.claim_order == null ? null : Number(x.claim_order), buy: x.buy_trade_id as string | null, sale: x.sell_trade_id as string | null,
   });
-  const ev = await q<{ id: string; at: string; kind: string; now: Record<string, unknown> | null; was: Record<string, unknown> | null; line: string[] | null }>(
-    `select e.id::text id, e.at, e.kind, e.now, e.was, e.line from sim_audit_claims e where e.league_id = $1 order by e.id`);
+  // in parts: a claim that waits through the nights is written every minute, and a whole season of that is more than one reply can hold
+  type Row = { id: string; at: string; kind: string; now: Record<string, unknown> | null; was: Record<string, unknown> | null; line: string[] | null };
+  const ev: Row[] = [];
+  for (let more = true; more;) {
+    const part = (await w.sqlOwner.query<Row>(`select e.id::text id, e.at, e.kind, e.now, e.was, e.line from sim_audit_claims e where e.league_id = $1 and e.id > $2 order by e.id limit 2000`, [L, ev.at(-1)?.id ?? 0])).rows;
+    ev.push(...part);
+    more = part.length === 2000;
+  }
   const games = await q<Record<string, unknown>>(
     `select m.week_number week, coalesce(m.is_playoff, false) playoff, m.team1_user_id::text t1, m.team2_user_id::text t2, m.team1_gain g1, m.team2_gain g2, m.winner_user_id::text winner,
             (select max(a.at) from sim_audit_matchup a where a.matchup_id = m.id) at from matchups m where m.league_id = $1`);
