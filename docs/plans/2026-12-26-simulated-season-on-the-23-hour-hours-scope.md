@@ -82,8 +82,17 @@ Test Lead confirms from a run.
 | 5 | The league's hold lifts when the 9:00 PM pass commits; a busy claim fills in the pass that leaves a quiet one waiting | the plan's test 15; not seen in a season |
 | 6 | At night, a buy of a stock that a waiting claim blocks is refused as `no_live_price`, and the sale of the stock that pays for it as `claim_locked` | `scenario_waits.ts` |
 | 7 | A second choice that waits, and one that runs, at night | `scenario_waits.ts` |
-| 8 | The week is scored late (a Monday heal), so the order is reset while a claim waits: the order at the pass that fills it decides | not seen |
+| 8 | The claim order's weekly reset lands while a claim waits: it fails all weekend and is done by Friday's 21:15Z scoring run (4:15 PM Eastern in winter), with the window open. The order at the pass that fills the claim decides (corrected 2026-12-28, see below) | not seen |
 | 9 | The evening before a holiday has no opening (Wednesday 2027-11-24). Claims placed then run at 9:00 PM on the holiday | `scenario_season.ts` claims on a holiday |
+
+**Why line 8 changed** (the Test Lead's finding, 2026-12-28). It first read "the week is
+scored late (a Monday heal)". No scoring run fires on a Monday: after Sunday 15:00Z the
+next is Friday 21:15Z, and a week scored that late breaks W3 by itself, so that play
+could only fail. What line 8 is for is the order being reset while a claim
+waits, and the weekend's scoring runs all fire with the market shut, when no claim waits.
+Friday's 21:15Z run is the first scoring run that fires inside a window on the longer
+hours (22:00Z and Saturday 00:45Z are the others), so the reset is made to land there.
+The week itself is scored on time.
 
 **1e. Holidays and half days.** `winter`, `spring` and `autumn` hold every such day of
 2027 that falls in them: the Monday holidays of January and February, Good Friday,
@@ -241,16 +250,24 @@ real supplier behaves that way: the measuring runs stay open (price spec, sectio
   2. `claims_run` alone stopped for a whole window, `claims_run_check` and
      `claims_move_unrun` still firing: 15 minutes after the opening the check writes the
      league's late row and calls the claims function itself, so the claims fill at 9:15
-     PM at that minute's price. Nothing is carried, and the late row ends as worked.
+     PM at that minute's price. Nothing is carried, and the late row ends as worked. A
+     claim with no price at 9:15 PM waits, and the check goes on calling for it every 5
+     minutes (a `claims_wait_stale` row, cause `no_pass`), so it fills at the first call
+     that finds a price, on its own day: up to about 5 minutes after its price first
+     shows, where the claims job would take a minute. Played with a price first showing
+     at 11:10 PM: 23 calls, filled at 11:10 PM. With no price at any call it is carried
+     at the window's close as on any day.
   3. No request reaches the claims function for a whole window: the late row is written,
      every claim is carried to the next opening, none is ended and none is lost, and the
      claims fill there.
   - **What was wrong here.** The first version had two cases and said case 2 ends as
     case 3 does. It does not: the check is a second caller of the claims function, not
     only a record (`20261224000000_claims_run_check_and_move.sql`: every minute, a post
-    in a league's first late minute and every 5 minutes while it stays late). Claims are
+    in a league's first late minute and every 5 minutes while it stays late; and since
+    `20270103000000_claims_wait_at_open.sql`, section 7, also every 5 minutes while
+    claims wait and nobody has tried them, or the price reads stay bad). Claims are
     carried only when no call arrives at all. The Planner had read the check as a
-    record. No rule changes: a late run filling inside the window, and a missed window
+    record, and then read only its older body. No rule changes: a late run filling inside the window, and a missed window
     being carried, are both in the claims plan (sections 9 and 10) and the C6 note.
 - **A price request that hangs: not in this scope.** The simulator answers a timeout at
   once, so no time passes inside a run. What a real hang adds is a run that meets its own
