@@ -197,8 +197,10 @@ function fakeAlpaca(o: FakeOpts): { fetchFn: FetchFn; calls: string[] } {
       const size = Math.min(Number(u.searchParams.get('limit') ?? '1000'), o.pageSize ?? Infinity);
       const offset = page * size;
       const slice = flat.slice(offset, offset + size);
+      // Pages come in symbol order; the keys INSIDE one page come in no promised order (seen live 2026-12-28:
+      // AMZN after SPY in a one-page reply). Served backwards here, so nothing can lean on it.
       const bars: Record<string, unknown[]> = {};
-      for (const [sym, b] of slice) (bars[sym] ??= []).push(b);
+      for (const sym of [...new Set(slice.map(([sym]) => sym))].reverse()) bars[sym] = slice.filter(([k]) => k === sym).map(([, b]) => b);
       return json({ bars, next_page_token: offset + size < flat.length ? String(page + 1) : null });
     }
     if (u.pathname === '/v2/stocks/bars') {
@@ -763,7 +765,31 @@ Deno.test('a batch page failing mid-way prices only the stocks it fully covered;
   assertEquals(outcomeOf(c), want);
 });
 
-Deno.test('a malformed batch page, a symbol not asked for, a bar outside the window, or symbols out of order: NOTHING from the batch is used', async () => {
+Deno.test('the order of the stocks INSIDE a page means nothing: the batch is used, and the stock that may go on to the next page is the last by name', async () => {
+  const now = OPEN.getTime() + 3 * 60 * MIN;
+  const bar = (t: string, o: number) => ({ t, o, h: o, l: o, c: o, v: 100 });
+  const at = (m: number) => iso(OPEN.getTime() + m * MIN);
+  // The live reply of 2026-12-28: one page, SPY before AMZN. Every stock is priced from it, none read again.
+  const one = fakeAlpaca({ nowMs: now, tape: {}, batchRaw: { page: 0, body: { bars: { SPY: [bar(at(0), 5)], AMZN: [bar(at(0), 6)], KO: [bar(at(1), 7)] }, next_page_token: null } } });
+  const p = await fetchWeekEdgePrices(startReq(['SPY', 'KO', 'AMZN'], now), 'k', 's', one.fetchFn);
+  assertEquals([p.prices.get('SPY'), p.prices.get('AMZN'), p.prices.get('KO')], [5, 6, 7]);
+  assertEquals([singleSymbols(one.calls).length, p.distrustedBatches, p.errors.length], [0, 0, 0]);
+  assertEquals(new URL(one.calls[0]).searchParams.get('symbols'), 'AMZN,KO,SPY', 'asked for by name order');
+  // More to come, and the next page fails. SPY is the last by name, so SPY is the one whose bars may go on: a week's
+  // END read must not take its last bar here for its closing one, whichever stock the page happens to list last.
+  const end = CLOSE.getTime() + 25 * MIN;
+  const late = (m: number) => iso(CLOSE.getTime() - m * MIN);
+  const cut = fakeAlpaca({
+    nowMs: end, tape: { SPY: [tr(iso(CLOSE.getTime() - 30_000), 9)] },
+    batchRaw: { page: 0, body: { bars: { SPY: [bar(late(30), 1)], AMZN: [bar(late(2), 2)] }, next_page_token: '1' } },
+    batchFail: { page: 1, status: 500, body: 'oops' },
+  });
+  const q = await fetchWeekEdgePrices(endReq(['SPY', 'AMZN'], end), 'k', 's', cut.fetchFn);
+  assertEquals(singleSymbols(cut.calls), ['SPY']);
+  assertEquals([q.prices.get('AMZN'), q.prices.get('SPY')], [2, 9]);
+});
+
+Deno.test('a malformed batch page, a symbol not asked for, a bar outside the window, or PAGES out of symbol order: NOTHING from the batch is used', async () => {
   const now = OPEN.getTime() + 3 * 60 * MIN;
   const syms = ['AAPL', 'EDGE59', 'MANY', 'SUN'];
   const want = outcomeOf(await fetchWeekEdgePrices(startReq(syms, now), 'k', 's', fakeAlpaca({ nowMs: now, tape: WIDE }).fetchFn, undefined, SINGLE));
@@ -772,7 +798,6 @@ Deno.test('a malformed batch page, a symbol not asked for, a bar outside the win
     { bars: { AAPL: [bar(OPEN.toISOString(), 1)], ZZZ: [bar(OPEN.toISOString(), 2)] }, next_page_token: null },
     { bars: { AAPL: [bar('2026-12-14T01:59:00Z', 1)] }, next_page_token: null },
     { bars: { AAPL: [bar(iso(OPEN.getTime() + 60 * MIN), 1)] }, next_page_token: null },
-    { bars: { SUN: [bar(OPEN.toISOString(), 1)], AAPL: [bar(OPEN.toISOString(), 2)] }, next_page_token: null },
     { bars: { AAPL: [bar(iso(OPEN.getTime() + 2 * MIN), 1), bar(OPEN.toISOString(), 2)] }, next_page_token: null },
     { bars: { AAPL: [{ t: OPEN.toISOString(), o: 1, c: '2' }] }, next_page_token: null },
     { bars: [], next_page_token: null },
@@ -811,6 +836,17 @@ Deno.test('a malformed batch page, a symbol not asked for, a bar outside the win
   assertEquals(outcomeOf(cross), want);
   assertEquals(cross.distrustedBatches, 1);
   assert(cross.errors.some((e) => e.includes('out of the documented time order')));
+  // A page that goes BACK to an earlier symbol breaks the order the supplier does document.
+  scripted.splice(0, 2,
+    { bars: { SUN: [bar(OPEN.toISOString(), 1)] }, next_page_token: '1' } as never,
+    { bars: { AAPL: [bar(OPEN.toISOString(), 2)] }, next_page_token: null } as never);
+  const back = await fetchWeekEdgePrices(startReq(syms, now), 'k', 's', (url, init) =>
+    BATCH.test(url)
+      ? Promise.resolve(new Response(JSON.stringify(scripted[Number(new URL(url).searchParams.get('page_token') ?? '0')]), { status: 200 }))
+      : base.fetchFn(url, init));
+  assertEquals(outcomeOf(back), want);
+  assertEquals(back.distrustedBatches, 1);
+  assert(back.errors.some((e) => e.includes('pages out of the documented symbol order')));
   // The documented order, read across pages: SUN on page 1 after MANY ended page 0 is fine...
   const ok = parseEdgeBatchPage({ bars: { MANY: [bar(OPEN.toISOString(), 3)] }, next_page_token: 'x' }, { fromMs: OPEN.getTime(), toMs: OPEN.getTime() + 60 * MIN - 1 }, new Set(syms));
   assert(ok.ok && ok.next === 'x' && ok.keys[0] === 'MANY');
@@ -1051,7 +1087,7 @@ Deno.test('a batch that distrusts itself is counted and named (the run reports i
   const now = OPEN.getTime() + 3 * 60 * MIN;
   const budget = newEdgeReadBudget();
   const bar = (t: string, o: number) => ({ t, o, h: o, l: o, c: o, v: 100 });
-  const { fetchFn } = fakeAlpaca({ nowMs: now, tape: WIDE, batchRaw: { page: 0, body: { bars: { SUN: [bar(OPEN.toISOString(), 1)], AAPL: [bar(OPEN.toISOString(), 2)] }, next_page_token: null } } });
+  const { fetchFn } = fakeAlpaca({ nowMs: now, tape: WIDE, batchRaw: { page: 0, body: { bars: { SUN: [bar(OPEN.toISOString(), 1)], NOTASKED: [bar(OPEN.toISOString(), 2)] }, next_page_token: null } } });
   const p = await fetchWeekEdgePrices(startReq(['AAPL', 'SUN'], now), 'k', 's', fetchFn, undefined, { budget });
   assertEquals([p.prices.get('AAPL'), p.prices.get('SUN')], [250.1, 15.2], 'priced by single reads');
   assertEquals([p.distrustedBatches, budget.distrustedBatches], [1, 1]);

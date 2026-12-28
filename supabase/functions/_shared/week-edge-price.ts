@@ -397,7 +397,10 @@ export async function searchEdgeBar(
 //   - limit: "The limit applies to the total number of data points, not per symbol!" (max 10000);
 //     "The API may return less, even if there are more available data points in the requested
 //     interval. Always check the `next_page_token` for more pages."
-//   - "The returned results are sorted by symbol first, then by bar timestamp."
+//   - "The returned results are sorted by symbol first, then by bar timestamp." That orders the PAGES. It says nothing
+//     about the keys inside one page's `bars` object, and they are not in order (seen live 2026-12-28: AMZN after SPY
+//     in a one-page reply). So the keys of a page are sorted here before they are read, and the symbols are asked for
+//     in the same order.
 //   - sort: "Sort data in ascending or descending order." Whether `desc` also reverses the
 //     SYMBOL order is not documented, so the batch read always asks `sort=asc` (the documented
 //     order) and picks each stock's first or last bar itself.
@@ -415,7 +418,7 @@ export async function searchEdgeBar(
 // (no next_page_token), or a later symbol followed it (the documented symbol-first order). The
 // last stock of the last page read is never complete if more pages were due. So a failed,
 // malformed or capped page prices nothing it did not fully cover; those stocks fall to single
-// reads. A page whose symbols break the documented order, or that carries a symbol not asked
+// reads. A page that goes back before the last symbol of the page before it, or that carries a symbol not asked
 // for, or a bar outside the window, makes the WHOLE batch untrusted: nothing from it is used.
 // The recent-SIP 403 is "not yet" for every stock the batch did not price (a single read, whose
 // end is no earlier, would get the same answer).
@@ -461,8 +464,8 @@ export type EdgeBatchPage =
  * One page of the multi-symbol reply. PURE. `bars` absent or null is an empty page; otherwise an
  * object of ASKED symbol -> array of bars, each with a finite positive open and close and a `t`
  * inside the window (a bar outside it is a failed page, never a price). `next_page_token` absent,
- * null or a string. `keys` keep the reply's own order (the documented symbol-first order is
- * checked by the caller across pages).
+ * null or a string. `keys` are sorted: the reply's own key order means nothing (the documented
+ * symbol order is one of pages, checked by the caller across them).
  */
 export function parseEdgeBatchPage(data: unknown, win: { fromMs: number; toMs: number }, asked: ReadonlySet<string>): EdgeBatchPage {
   if (!isRecord(data)) return { ok: false, why: 'body is not an object' };
@@ -490,7 +493,7 @@ export function parseEdgeBatchPage(data: unknown, win: { fromMs: number; toMs: n
       out.set(sym, bars);
     }
   }
-  return { ok: true, keys, bars: out, next: typeof next === 'string' && next ? next : null };
+  return { ok: true, keys: keys.sort(), bars: out, next: typeof next === 'string' && next ? next : null };
 }
 
 export interface EdgeBatchResult {
@@ -510,7 +513,7 @@ export interface EdgeBatchResult {
 }
 
 /**
- * The one multi-symbol read over `win` for `symbols` (already upper case), in chunks of
+ * The one multi-symbol read over `win` for `symbols` (already upper case), asked for in name order, in chunks of
  * WEEK_PRICE_CHUNK, each paged up to EDGE_BATCH_MAX_PAGES. Never throws. A symbol is in `found`
  * only when its block is complete (see the section doc). `stopped()` is asked before each page
  * (the run's rate-limit stop). PURE apart from `fetchFn`.
@@ -519,9 +522,10 @@ export async function readEdgeBatch(
   fetchFn: FetchFn, symbols: ReadonlyArray<string>, win: FeedSegment, order: 'asc' | 'desc', field: 'o' | 'c',
   key: string, secret: string, stopped: () => boolean = () => false,
 ): Promise<EdgeBatchResult> {
+  const sorted = [...symbols].sort();
   const res: EdgeBatchResult = { found: new Map(), covered: new Set(), notYet: false, distrusted: 0, errors: [] };
   for (let i = 0; i < symbols.length; i += WEEK_PRICE_CHUNK) {
-    const group = symbols.slice(i, i + WEEK_PRICE_CHUNK);
+    const group = sorted.slice(i, i + WEEK_PRICE_CHUNK);
     const asked = new Set(group);
     const best = new Map<string, { price: number; tMs: number }>();
     const complete = new Set<string>();
@@ -556,11 +560,11 @@ export async function readEdgeBatch(
         break;
       }
       for (const k of parsed.keys) {
-        // Symbol first, ascending: a symbol may only continue from the previous page (equal to
-        // the last key read) or come after it. Anything else breaks the order the completeness
-        // rule rests on.
+        // Symbol first, ascending: a page may only continue the previous page's last symbol (equal
+        // to the last key read) or come after it. Anything else breaks the order the completeness
+        // rule rests on. Inside a page the keys are already sorted (parseEdgeBatchPage).
         if (lastKey !== null && k < lastKey) {
-          res.errors.push(`edge batch symbols out of the documented order (${k} after ${lastKey}); batch not used`.slice(0, 200));
+          res.errors.push(`edge batch pages out of the documented symbol order (${k} after ${lastKey}); batch not used`.slice(0, 200));
           untrusted = true;
           break;
         }
