@@ -142,6 +142,7 @@ export async function playEvening(w: World): Promise<EveningFacts> {
   w.dbFaults.push(noReset);
   await until(shut + 40 * H);
   say('── the weekend: the claim order could not be reset ──');
+  say('only the request that resets the order fails (reset_due_waiver_orders); the week is closed and scored on time, as the next line shows');
   for (const f of later) await f();
   if (!noReset.hits) facts.missing.push('a claim order that could not be reset');
   expect('week 1 is closed and scored', { unclosed: 0, unscored: 0 }, await done(1));

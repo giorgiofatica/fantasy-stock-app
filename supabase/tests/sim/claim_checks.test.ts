@@ -739,3 +739,25 @@ Deno.test('the 23-hour day: the 9 PM opening fills on a live quote at once, and 
   // and from 9:30 AM it is filled on the day's own trade
   assertEquals(play(MON, all.filter((s) => s !== 'X')), []);
 });
+
+Deno.test('C2: a claim that waits is tried every minute, and every five minutes while the claims job stands still', () => {
+  // X has a price from 10:05; the claim fills then, or not at all that day
+  const play = (step: number, every?: number, fills = true) => {
+    const c = good(MON + 35 * MIN), t = new Rubric();
+    c.tape = lateX(33);
+    c.runs = everyMinute().filter((r) => r.at < MON || (r.at - MON) % (step * MIN) === 0);
+    if (!fills) {
+      c.book.end = MON + DAY - MIN; c.calls = [];
+      c.book.ledger.rows = c.book.ledger.rows.slice(0, 3);
+      c.book.events = [c.book.events[0], { at: SUN, claim: c1, was: null }, { at: MON + 391 * MIN, claim: { ...c1, runDate: '2027-01-05' }, was: c1 }];
+    }
+    checkClaims(t, c.book, c.calls, c.tape, c.runs, every === undefined ? undefined : () => every * MIN);
+    return [...new Set(t.violations.map((v) => `${v.rule} ${v.what}`).filter((v) => v.includes('on X')))]; // (Y waits behind it)
+  };
+  const slow = 'C2 The claim on X waited longer than it may for its next try.', left = 'C2 The claim on X was still waiting after a run that had to end it.';
+  assertEquals(play(5, 5), [], 'the job stands still: a price at 10:03, a call at 10:05, filled then');
+  assertEquals(play(5), [slow], 'the job runs, and only every five minutes');
+  assertEquals(play(7, 5), [slow], 'the job stands still, and the calls are seven minutes apart');
+  assertEquals(play(5, 5, false), [left], 'a call that found a price filled nothing, and the claim was carried at the close');
+  assertEquals(play(1, 1, false), [left]);
+});

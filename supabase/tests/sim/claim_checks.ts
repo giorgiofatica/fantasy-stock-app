@@ -141,6 +141,7 @@ export interface Walk {
 export function checkClaims(
   r: Rubric, B: ClaimBook, calls: ClaimCall[], tape: ClaimTape,
   /** Every firing of the claims job (default: one a minute, each able). */ runs?: ClaimRun[],
+  /** How long a waiting claim may go untried between these two moments: a minute, and longer while the job stands still (C2's note). */ every: (from: number, to: number) => number = () => MIN,
 ): Walk {
   const league = B.leagueId;
   const fail = (rule: string, at: number, what: string, expected: string, found: string, user?: string) => r.fail({ rule, league, user, at, what, expected, found });
@@ -258,6 +259,18 @@ export function checkClaims(
   }
   idle((x) => x.at < B.end);
   for (const w of open.values()) walk.waits.push({ ...w, to: B.end });
+  // C2: from one try to the next, and from the last one to the close
+  const slow = new Set<string>();
+  if (runs) for (const w of walk.waits) {
+    const close = tape.sessionAt(w.from)?.close;
+    if (close === undefined || slow.has(w.claim.id)) continue;
+    r.examined('C2');
+    const to = Math.min(w.to, close, B.end), tries = [w.from, ...runs.map((x) => x.at).filter((at) => at > w.from && at < to), to];
+    const k = tries.findIndex((at, n) => n > 0 && at - tries[n - 1] > every(tries[n - 1], at));
+    if (k < 0) continue;
+    slow.add(w.claim.id);
+    fail('C2', tries[k], `The claim on ${w.claim.symbol} waited longer than it may for its next try.`, `a try within ${every(tries[k - 1], tries[k]) / MIN} minutes of ${iso(tries[k - 1])}`, `none until ${iso(tries[k])}`, w.claim.user);
+  }
 
   // what the managers asked for, against what was kept
   const contested: ClaimCall[] = [], alone = new Set<string | undefined>();
