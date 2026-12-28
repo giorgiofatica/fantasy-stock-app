@@ -104,6 +104,33 @@ building anything, and don't reopen a rule without him.
       The prices on the rows still move live all day; only the order waits.
 - **Giorgio's copy stays verbatim.** Propose changes; don't rewrite his words. A factual
   error goes to him as a decision.
+- **Copy summary, 2026-12-28: five things and three spoken words approved** (about
+  10:53 AM PT; typed in the Orchestrator's chat; relayed to the Planner and checked against
+  that chat's transcript): "yes, keep them all as they are"
+  - He was asked "Are you good with them, or is there a number you'd change?" under a table
+    of when each shows and what it says, word for word. These are now his, no longer his to
+    strike:
+    1. You try to change a claim while claims are running: "Claims are being processed."
+       alone (under Trading; the full line with "Try again in a minute." stays for the ten
+       minutes after the open).
+    2. The notification when you win a claim that filled after the open: "AMGN is yours" /
+       "$187.20 · paid by selling DIS", his approved words without "at the open". Paid from
+       cash, only the price.
+    3. Activity or the Claims report cannot load: "Your league's activity didn't load." or
+       "The claims report didn't load."
+    4. No claims have run yet in the league: "No claims report yet."
+    5. A stock still waiting for its Monday starting price: a dash, no words. He was shown
+       "Just a dash, no words"; the two screens, Matchup and Home, were not named to him.
+  - Heard by VoiceOver only, in the same message: the two standard crests read "Rookie,
+    White" and "Rookie, Navy", and a crest not yet earned says "Locked".
+  - The Orchestrator recommended keeping all of them, and said line 5 follows his "too many
+    words". Lines 3 and 4 are in the app's copy file as shown
+    (`apps/mobile/lib/claims/copy.ts`, read on main).
+  - **It covers what was listed and nothing else.** Not asked, so not approved by this:
+    "Waiting on 3 managers" and the bought-out notification (neither is built), and the
+    walkthrough lines about the open and the close, which have to change with the hours
+    switch. Any other entry here that still says "owed in the next copy summary" was not in
+    this list and stands as written.
 - **Generic scoring copy:** rules, marketing and onboarding say "best performance wins",
   never "best return" or "biggest dollar gain", because capital varies by stake mode.
   - **Exception: a definition popup names what decides the winner** (2026-11-11). The "i"
@@ -800,8 +827,11 @@ building anything, and don't reopen a rule without him.
           league's trades. Main already has the same difference for a partly sold stock
           with no live price. Both are rare. A server field would close them; it is not
           planned before `price_ready`.
-        - Open, for the next copy summary: whether a stock waiting for its starting price
-          should carry any words at all, on Matchup or on Home, and which.
+        - **Closed 2026-12-28: no words.** The question was whether a stock waiting for
+          its starting price should carry any words at all, on Matchup or on Home, and
+          which. He was shown "Just a dash, no words" in the copy summary and answered
+          "yes, keep them all as they are" (Direction). The two screens were not named to
+          him; the dash with no words is the same on both.
     - **A notice at the top of Matchup while a price is missing** (2026-11-19; his idea,
       then A/B mockups for the wording and the colour, in the Planner's chat). His words:
       "maybe what we do is we put a small info/warning banner at the top of the matchup page
@@ -3442,6 +3472,9 @@ building anything, and don't reopen a rule without him.
         selling KO". The title stays "IX is yours". "at the open" is said only when the
         fill is recorded as made at the open; anything else, a missing mark included,
         gets the shorter line.
+        - **Approved 2026-12-28** in the copy summary ("yes, keep them all as they are",
+          Direction), shown as "AMGN is yours" / "$187.20 · paid by selling DIS", and paid
+          from cash, only the price.
         - For the build: on the longer hours a first run that happens 10 minutes or more
           after the opening fills at that minute's price, so it is recorded as late and
           its push does not say "at the open". On the regular hours the first run always
@@ -3494,8 +3527,8 @@ building anything, and don't reopen a rule without him.
           holds is read again as after a trade. The reason given: a claim can now wait
           all day, and nothing tells the phone when it fills. The Design Lead passed the
           pictures.
-        - "Claims are being processed." alone is still owed to him in the next copy
-          summary.
+        - "Claims are being processed." alone: **approved 2026-12-28** in the copy
+          summary ("yes, keep them all as they are", Direction).
       - **Selling the stock that pays for your own waiting claim** (the same evening,
         about 5:37 PM Pacific; the Design Lead's message to the Orchestrator, read by the
         Planner in the Orchestrator's transcript; raised by the Planner). It is refused
@@ -3507,8 +3540,9 @@ building anything, and don't reopen a rule without him.
           minute" would be untrue. The first sentence stays true.
         - The full line, with Try again, stays for the league-wide ten minutes, which
           answer first.
-        - A cut of a line he approved, not a new line. The Design Lead's reading, not his
-          pick. **Owed to him in the next copy summary.**
+        - A cut of a line he approved, not a new line. It was the Design Lead's reading;
+          **he approved it 2026-12-28** in the copy summary ("yes, keep them all as they
+          are", Direction), shown as: you try to change a claim while claims are running.
         - Until the app change ships, a phone says "That trade didn't go through." there
           (the Design Lead's reading of build 18's code; not run).
       - The Design Lead's board `#call-claims-late` (2026-12-18) is archived. He never
@@ -5045,8 +5079,9 @@ Research: [`design/reviews/onboarding-best-practices-2026-10-14.md`](design/revi
         - Shown with the approval, and not objected to: "Everyone starts on White." It was
           in the Orchestrator's message with the board, two before his answer. His words do
           not name it, so it is not separately ruled.
-        - Not shown to him: the grey frames, and what VoiceOver says ("Rookie, White" and
-          "Rookie, Navy", new spoken words, owed in the next copy summary).
+        - Not shown to him: the grey frames. What VoiceOver says, "Rookie, White" and
+          "Rookie, Navy", was new spoken words and is **approved 2026-12-28** in the copy
+          summary (Direction).
       - **Navy's edge is brighter in Dark** (a minute later, the same chat, on the board
         `#call-crest-edge`; sent as two pictures in Dark, a close-up and Home, the crest as
         he had seen it beside one with a brighter edge). Asked "Which one do you want:
@@ -5276,7 +5311,7 @@ Research: [`design/reviews/onboarding-best-practices-2026-10-14.md`](design/revi
       - The worn crest is marked with the system "selected" trait, so VoiceOver says
         "selected" in the phone's own words; the app adds no word of its own.
       - A locked tile carries the value "Locked". This is the one new word, and it is
-        heard, never seen.
+        heard, never seen. **Approved 2026-12-28** in the copy summary (Direction).
       - The dimmed area behind the reveal uses "Close", the label the app already uses to
         close a sheet.
     - **Each member has their own code and link (A)** (the same day, the same chat; on a
