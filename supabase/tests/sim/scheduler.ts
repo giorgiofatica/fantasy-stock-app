@@ -66,7 +66,7 @@ export const SWEEP = 'draft_autopick_sweep';
 /**
  * The three every-minute claim jobs. Same rule as the 2-second sweep, for the same reason (a week of
  * them is 30,000 runs): on their real minute while a claim is waiting and the market is open or about
- * to open (hooks.claimsBusy), and once at each other step of the simulator otherwise, so a claims job
+ * to open, or the check has a repair to settle (hooks.claimsBusy), and once at each other step of the simulator otherwise, so a claims job
  * that does something with nothing to do still shows. The jump to the next such window is
  * hooks.claimsOpensAt.
  */

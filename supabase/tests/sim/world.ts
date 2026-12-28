@@ -213,9 +213,12 @@ export class World {
         return r?.t ? Number(r.t) : null;
       },
       // Claims: "busy" while any claim is still pending and the market is open (or opens within two
-      // minutes); the next such window is two minutes before the next open.
+      // minutes); the next such window is two minutes before the next open. And while the check has a repair
+      // on record that its next run can settle: a stall of waiting claims, or a late run that has since run.
       claimsBusy: async () => (await w.sqlOwner.query(`select 1 from claims c, lateral public.trading_window_status(now()) t
-          where c.status = 'pending' and (t.status = 'open' or t.next_open_at - now() <= interval '2 minutes') limit 1`)).rows.length > 0,
+          where c.status = 'pending' and (t.status = 'open' or t.next_open_at - now() <= interval '2 minutes')
+        union all select 1 from repair_log g where g.worked is null and (g.kind = 'claims_wait_stale'
+          or (g.kind = 'claims_run_late' and exists (select 1 from claims_runs r where r.league_id = g.league_id and r.run_date = g.trading_day))) limit 1`)).rows.length > 0,
       claimsOpensAt: async () => {
         const r = (await w.sqlOwner.query<{ t: string | null }>(`select (extract(epoch from t.next_open_at - interval '2 minutes') * 1000)::bigint::text t
             from public.trading_window_status(now()) t where t.status = 'closed' and exists (select 1 from claims where status = 'pending')`)).rows[0];

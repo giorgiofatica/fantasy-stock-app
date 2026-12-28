@@ -8,7 +8,8 @@
  *          Wednesday  the supplier leaves one claimed stock out of every answer until midnight; another claim fills at 9:00
  *          Friday     the price history fails from 8:20 to 8:40 PM, over the week's closing runs
  *  Week 2  Sunday     `claims_run` alone stands still until Monday 8:00 PM: 15 minutes after the opening `claims_run_check`
- *                     finds the league late and calls the claims function itself
+ *                     finds the league late and calls the claims function itself. A claim with no price at that minute is
+ *                     tried again every 5 minutes, because the same check sees that nobody tries it
  *          Monday     no request reaches the claims function until Tuesday 8:00 PM: every claim is moved to the next
  *                     opening, none ends, and that opening fills them
  *
@@ -149,15 +150,23 @@ export async function playNight(w: World): Promise<NightFacts> {
   week = 2;
   { // Sunday: claims_run alone stands still for the whole window
     const o = opens('2027-01-11'), shut = w.prices.added.window('2027-01-11')![1], s = stop({ job: 'claims_run' }, o - 10 * MIN, shut);
-    const e = await evening('2027-01-11', 'Sunday: the claims job stands still until Monday 8:00 PM, its check does not');
+    const e = await evening('2027-01-11', 'Sunday: the claims job stands still until Monday 8:00 PM, its check does not', 130);
     await until(o + 14.5 * MIN);
     await waits('at 9:14 PM every claim still waits', [...e.both, e.other]);
     await until(o + 25 * MIN);
-    await settled('called by the late-run check', o, [...e.both, e.other], 15, 16);
+    await settled('called by the late-run check', o, e.both, 15, 16);
     await saidLate('called by the late-run check');
     expect('the late run is on record, and the repair worked', [true], await late('2027-01-11'));
     hit('a claims job that did not fire for a whole window', s.hits);
-    await until(shut);
+    // The third claim has no price until 11:10 PM. Nobody tries it while its job stands still, so the check calls the function for it every 5 minutes.
+    const back = Array.from({ length: 7 * 60 }, (_, i) => o + (130 + i) * MIN).find((t) => w.prices.live(e.other.symbol, t))!;
+    await until(back - MIN / 2);
+    await waits('until its stock has a price, the third claim waits', [e.other], '2027-01-11');
+    await until(back + 12 * MIN);
+    await settled('called by the check for claims nobody tries', o, [e.other], (back - o) / MIN, (back - o) / MIN + 5);
+    const stale = (await rows<{ worked: boolean | null; posts: number | null }>(`select worked, (detail->>'posts')::int posts from repair_log where league_id = $1 and kind = 'claims_wait_stale' and trading_day = '2027-01-11'`, [league.id]))[0];
+    say(`the check called the claims function ${stale?.posts ?? 0} times for it`);
+    expect('that nobody tried it is on record, and the repair worked', [true, true], [stale?.worked ?? null, (stale?.posts ?? 0) > 0]);
   }
   { // Monday: the claims function cannot be reached for the whole window
     const o = opens('2027-01-12'), shut = w.prices.added.window('2027-01-12')![1], s = stop({ fn: 'claims-run' }, o - 10 * MIN, shut);
