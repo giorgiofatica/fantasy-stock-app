@@ -32,7 +32,7 @@ export async function playEvening(w: World): Promise<EveningFacts> {
   const facts: EveningFacts = { leagueId: '', leagueIds: [], weeks: [1, 2, 3], weeksOf: {}, missing: [], steps: [], surprises: [], actions: new Map() };
   let week = 1;
   const { say, act, expect, rows, call, create, draft, held, busy, free } = botKit(w, EVENING_MANAGERS, facts, () => week);
-  w.prices.added.busy = 13; // every step needs stocks with a price at night
+  w.prices.added.busy = 16; // every step needs stocks with a price at night
 
   clock.set('2027-01-03T13:30:00Z'); // Sunday 8:30 AM
   await w.seedMarket('2026-12-01', '2027-06-30');
@@ -42,7 +42,8 @@ export async function playEvening(w: World): Promise<EveningFacts> {
   await draft(main);
 
   const until = (t: number) => w.scheduler.runUntil(t), window = (day: string) => w.prices.added.window(day)!;
-  const who = (i: number) => EVENING_MANAGERS[(w.opts.seed + i) % 4], live = (s: string, t = clock.now()) => w.prices.added.live(s, t) !== null;
+  let cast = [0, 1, 2, 3].map((i) => EVENING_MANAGERS[(w.opts.seed + i) % 4]);
+  const who = (i: number) => cast[i], live = (s: string, t = clock.now()) => w.prices.added.live(s, t) !== null;
   const unpriced = (symbol: string, from: number, to: number) => w.prices.faults.push({ kind: 'unpriced', from, to, symbols: [symbol] });
   const claimsOf = (symbol: string) => rows<{ u: string; status: string; day: string }>(`select user_id::text u, status, run_date::text as day from claims where league_id = $1 and symbol = $2 order by user_id`, [L, symbol]);
   const states = async (symbol: string) => (await claimsOf(symbol)).map((c) => c.status).sort();
@@ -52,8 +53,14 @@ export async function playEvening(w: World): Promise<EveningFacts> {
     const pledged = new Set((await rows<{ s: string }>(`select sell_symbol s from claims where league_id = $1 and status = 'pending'`, [L])).map((r) => r.s));
     return (await held(L, m.id)).filter((s) => busy(s) && !pledged.has(s) && s !== kept);
   };
+  /** Whoever has the most such stocks takes part 0, the next part 3, then 1 and 2. */
+  const parts = async () => {
+    const has = (await Promise.all(cast.map(async (m) => ({ m, n: (await mine(m)).length })))).toSorted((a, b) => b.n - a.n).map((x) => x.m);
+    cast = [has[0], has[2], has[3], has[1]];
+  };
   const claim = async (i: number, symbol: string) => {
-    const m = who(i), drop = (await mine(m))[0] ?? (await held(L, m.id)).find((s) => s !== kept)!;
+    const m = who(i), drop = (await mine(m))[0];
+    if (!drop) throw new Error(`scenario: ${m.name} holds no stock that trades at night, so the claim on ${symbol} could not be filled`);
     await until(clock.now() + 2 * SEC);
     await act('claim', `${m.name} claims ${symbol}, dropping ${drop}`, 'ok', () => w.as(m.id).rpc('place_claim', { p_league_id: L, p_symbol: symbol, p_sell_symbol: drop }) as unknown as PromiseLike<Reply>);
     return { m, drop };
@@ -92,6 +99,7 @@ export async function playEvening(w: World): Promise<EveningFacts> {
     const [o, close] = window('2027-01-05'), next = window('2027-01-06')[0];
     await until(o - 30 * MIN);
     say('── Monday, the hour the market is shut ──');
+    await parts();
     const [p, q, r, z] = await open(4), trader = who(3), has = (await mine(trader)).filter((s) => live(s)), target = (await free(L)).filter((s) => ![p, q, r, z].includes(s) && live(s));
     if (!has.length || !target.length) facts.missing.push('two stocks with a fresh overnight quote at 8:30 PM');
     else await act('swap while closed', `${trader.name} tries to swap ${has[0]} for ${target[0]} at 8:30 PM; both have a fresh overnight quote`, 'refused', call(trader.id, 'record-trade', { action: 'swap', league_id: L, symbol: target[0], sell_symbol: has[0] }));
@@ -122,10 +130,11 @@ export async function playEvening(w: World): Promise<EveningFacts> {
     const [o, close] = window('2027-01-07');
     await until(o - 20 * MIN);
     say('── Thursday, a run that starts two seconds before the close ──');
+    await parts();
     const v = (await open(1)).find((s) => live(s, close + SEC));
     if (!v) throw new Error('scenario: no busy stock is quoted at 8:00:01 PM');
     unpriced(v, o - 10 * MIN, close - MIN);
-    await claim(1, v);
+    await claim(0, v);
     await until(close - 2 * SEC);
     expect(`at 7:59:58 PM the claim on ${v} waits`, ['pending'], await states(v));
     const slow = w.prices.slow = { from: close - 2 * SEC, to: close, ms: 3 * SEC, hits: 0 };
@@ -161,10 +170,11 @@ export async function playEvening(w: World): Promise<EveningFacts> {
     const [o, close] = window('2027-01-15'), next = window('2027-01-19')[0];
     await until(o - 20 * MIN);
     say('── Friday, a late reset while a claim waits ──');
+    await parts();
     const u = (await open(1))[0];
     unpriced(u, o - 10 * MIN, next - 30 * MIN);
     await claim(0, u);
-    await claim(1, u);
+    await claim(3, u);
     await until(close - 4 * H); // 4:00 PM
     const before = await order();
     await until(close - 3.5 * H);
