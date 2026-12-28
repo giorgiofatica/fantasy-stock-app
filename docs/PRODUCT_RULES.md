@@ -144,11 +144,35 @@ building anything, and don't reopen a rule without him.
     4. Sunday evening on the longer hours: Home shows only "+$8.40 since the close", with
        no "today" figure.
     5. VoiceOver on a pending claim: "Move up" and "Move down".
-  - **Still owed after both answers:** the walkthrough cards on Stocks and Portfolio, word
-    by word (under Onboarding). What he was told: he will see all of their words together
-    when the cards about the open and the close are reworded for the longer hours. Also
-    not shown: the two "Last trade" forms for an earlier day (under Trading), and the two
-    lines that are not built ("Waiting on 3 managers", the bought-out notification).
+  - **Still owed after both answers** (as it stood that morning): the walkthrough cards
+    on Stocks and Portfolio, word by word (under Onboarding), the two "Last trade" forms
+    for an earlier day (under Trading), and the two lines that are not built ("Waiting on
+    3 managers", the bought-out notification).
+  - **The last ten, the same afternoon** (2026-12-28, about 12:34 PM PT; typed in the
+    Orchestrator's chat on one tall picture, `walk-words-lines.png`, ten lines numbered 1
+    to 10, each above its own card or sheet, after he had picked B for the claims card;
+    relayed to the Planner and checked against that chat's transcript): "yes, keep all
+    ten as they are." (The same message went on to ask about another matter, the test
+    code; that part is not about wording.) The ten, as numbered on the picture:
+    1. "While the market's open, tap + to buy." (Stocks, page 1, everyone.)
+    2. "Not enough budget? Drop a stock to free its cash." (Stocks, page 3, Budget cap.)
+    3. "No free slot it fits? Drop a stock from one it fits." (Stocks, page 3, Price
+       tiers.)
+    4. "Every slot full? Drop a stock. Its whole sale goes into the new one." (Stocks,
+       page 3, Equal stakes.)
+    5. "Some slots also take only one category." (Stocks, page 4, Price tiers leagues
+       with category slots.)
+    6. "A sale puts its cash back in your budget." (Portfolio, page 1, Budget cap.)
+    7. "A sale frees its slot for another stock in that range." (Portfolio, page 1,
+       Price tiers.)
+    8. "Sell any time the market's open." (Portfolio, page 2, everyone.)
+    9. "Last trade Fri 12:58 PM PT" (a stock's sheet on the longer hours, when its last
+       trade was in the past six days).
+    10. "Last trade Mon, Nov 30" (the same, when its last trade was a week ago or more).
+  - **With that, every built line that was owed to him is approved.** The nine walkthrough
+    lines are his word for word: eight as built, and the claims card as B (under
+    Onboarding). Still not shown, because neither is built: "Waiting on 3 managers" and
+    the bought-out notification. They are shown to him when they are built.
 - **Generic scoring copy:** rules, marketing and onboarding say "best performance wins",
   never "best return" or "biggest dollar gain", because capital varies by stake mode.
   - **Exception: a definition popup names what decides the winner** (2026-11-11). The "i"
@@ -2744,8 +2768,9 @@ building anything, and don't reopen a rule without him.
     - For the build: the server sends "waiting" as a state of its own, with the last
       trade's price and time; no threshold is shown on screen.
     - **When the last trade was on an earlier day** (the Design Lead's ruling at the
-      part 2 gate, 2026-12-09; not a pick of his, owed to him in the next copy
-      summary). "Last trade 12:58 PM PT" on a Sunday evening would read as today when
+      part 2 gate, 2026-12-09; not a pick of his then; approved 2026-12-28 as lines 9
+      and 10 of `walk-words-lines.png`: "yes, keep all ten as they are.", see Direction).
+      "Last trade 12:58 PM PT" on a Sunday evening would read as today when
       the trade was Friday's, against his rule that an older price is marked where it
       is read. So: a trade today reads as approved; within 6 days, "Last trade Fri 12:58
       PM PT" (the app's own day-and-time form, as in "fills Mon 6:30 AM PT"); older,
@@ -4655,8 +4680,9 @@ Research: [`design/reviews/onboarding-best-practices-2026-10-14.md`](design/revi
       week line, and the out-of-time line. The two old tips move into the walkthroughs
       and stop showing as lines on the screen.
     - **New lines, on the boards he approved.** He approved how they look and did not
-      go through the words one by one, so they are built and go in the next copy summary
-      for him to strike. Stocks, six: "While the market's open, tap + to buy."; "After
+      go through the words one by one, so they were built and went in a copy summary
+      for him to strike. That is done: on 2026-12-28 he picked B for the claims line and
+      kept the other eight as written (both below). As first built, Stocks, six: "While the market's open, tap + to buy."; "After
       the close, + makes a claim. Claims fill at the next open, in waiver order."; "Not
       enough budget? Drop a stock to free its cash."; "No free slot it fits? Drop a stock
       from one it fits."; "Every slot full? Drop a stock. Its whole sale goes into the new
@@ -4665,7 +4691,8 @@ Research: [`design/reviews/onboarding-best-practices-2026-10-14.md`](design/revi
       range."; "Sell any time the market's open."
     - The two Stocks lines about the market being open and closed depend on what he said
       next about trading hours (Trading, below), and wait for that answer before they
-      are treated as final.
+      are treated as final. Final since 2026-12-28: the first is kept as written, the
+      second is B.
     - **Stocks page 2 says "While the market's closed" (B)** (2026-12-28, about 11:07 AM
       PT; typed in the Orchestrator's chat on the Design Lead's board `#call-walk-words`,
       `design/lean-last-1212` at `006504d1`, two whole phones side by side in Light and in
@@ -4686,8 +4713,18 @@ Research: [`design/reviews/onboarding-best-practices-2026-10-14.md`](design/revi
         "waiver order."
       - For the build: one string, `NEW_LINES.claim` in
         `apps/mobile/lib/game/walkthroughs.ts`, and the tests that pin it. It goes in the
-        app build that is out before the hours switch. Not built yet.
-      - Not decided by this pick: the other eight new lines, asked next.
+        app build that is out before the hours switch. Built on the Orchestrator's local
+        branch `feat/walkthrough-closed-words` (the string reads as B there; seen by the
+        Planner at `42e0a57a`), held until after Tuesday 2026-12-29. Not on main, and in
+        no build yet: main still carries A.
+      - Not decided by this pick: the other eight new lines, asked next (below).
+    - **The other eight lines stay as written** (2026-12-28, about 12:34 PM PT; typed in
+      the Orchestrator's chat on `walk-words-lines.png`, one tall picture from the Design
+      Lead's board, lines 1 to 8 each above its own card; relayed to the Planner and
+      checked against that chat's transcript): "yes, keep all ten as they are." Lines 9
+      and 10 of that picture are the two "Last trade" forms (Trading). The eight are
+      written out, with their numbers, under Direction. No build follows: these are the
+      strings on main.
     - **The claim picture has no numbers** (the same day, typed in the Orchestrator's
       chat on the Stocks walkthrough's second page and relayed: "remove numbers"). The
       picture numbered the claims 1 and 2 in the order they fill. The numbers are gone;
