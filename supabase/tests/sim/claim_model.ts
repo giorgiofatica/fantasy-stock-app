@@ -44,6 +44,8 @@ export interface ClaimTape {
   leftUnread?(symbol: string, at: number, opening: boolean, of?: { run?: number; stocks?: string[] }): boolean;
   /** Could a live trade have had a price for the stock then, whoever claimed it? */
   tradable?(symbol: string, ms: number): boolean;
+  /** The price a live trade fills at then. */
+  priceAt(symbol: string, ms: number): number;
 }
 
 const MIN = 60_000;
@@ -149,12 +151,10 @@ export function heldByOwn(L: Ledger, c: Claim, earlier: Claim[], before: Positio
 /**
  * Who gets what: the manager nearest the front who still has a claim to judge has the first claim in their own list
  * judged; one that fills sends them to the back at once; one that ends otherwise, or waits, moves nobody.
- * A claim `unknown` answers for ended for a reason this file cannot check, so it is passed over: what comes after
- * it is worked out as if that reason was true.
  */
 export function workOut(
   L: Ledger, claims: Claim[], line: string[], t: number, price: (s: string) => number | null,
-  unknown: (c: Claim) => boolean = () => false, saved: (s: string) => number | null = () => null,
+  saved: (s: string) => number | null = () => null,
   /** Has the stock left the list of those that can be bought? */ offList: (s: string) => boolean = () => false,
 ): { verdicts: Verdict[]; line: string[] } {
   const st = replay(L, t);
@@ -170,7 +170,6 @@ export function workOut(
     const mine = st.of(me);
     if (c.sell && usedSale.has(`${me}|${c.sell}`)) { end('void', `the sale of ${c.sell} already paid for an earlier claim`); continue; }
     if (wonBy.has(c.symbol)) { end('lost', `${wonBy.get(c.symbol)!.slice(-2)} was served first`); continue; }
-    if (unknown(c)) { end('failed', 'for a reason not checked here'); continue; }
     const p = price(c.symbol), sp = c.sell ? price(c.sell) : 0;
     const lacks = p === null ? c.symbol : sp === null ? c.sell : null;
     // every refusal that is known to be true of this buy, not only the first: the app may name any of them
