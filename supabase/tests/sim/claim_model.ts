@@ -40,6 +40,8 @@ export interface ClaimTape {
   readBroken(symbol: string, from: number, to: number, run?: number): boolean;
   /** Did a run at `at` leave the stock unread: one bad name in a shared request, or a cap? `of`: which run, and every stock its league's claims need. */
   leftUnread?(symbol: string, at: number, opening: boolean, of?: { run?: number; stocks?: string[] }): boolean;
+  /** Does the supplier leave the stock out of its answers then, as if it had no price? Nobody who asks can tell the two apart. */
+  leftOut?(symbol: string, ms: number): boolean;
   /** Could a live trade have had a price for the stock then, whoever claimed it? */
   tradable?(symbol: string, ms: number): boolean;
   /** The price a live trade fills at then. */

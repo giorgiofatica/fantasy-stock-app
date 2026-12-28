@@ -581,6 +581,32 @@ Deno.test('C2: at the close a claim that waited is moved to the next opening, no
   assertEquals(play(close + MIN, '2027-01-06'), ['C2: the next opening, 2027-01-05 | 2027-01-06']);
   assertEquals(play(0, null), ['C2: due on 2027-01-05 | still due on 2027-01-04']);
 });
+Deno.test('C2: a claim is moved without a run on its day only when every request to the claims function was lost', () => {
+  const close = MON + 390 * MIN, lost = (m: number): ClaimRun => ({ at: MON + m * MIN, able: false, wrote: [0, 0] });
+  const play = (runs: ClaimRun[], to: string) => {
+    const c = good();
+    c.runs = [...runs, { at: MON + DAY, able: true }]; c.calls = [];
+    c.book.end = MON + DAY - MIN;
+    c.book.ledger.rows = c.book.ledger.rows.slice(0, 3);
+    c.book.events = [c.book.events[0], { at: SUN, claim: c1, was: null }, { at: close + MIN, claim: { ...c1, runDate: to }, was: c1 }];
+    return found(c);
+  };
+  assertEquals(play([lost(0), lost(15), lost(20)], '2027-01-05'), []);
+  assertEquals(play([lost(0), lost(15)], '2027-01-06'), ['C2: the next opening, 2027-01-05 | 2027-01-06']);
+  assertEquals(play([], '2027-01-05'), ['C2: run at the opening on 2027-01-04 | moved to 2027-01-05'], 'nobody even tried');
+  assertEquals(play([{ ...lost(-60) }], '2027-01-05'), ['C2: run at the opening on 2027-01-04 | moved to 2027-01-05'], 'tried only before the opening');
+});
+Deno.test('C2 and J2: a stock the supplier leaves out of its answers looks like one with no price, so its claim may wait', () => {
+  const out = (until: number) => {
+    const c = good(MON + 12 * MIN);
+    c.runs = everyMinute();
+    c.tape = tapeWith({ leftOut: (s, at) => s === 'X' && at < MON + until * MIN, firstPrice: (s, d) => ({ at: openOn(d), price: PRICE[s] }) });
+    const r = new Rubric(), walk = checkClaims(r, c.book, c.calls, c.tape, c.runs);
+    return { broke: r.violations.map((v) => v.rule), undone: walk.undone.size };
+  };
+  assertEquals(out(12), { broke: [], undone: 0 });
+  assertEquals([out(9).broke.includes('C2'), out(9).undone > 0], [true, true], 'the supplier names it again, and the claim waits on');
+});
 Deno.test('C9: nobody buys a stock a claim waits on for its price, and its manager cannot sell what pays for it', () => {
   const c = good();
   c.tape = lateX(9999); c.runs = everyMinute(); c.calls = [];

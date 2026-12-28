@@ -72,7 +72,7 @@ export const SWEEP = 'draft_autopick_sweep';
  */
 export const CLAIM_JOBS = new Set(['claims_run', 'claims_run_check', 'claims_move_unrun']);
 
-export interface JobRun { /** Its place in the list of runs. */ no?: number; /** Claims job: the last change to a claim before it, and the last once it was over (sim_audit_claims.id). */ wrote?: [number, number]; at: number; job: string; kind: 'sql' | 'handler' | 'skipped'; fn?: string; status?: number; note?: string; /** An injected fault broke a request this run made. */ faulted?: boolean; /** Week jobs on the 23-hour day: how many many-stock price answers the run would not trust (its reply's edgeReadBudget). */ distrusted?: number }
+export interface JobRun { /** Its place in the list of runs. */ no?: number; /** Claims job: the last change to a claim before it, and the last once it was over (sim_audit_claims.id). */ wrote?: [number, number]; at: number; job: string; kind: 'sql' | 'handler' | 'skipped' | /** Its request never reached the function (Scheduler.stops). */ 'lost'; fn?: string; status?: number; note?: string; /** An injected fault broke a request this run made. */ faulted?: boolean; /** Week jobs on the 23-hour day: how many many-stock price answers the run would not trust (its reply's edgeReadBudget). */ distrusted?: number }
 export interface SchedulerHooks {
   /** Deliver one outbox post (url, headers, body) to the gateway. `no`: the place its run will have in the list of runs. */
   deliver: (url: string, headers: Record<string, string>, body: unknown, no: number) => Promise<{ status: number; body: unknown; faulted?: boolean; wrote?: [number, number]; distrusted?: number }>;
@@ -94,6 +94,13 @@ export class Scheduler {
   skipped = new Map<string, number>();
   constructor(private db: Pick<PGlite, 'query' | 'exec'>, private clock: SimClock, private hooks: SchedulerHooks) {}
 
+  /** Planted: from `from` to `to` a job (`job`) does not fire at all, or no request reaches an edge function (`fn`). `hits`: how often that was so. */
+  stops: Array<{ job?: string; fn?: string; from: number; to: number; hits: number }> = [];
+  private stopped(what: { job?: string; fn?: string }, at: number): boolean {
+    const s = this.stops.find((x) => at >= x.from && at < x.to && (what.job ? x.job === what.job : x.fn === what.fn));
+    if (s) s.hits++;
+    return !!s;
+  }
   /** Jobs in the table that this run does not fire (reported). */
   notFired = new Set<string>();
   private async jobs() {
@@ -127,6 +134,7 @@ export class Scheduler {
         this.record({ at, job: job.jobname, kind: 'skipped', fn });
         continue;
       }
+      if (this.stopped({ fn }, at)) { this.record({ at, job: job.jobname, kind: 'lost', fn }); continue; }
       const res = await this.hooks.deliver(p.url, p.headers ?? {}, p.body, this.runs.length);
       this.record({ at, job: job.jobname, kind: 'handler', fn, status: res.status, faulted: res.faulted, wrote: res.wrote, distrusted: res.distrusted });
     }
@@ -160,7 +168,7 @@ export class Scheduler {
         // The interval job: every step it takes part in (a step is 2 s while a draft is open, else the
         // next other job's firing), so outside drafts it fires once per other step.
         const due = iv !== null || (CLAIM_JOBS.has(j.jobname) && !busy) ? true : nextFiring(j.schedule, next - 1) === next;
-        if (!due) continue;
+        if (!due || this.stopped({ job: j.jobname }, next)) continue;
         await this.runJob(j);
         fired++;
       }

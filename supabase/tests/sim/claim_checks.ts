@@ -293,7 +293,7 @@ export function checkClaims(
   /** The prices a run at `at` finds. Read once: a claim's buy and its sale are priced from the same run. */
   function pricesAt(at: number, day: { date: string; open: number }, opening: boolean) {
     const seen = new Map<string, Found | null>();
-    return (x: string) => { let p = seen.get(x); if (p === undefined) seen.set(x, p = runPrice(tape, x, at, day, opening)); return p; };
+    return (x: string) => { let p = seen.get(x); if (p === undefined) seen.set(x, p = tape.leftOut?.(x, at) ? null : runPrice(tape, x, at, day, opening)); return p; };
   }
 
   /** With no list of runs: one a minute. */
@@ -306,6 +306,7 @@ export function checkClaims(
   function idle(first: (x: ClaimRun) => boolean) { for (; next < list.length && first(list[next]); next++) if (waiting.size) look(list[next]); }
   /** Did this run leave the stock unread, or was its read broken? */
   function unread(x: string, at: number, opening: boolean, no: number | undefined, claims: Claim[]) {
+    if (tape.leftOut?.(x, at)) return false; // that is an answer: the stock has no price
     return tape.readBroken(x, at, at, no) || !!tape.leftUnread?.(x, at, opening, { run: no, stocks: claims.flatMap(legs) });
   }
   /** C2: the 9:30 opening settles nobody while a claimed stock has no price yet (three minutes), or could not be read (ten). */
@@ -370,8 +371,10 @@ export function checkClaims(
     stop(was.id, at);
     const s = tape.nextSession(Date.parse(`${was.runDate}T00:00:00Z`)), over = tape.sessionAt(s.open)?.close ?? s.open;
     const next = tape.sessionAt(at)?.date ?? tape.nextSession(at).date;
+    // the job tried that day, and something planted kept every try from its work: then moving the claim is right (C6's note)
+    const tried = runs?.filter((x) => x.at >= s.open && x.at < over) ?? [], lost = tried.length > 0 && tried.every((x) => !x.able);
     if (at < over) fail('C2', at, `The claim on ${was.symbol} was moved to another day before its own was over.`, `tried until ${iso(over)}`, `moved at ${iso(at)}`, was.user);
-    else if (!ran.has(was.runDate) && !broken([was], s.open, over)) fail('C2', at, `The claim on ${was.symbol} did not run on its day and was moved.`, `run at the opening on ${was.runDate}`, `moved to ${now.runDate}`, was.user);
+    else if (!ran.has(was.runDate) && !lost && !broken([was], s.open, over)) fail('C2', at, `The claim on ${was.symbol} did not run on its day and was moved.`, `run at the opening on ${was.runDate}`, `moved to ${now.runDate}`, was.user);
     if (now.runDate !== next) fail('C2', at, `The claim on ${was.symbol} was moved to the wrong day.`, `the next opening, ${next}`, now.runDate, was.user);
   }
   function gone(at: number, c: Claim) {

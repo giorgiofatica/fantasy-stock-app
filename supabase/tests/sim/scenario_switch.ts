@@ -15,14 +15,13 @@
  * only this scenario knows is an expectation of its own: `expect`, reported under ACT.
  */
 import { clock } from './boot.ts';
-import { SYMBOLS, type World } from './world.ts';
-import { playDraft } from './scenario_one_league.ts';
-import { makeAct, type Reply, type Surprise } from './scenario_season.ts';
+import type { World } from './world.ts';
+import { botKit, iso } from './bot_kit.ts';
+import type { Reply, Surprise } from './scenario_season.ts';
 
 export type Way = 'clean' | 'playoffs' | 'caught';
 export const SWITCH_MANAGERS = [1, 2, 3, 4].map((i) => ({ id: `00000000-0000-4000-8000-00000000006${i}`, name: `mgr${i}` }));
 const MIN = 60_000, H = 60 * MIN, D = 24 * H, WEEK1_MONDAY = Date.parse('2027-01-04T00:00:00Z');
-const iso = (t: number) => new Date(t).toISOString();
 
 export interface SwitchFacts {
   leagueId: string; leagueIds: string[]; weeks: number[]; weeksOf: Record<string, number[]>; missing: string[]; steps: string[]; surprises: Surprise[]; actions: Map<string, { ok: number; refused: number }>;
@@ -30,19 +29,9 @@ export interface SwitchFacts {
 
 export async function playSwitch(w: World, way: Way): Promise<SwitchFacts> {
   const facts: SwitchFacts = { leagueId: '', leagueIds: [], weeks: [], weeksOf: {}, missing: [], steps: [], surprises: [], actions: new Map() };
-  const say = (t: string) => { w.log.say(t); facts.steps.push(t); };
   let week = 0; // of the running league, and of the calendar after it
-  const act = makeAct(facts, say, () => week);
-  const expect = (what: string, expected: unknown, found: unknown) => {
-    const [a, b] = [expected, found].map((x) => JSON.stringify(x)), c = facts.actions.get('expected of the change') ?? { ok: 0, refused: 0 };
-    c[a === b ? 'ok' : 'refused']++;
-    facts.actions.set('expected of the change', c);
-    say(`${what}: ${a === b ? 'yes' : `NO, ${b}`}`);
-    if (a !== b) facts.surprises.push({ what, expected: a, found: b, at: clock.now(), week });
-  };
-  const rows = async <T>(sql: string, p: unknown[] = []) => (await w.sqlOwner.query<T>(sql, p)).rows;
-  const call = (uid: string, fn: string, body: Record<string, unknown>) => () => w.as(uid).functions.invoke(fn, { body }) as PromiseLike<Reply>;
-  const [boss] = SWITCH_MANAGERS, before = w.prices.hours, after = before === 'regular' ? 'extended' : 'regular';
+  const { say, act, expect, rows, call, create, draft, held, busy, free } = botKit(w, SWITCH_MANAGERS, facts, () => week);
+  const before = w.prices.hours, after = before === 'regular' ? 'extended' : 'regular';
   if (way === 'caught' && before !== 'regular') throw new Error('switch-caught starts on today\'s hours');
   const turn = way === 'playoffs' ? 5 : 2, WEEKS = way === 'clean' ? 8 : 6;
   const saturday = WEEK1_MONDAY + (turn - 1) * 7 * D + 5 * D, sunday = saturday + D, opening = sunday + D + (after === 'extended' ? 2 : 14.5) * H;
@@ -52,50 +41,12 @@ export async function playSwitch(w: World, way: Way): Promise<SwitchFacts> {
   clock.set('2027-01-03T13:30:00Z'); // Sunday 8:30 AM ET, before the first draft room opens
   await w.seedMarket('2026-12-01', '2027-06-30');
   for (const m of SWITCH_MANAGERS) await w.signUp(m.id, m.name);
-  const create = async (name: string, draftAt: number) => {
-    const c = await w.as(boss.id).from('leagues').insert({
-      name: `${name} ${w.opts.seed}`, commissioner_id: boss.id, invite_code: 'SIMXXX', num_participants: 4, num_rounds: 3, stake_mode: 'fixed_notional', notional_per_slot: 10000,
-      allow_undraftable: false, league_type: 'matchup', duration_days: 30, num_weeks: 4, playoff_teams: 4, draft_status: 'not_started', draft_date: iso(draftAt),
-    }).select().single();
-    if (c.error || !c.data) throw new Error(`create league refused: ${c.error?.message}`);
-    const l = c.data as { id: string; invite_code: string };
-    facts.leagueIds.push(l.id);
-    const seat = await w.as(boss.id).from('league_members').insert({ league_id: l.id, user_id: boss.id, role: 'commissioner' });
-    if (seat.error) throw new Error(`commissioner seat refused: ${seat.error.message}`);
-    for (const m of SWITCH_MANAGERS.slice(1)) {
-      clock.set(clock.now() + 1_000); // who joined first is part of the ranking rule
-      await act('join', `${m.name} joins ${name}`, 'ok', call(m.id, 'join-league', { code: l.invite_code }));
-    }
-    return { id: l.id, name, draftAt };
-  };
-  const draft = async (l: { id: string; name: string; draftAt: number }) => {
-    if (l.draftAt - 2 * H > clock.now()) await w.scheduler.runUntil(l.draftAt - 2 * H);
-    w.phase = 'draft'; // the job that opens draft rooms
-    await w.scheduler.runUntil(l.draftAt + 30_000);
-    await playDraft(w, l.id, SWITCH_MANAGERS, '', say);
-    w.phase = 'season';
-    const st = (await rows<{ s: string }>(`select draft_status s from leagues where id = $1`, [l.id]))[0].s;
-    if (st !== 'completed') throw new Error(`${l.name}'s draft did not finish (status ${st})`);
-    say(`${l.name}: draft over`);
-  };
   const main = await create('Sim Running', Date.parse('2027-01-03T15:00:00Z'));
   const early = way === 'clean' ? await create('Sim Before', saturday + 14.5 * H) : null, late = way === 'clean' ? await create('Sim After', sunday + 15 * H) : null;
   facts.leagueId = main.id;
   await draft(main);
 
   // ── what the scenario knows ─────────────────────────────────────────────────────────────────
-  const held = async (league: string, uid: string) => (await rows<{ symbol: string }>(
-    `select symbol from (select symbol, quantity::numeric q from drafts where league_id = $1 and user_id::text = $2
-       union all select symbol, case when action = 'sell' then -quantity::numeric else quantity::numeric end from trades where league_id = $1 and user_id::text = $2) x
-     group by symbol having sum(q) > 0.000001 order by symbol`, [league, uid])).map((r) => r.symbol);
-  const busy = (s: string) => w.prices.added.kind(s) === 'busy';
-  /** Stocks nobody holds or claims there, in an order of the seed's and the week's. */
-  const free = async (league: string) => {
-    const taken = new Set((await Promise.all(SWITCH_MANAGERS.map((m) => held(league, m.id)))).flat());
-    for (const c of await rows<{ symbol: string }>(`select symbol from claims where league_id = $1 and status = 'pending'`, [league])) taken.add(c.symbol);
-    const list = SYMBOLS.filter((s) => !taken.has(s)), from = (w.opts.seed * 7 + week * 13) % list.length;
-    return [...list.slice(from), ...list.slice(0, from)];
-  };
   const who = (i: number) => SWITCH_MANAGERS[(w.opts.seed + week + i) % 4];
   /** The leagues with a game in the week that holds `t`. */
   const playing = async (t: number) => (await rows<{ id: string }>(`select distinct league_id::text id from matchups where team1_user_id is not null and team2_user_id is not null and week_start < $1 and week_end > $2`,

@@ -20,6 +20,7 @@ import { playDrafts } from './scenario_draft.ts';
 import { FAULT_JOBS, outcome, playFaults } from './scenario_faults.ts';
 import { playAccess } from './scenario_access.ts';
 import { playSwitch, type Way } from './scenario_switch.ts';
+import { playNight } from './scenario_night.ts';
 import { Doors } from './access_checks.ts';
 import type { Hours } from './added_hours.ts';
 import { checkDraft, type DraftBook, readDraft } from './draft_checks.ts';
@@ -32,10 +33,10 @@ import type { SeasonResult } from './report.ts';
 import { markKnown } from './known_failures.ts';
 import { useRealCalendar } from './market_days.ts';
 
-export type Scenario = 'week' | 'season' | 'trading' | 'claims' | 'waits' | 'outage' | 'scoring' | 'draft' | 'access' | 'faults' | 'winter' | 'spring' | 'autumn' | keyof typeof SWITCH;
+export type Scenario = 'week' | 'season' | 'trading' | 'claims' | 'waits' | 'outage' | 'scoring' | 'draft' | 'access' | 'faults' | 'winter' | 'spring' | 'autumn' | 'night' | keyof typeof SWITCH;
 const SWITCH = { switch: 'clean', 'switch-playoffs': 'playoffs', 'switch-caught': 'caught' } as const satisfies Record<string, Way>;
 const switches = (s: Scenario): s is keyof typeof SWITCH => s in SWITCH;
-const PLAYS: Record<Scenario, string> = { week: 'one league, one scored week', season: 'a whole season to a champion', trading: 'one week of trading in three kinds of league', claims: 'one week of claims in three kinds of league', waits: 'one week of claims that wait for a price', outage: 'the same week while the price supplier fails', scoring: 'two whole seasons with level weeks and byes', draft: 'six drafts, from a saved order to one that cannot start', access: 'who can do what in one league', faults: 'a whole season with something broken every week', winter: 'a whole season with two Monday holidays', spring: 'a whole season from a Monday holiday to Good Friday, over the March clock change', autumn: 'a whole season over the November clock change and Thanksgiving, with a half day', switch: 'three seasons, the hours changed over a weekend', 'switch-playoffs': 'a whole season, the hours changed before a late-scored semifinal was in', 'switch-caught': 'a whole season, the hours changed with a week not closed yet' };
+const PLAYS: Record<Scenario, string> = { week: 'one league, one scored week', season: 'a whole season to a champion', trading: 'one week of trading in three kinds of league', claims: 'one week of claims in three kinds of league', waits: 'one week of claims that wait for a price', outage: 'the same week while the price supplier fails', scoring: 'two whole seasons with level weeks and byes', draft: 'six drafts, from a saved order to one that cannot start', access: 'who can do what in one league', faults: 'a whole season with something broken every week', winter: 'a whole season with two Monday holidays', spring: 'a whole season from a Monday holiday to Good Friday, over the March clock change', autumn: 'a whole season over the November clock change and Thanksgiving, with a half day', night: 'two weeks of evenings on which prices fail or the claims job stops', switch: 'three seasons, the hours changed over a weekend', 'switch-playoffs': 'a whole season, the hours changed before a late-scored semifinal was in', 'switch-caught': 'a whole season, the hours changed with a week not closed yet' };
 /** A whole season played by playSeason(): on ordinary weeks, or from a real date on the real calendar. */
 const wholeSeason = (s: Scenario): s is 'season' | keyof typeof FROM => s === 'season' || s in FROM;
 export interface Played { leagueId: string; /** every league played, when there is more than one */ leagueIds?: string[]; weeks: number[]; steps: string[]; surprises: Array<{ what: string; expected: string; found: string; at: number; week?: number }>; actions: Map<string, { ok: number; refused: number }>; /** what a manager could read before and after someone else's claim (C3) */ looks?: Blind[]; /** situations the scenario was meant to bring about and did not */ missing?: string[]; /** planned moves nobody could make in one league (the report names them) */ notPlayed?: string[]; /** the weeks each league played, when they differ */ weeksOf?: Record<string, number[]>; /** scoring situations this scenario must bring about */ mustMeet?: Met[]; /** drafts as they stood at a moment that later passes (a postponement that is put right) */ drafts?: Array<{ book: DraftBook; now: number }> }
@@ -43,6 +44,7 @@ export interface Kept { w: World; facts: { leagueId: string; week: number; weeks
 
 async function play(w: World, scenario: Scenario, rubric: Rubric): Promise<Played> {
   if (wholeSeason(scenario)) return await playSeason(w, scenario === 'season' ? undefined : FROM[scenario]);
+  if (scenario === 'night') return await playNight(w);
   if (switches(scenario)) return await playSwitch(w, SWITCH[scenario]);
   if (scenario === 'trading') return await playTrading(w);
   if (scenario === 'claims') return await playClaims(w);
@@ -66,11 +68,11 @@ export async function runSeason(seed: number, outDir = '', keep?: (k: Kept) => v
     const twin = await World.create({ seed, outDir: '', hours, include: FAULT_JOBS });
     try { clean = []; for (const l of (await playFaults(twin, false)).leagueIds) clean.push(await outcome(twin, l)); } finally { await twin.close(); }
   }
-  const w = await World.create({ seed, outDir, hours, include: wholeSeason(scenario) || scenario === 'claims' || scenario === 'waits' || scenario === 'outage' || scenario === 'access' ? SEASON_JOBS : scenario === 'faults' || switches(scenario) ? FAULT_JOBS : WEEK_JOBS });
+  const w = await World.create({ seed, outDir, hours, include: wholeSeason(scenario) || scenario === 'claims' || scenario === 'waits' || scenario === 'outage' || scenario === 'access' ? SEASON_JOBS : scenario === 'faults' || scenario === 'night' || switches(scenario) ? FAULT_JOBS : WEEK_JOBS });
   const hoursUnread = (t: number) => w.prices.hoursAt(t) === 'extended' && w.dbFaults.some((f) => t >= f.from && t < f.to && f.match.test('/rest/v1/rpc/trading_window_status'));
   const rubric = new Rubric(), jobs = new JobTape(w, rubric), tape = new ScoreTape(w), met = new Set<Met>(), judged = new Set<string>(), traded = new Set<string>();
   const walks: Walk[] = [], stopped = { buys: 0, sales: 0 };
-  const claimRuns = () => w.scheduler.runs.filter((r) => r.kind === 'handler' && r.fn === 'claims-run').map((r) => ({ at: r.at, no: r.no, wrote: r.wrote, able: r.status! < 300 && !(r.faulted && w.dbFaults.some((f) => r.at >= f.from && r.at < f.to)) }));
+  const claimRuns = () => w.scheduler.runs.filter((r) => (r.kind === 'handler' || r.kind === 'lost') && r.fn === 'claims-run').map((r) => ({ at: r.at, no: r.no, wrote: r.kind === 'lost' ? [0, 0] as [number, number] : r.wrote, able: r.kind !== 'lost' && r.status! < 300 && !(r.faulted && w.dbFaults.some((f) => r.at >= f.from && r.at < f.to)) }));
   const judgeTrades = async (league: string) => {
     const l = await readLedger(w, league), trades = tradeCalls(w, league);
     traded.add(league);

@@ -361,7 +361,7 @@ export class PriceWorld {
   }
 
   // ── faults ──────────────────────────────────────────────────────────────
-  private leftOut(sym: string, t: number): boolean {
+  leftOut(sym: string, t: number): boolean {
     return this.faults.some((f) => f.kind === 'left_out' && t >= f.from && t < f.to && f.symbols?.includes(sym.toUpperCase()));
   }
   private faultFor(url: URL, t = this.now()): Fault | undefined {
