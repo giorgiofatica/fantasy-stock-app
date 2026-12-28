@@ -31,7 +31,8 @@ something breaks every week (prices, or one kind of database request), played be
 for J2 to J4; the list of breaks is at the top of `scenario_faults.ts`. `switch`, `switch-playoffs`
 and `switch-caught` (not nightly) change the hours in force over a weekend with a season running, from today's hours to the 23-hour day,
 or back with `--hours extended` (`switch` and `switch-playoffs`); what happens on that weekend is at the top of `scenario_switch.ts`. `night` (not nightly; only with `--hours extended`) is
-two weeks of evenings on which the prices fail or the claims job stops; the list is at the top of `scenario_night.ts`. Every scenario checks the draft rules D1 to D9 on every league it has, the
+two weeks of evenings on which the prices fail or the claims job stops; the list is at the top of `scenario_night.ts`. `evening` (the same) is three weeks of one league at the minutes that day shuts and
+opens: 7:59:58, 8:30, 8:59:30 and 9:00:03 PM; its list is at the top of `scenario_evening.ts`. Every scenario checks the draft rules D1 to D9 on every league it has, the
 trading rules O2 to O6 and O8, the claim rules C1 to C8 on whatever claims it makes, and the scoring and
 season rules W2, W3, W5 to W10, S1 and S3 to S5 on whatever it scored. The report names every rule of the rubric that was not checked.
 
@@ -114,6 +115,9 @@ The same seed and the same code give the same season, line for line (`SIM_DETERM
   its runs until the hours are put back, a closing price saved meanwhile fails W2, and a week never put back ends as a week late (W3).
 - A claim whose day passed without a run (`missed_run` before 2026-12) is moved to the next opening. `night` plays it: no request reaches the claims
   function for a whole day (`Scheduler.stops`). Moving it is right only when the job tried and every try was lost; with no try at all C2 fails.
+- On the 23-hour day the made-up supplier answers some things nobody has measured on the real one. Every such report says which. `--supplier
+  no-night-history` and `--supplier small-quotes` play two of them the other way. A whole season on that day also makes one held stock, and one
+  that is claimed, trade from 9:30 AM to 4:00 PM only (`AddedHours.shutFrom`).
 - With `claims_run` alone stopped nothing is moved: 15 minutes after the opening `claims_run_check` calls the claims function itself.
 - A stock the supplier leaves out of its answers (`left_out`) looks to the app like one with no price. Its claim may wait, and a run that leaves it
   waiting may say `success`.

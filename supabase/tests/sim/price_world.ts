@@ -93,6 +93,10 @@ export function marketCap(seed: number, sym: string): number | null {
 export class PriceWorld {
   readonly requests: Array<{ at: number; url: string }> = [];
   readonly faults: Fault[] = [];
+  /** Planted: a request made from `from` to `to` takes `ms` to be answered, and the answer is of the moment it is given. */
+  slow: { from: number; to: number; ms: number; hits: number } | null = null;
+  /** Let the sim clock run on (the world says how). */
+  sleep: (ms: number) => void = () => {};
   /** Every request an injected fault broke, and the stocks it asked for (none: it was about no stock, such as the clock). */
   readonly broken: Array<{ at: number; symbols: string[]; /** The run of a job that made it. */ run?: number }> = [];
   /** How many requests a fault has broken so far (a caller compares it before and after its own call). */
@@ -396,6 +400,8 @@ export class PriceWorld {
 
   // ── the supplier ────────────────────────────────────────────────────────
   alpaca = (url: URL): Response => {
+    const slow = this.slow && this.now() >= this.slow.from && this.now() < this.slow.to ? this.slow : null;
+    if (slow) { slow.hits++; this.sleep(slow.ms); }
     const now = this.now();
     this.requests.push({ at: now, url: url.href });
     const fault = this.faultFor(url);

@@ -14,7 +14,7 @@ import { etDate, isSession, marketCap, PriceWorld } from './price_world.ts';
 import { halfDays, holidays } from './market_days.ts';
 import { Scheduler, SWEEP } from './scheduler.ts';
 import { SimLog } from './simlog.ts';
-import type { Hours } from './added_hours.ts';
+import type { Answers, Hours } from './added_hours.ts';
 
 export const SUPABASE_URL = FAKE_ENV.SUPABASE_URL;
 let BASE: File | Blob | null = null;
@@ -84,7 +84,7 @@ async function baseDb(): Promise<File | Blob> {
 }
 
 let WORLDS = 0;
-export interface WorldOpts { seed: number; outDir: string; /** The schedule in force in this world's own database (default: today's hours). */ hours?: Hours; /** Share handler instances (and their caches) with other worlds: only for the isolation control. */ sharedHandlers?: boolean; include?: (job: string, w: World) => boolean }
+export interface WorldOpts { seed: number; outDir: string; /** The schedule in force in this world's own database (default: today's hours). */ hours?: Hours; /** What the supplier answers on the 23-hour day where nobody has measured it. */ answers?: Answers; /** Share handler instances (and their caches) with other worlds: only for the isolation control. */ sharedHandlers?: boolean; include?: (job: string, w: World) => boolean }
 
 export class World {
   db!: PGlite;
@@ -129,6 +129,8 @@ export class World {
   private clients = new Map<string, SupabaseClient>();
   constructor(readonly opts: WorldOpts) {
     this.prices = new PriceWorld(opts.seed, () => clock.now(), opts.hours);
+    this.prices.sleep = (ms) => clock.set(clock.now() + ms);
+    this.prices.added.answers = opts.answers ?? 'usual';
     this.log = new SimLog(opts.outDir, () => clock.now());
   }
 

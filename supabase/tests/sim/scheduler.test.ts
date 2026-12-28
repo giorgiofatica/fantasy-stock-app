@@ -84,3 +84,25 @@ Deno.test({ ...OPTS, name: 'a retry job created at run time is read from cron.jo
   assertEquals(r.violations.map((v) => [v.rule, v.what]), [['J6', 'The scheduled job broken failed with a database error.']]);
   await db.close();
 });
+
+Deno.test({ ...OPTS, name: 'a planted stop: a job that does not fire, a request that never arrives, each only for as long as it says; and one firing outside the schedule' }, async () => {
+  const db = await tinyDb();
+  let delivered = 0;
+  const s = new Scheduler(db, clock, {
+    draftOpen: () => Promise.resolve(false), draftOpensAt: () => Promise.resolve(null),
+    include: (j) => j === 'every5' || j === 'poster',
+    deliver: () => { delivered++; return Promise.resolve({ status: 200, body: null }); },
+  });
+  const T = (hm: string) => Date.parse(`2027-02-01T${hm}:00Z`);
+  s.stops.push({ job: 'every5', from: T('12:05'), to: T('12:15'), hits: 0 }, { fn: 'snapshot-week-end', from: T('12:00'), to: T('13:00'), hits: 0 });
+  clock.set(T('12:00'));
+  await s.runUntil(T('12:20'));
+  assertEquals([await count(db, 'every5'), s.stops[0].hits], [2, 2], '12:05 and 12:10 stand still; 12:15 and 12:20 fire');
+  assertEquals([delivered, s.stops[1].hits, s.runs.filter((r) => r.job === 'poster').map((r) => r.kind)], [0, 1, ['lost']]);
+  await s.runUntil(T('13:02'));
+  assertEquals([delivered, s.runs.filter((r) => r.job === 'poster').map((r) => r.kind)], [1, ['lost', 'handler']]);
+  clock.set(T('13:02') + 58_000);
+  await s.fire('poster');
+  assertEquals([delivered, s.runs.at(-1)!.at], [2, T('13:02') + 58_000]);
+  await db.close();
+});

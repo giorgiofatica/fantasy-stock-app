@@ -140,6 +140,12 @@ export class Scheduler {
     }
     for (const r of this.pending.splice(0)) await this.hooks.after?.(r);
   }
+  /** One firing outside its schedule, at this very moment: a job that starts late in its minute. */
+  async fire(jobname: string) {
+    const j = (await this.jobs()).find((x) => x.jobname === jobname);
+    if (!j) throw new Error(`scheduler: no job is called ${jobname}`);
+    await this.runJob(j);
+  }
   private record(r: JobRun) { r.no = this.runs.length; this.runs.push(r); this.hooks.onRun?.(r); this.pending.push(r); }
   private pending: JobRun[] = [];
 

@@ -25,9 +25,9 @@ export function botKit(w: World, managers: Manager[], facts: Pick<SeasonFacts, '
   };
   const rows = async <T>(sql: string, p: unknown[] = []) => (await w.sqlOwner.query<T>(sql, p)).rows;
   const call = (uid: string, fn: string, body: Record<string, unknown>) => () => w.as(uid).functions.invoke(fn, { body }) as PromiseLike<Reply>;
-  const create = async (name: string, draftAt: number) => {
+  const create = async (name: string, draftAt: number, rounds = 3) => {
     const c = await w.as(boss.id).from('leagues').insert({
-      name: `${name} ${w.opts.seed}`, commissioner_id: boss.id, invite_code: 'SIMXXX', num_participants: 4, num_rounds: 3, stake_mode: 'fixed_notional', notional_per_slot: 10000,
+      name: `${name} ${w.opts.seed}`, commissioner_id: boss.id, invite_code: 'SIMXXX', num_participants: 4, num_rounds: rounds, stake_mode: 'fixed_notional', notional_per_slot: 10000,
       allow_undraftable: false, league_type: 'matchup', duration_days: 30, num_weeks: 4, playoff_teams: 4, draft_status: 'not_started', draft_date: iso(draftAt),
     }).select().single();
     if (c.error || !c.data) throw new Error(`create league refused: ${c.error?.message}`);
@@ -41,10 +41,11 @@ export function botKit(w: World, managers: Manager[], facts: Pick<SeasonFacts, '
     }
     return { id: l.id, name, draftAt };
   };
-  const draft = async (l: { id: string; name: string; draftAt: number }) => {
+  /** `from`: nobody picks before it, so the app picks for them whenever a turn's time is up. */
+  const draft = async (l: { id: string; name: string; draftAt: number }, from = l.draftAt + 30_000) => {
     if (l.draftAt - 2 * H > clock.now()) await w.scheduler.runUntil(l.draftAt - 2 * H);
     w.phase = 'draft'; // the job that opens draft rooms
-    await w.scheduler.runUntil(l.draftAt + 30_000);
+    await w.scheduler.runUntil(from);
     await playDraft(w, l.id, managers, '', say);
     w.phase = 'season';
     const st = (await rows<{ s: string }>(`select draft_status s from leagues where id = $1`, [l.id]))[0].s;

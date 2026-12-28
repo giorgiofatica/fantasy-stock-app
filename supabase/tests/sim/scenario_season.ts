@@ -38,6 +38,7 @@ export const SEASON_JOBS = (j: string, w: World) =>
 
 export interface Surprise { what: string; expected: string; found: string; at: number; week?: number }
 export interface SeasonFacts {
+  /** Situations this season never reached. */ missing?: string[];
   leagueId: string;
   weeks: number[];
   steps: string[];
@@ -129,6 +130,14 @@ export async function playSeason(w: World, from = WEEK1): Promise<SeasonFacts> {
     return list[(w.opts.seed * 7 + week * 13 + salt) % list.length];
   };
   const pick = (i: number) => alive()[(w.opts.seed + week + i) % alive().length];
+  // the 23-hour day: from here on one stock somebody holds trades from 9:30 AM to 4:00 PM only
+  const added = w.prices.hours === 'extended' ? w.prices.added : null, seen = (what: string, ok: boolean) => { if (!ok) (facts.missing ??= []).push(what); };
+  let claimedByDay = '';
+  if (added) {
+    const all = [...(await owned())].sort(), quiet = all.filter((s) => added.kind(s) !== 'busy'), s = (quiet.length ? quiet : all)[w.opts.seed % (quiet.length || all.length)];
+    added.shutFrom(s, clock.now());
+    say(`${s} trades from 9:30 AM to 4:00 PM only`);
+  }
 
   for (week = 1; week <= 12; week++) {
     const ms = await rows<{ n: number }>(`select count(*)::int n from matchups where league_id = $1 and week_number = $2`, [league.id, week]);
@@ -139,6 +148,11 @@ export async function playSeason(w: World, from = WEEK1): Promise<SeasonFacts> {
     const edges = oddDays(monday);
     await go(monday + 15 * H + 30 * 60_000, edges); // past the open: week-start snapshot, claims
     await claimsOutcome(`week ${week} Monday`);
+    if (week === 2 && added) {
+      // placed on the weekend on a stock that trades by day only: it waited through the night, and filled this morning
+      const won = await rows<{ at: Date | string }>(`select at from sim_audit_claims where kind = 'claim' and league_id = $1 and now->>'symbol' = $2 and now->>'status' = 'won' and was->>'status' = 'pending'`, [league.id, claimedByDay]);
+      seen('a claim on a stock that trades by day only, filled after 9:30 AM', won.some((x) => added.regular(new Date(x.at).getTime())));
+    }
 
     if (w.prices.hours === 'extended') {
       // the 23-hour day, Tuesday 2:00 AM ET: a swap in the night, of two stocks with a live price
@@ -199,6 +213,12 @@ export async function playSeason(w: World, from = WEEK1): Promise<SeasonFacts> {
     if (next[0].n === 0) continue;
     const x = pick(0), y = pick(1), z = pick(2);
     const hot = await free(11), spare = await free(12);
+    if (week === 1 && added) {
+      const kept = await rows<{ symbol: string }>(`select distinct symbol from week_snapshots where league_id = $1 and week_number = 1 and week_start_price is not null and week_end_price is not null`, [league.id]);
+      seen('a week with the first and last price of a stock that trades by day only', kept.some((r) => added.kind(r.symbol) === 'shut'));
+      added.shutFrom(claimedByDay = hot, clock.now());
+      say(`${hot} trades from 9:30 AM to 4:00 PM only`);
+    }
     for (const m of [x, y]) {
       const mine = await held(m.id);
       if (mine.length) await act('claim', `${m.name} claims ${hot}, dropping ${mine[0]}`, 'ok', rpc(m.id, 'place_claim', { p_league_id: league.id, p_symbol: hot, p_sell_symbol: mine[0] }));

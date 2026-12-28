@@ -7,13 +7,14 @@
  *       --with trading:5,6+claims:7,8  adds seeds of other scenarios to the same run (a seed is used once per run)
  *       --part seasons (or rest)  plays one part of the nightly run and hands it over as a file (nightly.ts)
  *       --hours extended  plays them on the 23-hour day (default: today's hours, `regular`)
+ *       --supplier no-night-history | small-quotes  with it: the made-up supplier answers the other way where nobody has measured it (added_hours.ts)
  * Writes the report folder under local/test-reports/ (or --out DIR). Exit code 1 if any rule broke.
  */
 import './boot.ts';
 import { runSeason, type Scenario } from './run_season.ts';
 import { type SeasonResult, writeRun } from './report.ts';
 import { type Part, partFile, type PartName, PARTS } from './nightly.ts';
-import type { Hours } from './added_hours.ts';
+import { ANSWERS, type Answers, type Hours } from './added_hours.ts';
 
 const arg = (k: string) => { const i = Deno.args.indexOf(`--${k}`); return i >= 0 ? Deno.args[i + 1] : undefined; };
 const seeds = (arg('seeds') ?? arg('seed') ?? '1').split(',').map(Number);
@@ -27,6 +28,8 @@ const seasons: SeasonResult[] = [];
 const scenario = (arg('scenario') ?? 'week') as Scenario;
 const hours = (arg('hours') ?? 'regular') as Hours;
 if (!['regular', 'extended'].includes(hours)) throw new Error(`run.ts: no hours are called ${hours}`);
+const answers = (arg('supplier') ?? 'usual') as Answers;
+if (!ANSWERS.includes(answers) || (answers !== 'usual' && hours !== 'extended')) throw new Error(`run.ts: --supplier is one of ${ANSWERS.join(', ')}, and only with --hours extended`);
 // what to play, in order: the main scenario's seeds, then --with's
 const part = arg('part') as PartName | undefined;
 if (Deno.args.includes('--part') && !(part && Object.hasOwn(PARTS, part))) throw new Error(`run.ts: the nightly run has no part called ${part}`);
@@ -40,11 +43,11 @@ if (new Set(plays.map((p) => p.seed)).size !== plays.length) throw new Error('ru
 const jobs = Math.max(1, Number(arg('jobs') ?? navigator.hardwareConcurrency));
 const result = arg('result');
 if (result) { // a child process: one season, handed back as JSON
-  await Deno.writeTextFile(result, JSON.stringify(await runSeason(seeds[0], '', undefined, scenario, hours)));
+  await Deno.writeTextFile(result, JSON.stringify(await runSeason(seeds[0], '', undefined, scenario, hours, answers)));
   Deno.exit(0);
 }
 if (plays.length === 1 || jobs === 1) {
-  for (const p of plays) seasons.push(await runSeason(p.seed, '', undefined, p.scenario, hours));
+  for (const p of plays) seasons.push(await runSeason(p.seed, '', undefined, p.scenario, hours, answers));
 } else {
   // one process per seed, `jobs` at a time: each has its own clock, database and random stream
   const parts = `${root}/.parts-${Deno.pid}`;
@@ -57,7 +60,7 @@ if (plays.length === 1 || jobs === 1) {
       const file = `${parts}/${seed}.json`;
       const out = await new Deno.Command('deno', {
         args: ['run', '--frozen', '--allow-read', '--allow-env', `--allow-write=${root}`, new URL(import.meta.url).pathname,
-          '--seed', String(seed), '--scenario', p.scenario, '--hours', hours, '--out', root, '--result', file],
+          '--seed', String(seed), '--scenario', p.scenario, '--hours', hours, '--supplier', answers, '--out', root, '--result', file],
         stdout: 'piped', stderr: 'inherit',
       }).output();
       if (!out.success) throw new Error(`seed ${seed}: its process ended with code ${out.code}`);
