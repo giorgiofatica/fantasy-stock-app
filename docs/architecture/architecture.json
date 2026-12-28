@@ -2,13 +2,13 @@
   "_comment": "GENERATED — do not hand-edit. Run node scripts/gen-architecture.mjs.",
   "schemaVersion": 1,
   "generated": {
-    "commit": "e19fcea6669b43b46011f39901a16f26dc361d46",
-    "commitShort": "e19fcea6",
+    "commit": "e5d96df52e8a8e8a1463a0779ee465cd03c16945",
+    "commitShort": "e5d96df5",
     "commitMeaning": "The source state this map describes. The map is committed on top of it, so this is the PARENT of the commit containing this file.",
-    "branch": "fix/claims-notice-clears",
+    "branch": "fix/edge-batch-key-order",
     "dirty": false,
     "dirtyPaths": [],
-    "timestamp": "2026-12-26T20:03:26Z",
+    "timestamp": "2026-12-28T17:44:37Z",
     "sourceHash": "sha256:927ec530561ad60f334df6938709d9a42a9493284506384ced6f6f73bef9e021",
     "command": "node scripts/gen-architecture.mjs",
     "generatorVersion": 1
@@ -16,8 +16,8 @@
   "dbSnapshot": {
     "present": true,
     "capturedAt": "2026-12-26T01:14:47Z",
-    "ageHours": 18.8,
-    "ageDays": 0.8,
+    "ageHours": 64.5,
+    "ageDays": 2.7,
     "staleAfterDays": 14,
     "stale": false,
     "hash": "sha256:37480bcbfb6586d6d1a47bc8ebb1d03402e7592ce3f88532289900c90ccedb16",
