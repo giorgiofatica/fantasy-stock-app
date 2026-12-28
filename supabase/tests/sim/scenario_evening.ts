@@ -65,9 +65,10 @@ export async function playEvening(w: World): Promise<EveningFacts> {
     await act('claim', `${m.name} claims ${symbol}, dropping ${drop}`, 'ok', () => w.as(m.id).rpc('place_claim', { p_league_id: L, p_symbol: symbol, p_sell_symbol: drop }) as unknown as PromiseLike<Reply>);
     return { m, drop };
   };
-  /** Busy stocks nobody holds or claims, in either league: one of them is without a price for days, and a league that holds it cannot close its week. */
+  /** Busy stocks nobody holds or has ever claimed, in either league: one of them is without a price for days, and a league that holds it cannot close its week. */
   const open = async (n: number) => {
-    const all = await Promise.all(facts.leagueIds.map((l) => free(l))), list = all[0].filter((s) => busy(s) && all.every((x) => x.includes(s)));
+    const before = new Set((await rows<{ s: string }>(`select distinct symbol s from claims where league_id = $1`, [L])).map((r) => r.s));
+    const all = await Promise.all(facts.leagueIds.map((l) => free(l))), list = all[0].filter((s) => busy(s) && !before.has(s) && all.every((x) => x.includes(s)));
     if (list.length < n) throw new Error(`scenario: fewer than ${n} busy stocks are free`);
     return list;
   };

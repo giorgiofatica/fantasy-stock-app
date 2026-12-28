@@ -59,6 +59,8 @@ const DOWN = {
   inTime: 'a stock that first trades just as the history requests run out, and is filled at once',
   unsaved: 'an opening that cannot be saved until 9:50, with a stock that first trades at 9:43',
 } as const;
+/** On the 23-hour day the opening is at 9 PM and fills at the live price, so three of them are different and two (an opening price, the history) do not exist. */
+const DOWN_AT_NIGHT = { ...DOWN, held: 'an evening opening at which no price can be read for four minutes', late: 'an evening opening at which no price can be read for fifteen minutes', unsaved: 'an evening opening that cannot be saved for twenty minutes' };
 
 export async function playWaits(w: World, outage = false): Promise<ClaimFacts> {
   const facts: ClaimFacts = { leagueId: '', leagueIds: [], weeks: [1], steps: [], surprises: [], actions: new Map(), looks: [], notPlayed: [], missing: [] };
@@ -78,6 +80,9 @@ export async function playWaits(w: World, outage = false): Promise<ClaimFacts> {
   const reg = (day: string) => w.prices.regular(day).open;
   /** When a day's trading window opens under the hours in force. */
   const opens = (day: string) => (extended ? w.prices.added.window(day)![0] : reg(day));
+  /** When the breaks of an outage begin: at the opening of the hours in force. */
+  const zero = (day: string) => (outage ? opens(day) : reg(day));
+  const fails: Record<keyof typeof DOWN, string> = extended ? DOWN_AT_NIGHT : DOWN;
   const until = (t: number) => w.scheduler.runUntil(t);
   const rpc = (uid: string, fn: string, args: Record<string, unknown>) => () => w.as(uid).rpc(fn, args) as unknown as PromiseLike<Reply>;
   const trade = (uid: string, l: OpenLeague, body: Record<string, unknown>) =>
@@ -152,7 +157,7 @@ export async function playWaits(w: World, outage = false): Promise<ClaimFacts> {
   const take = (c: Cast, users: string[], stocks: string[]) => { users.forEach((u) => c.used.add(u)); stocks.forEach((s) => c.claimed.add(s)); };
 
   // ── what each claim was meant to come to: only to know that its situation came up ────────────────────────────────
-  type Want = { l: OpenLeague; uid: string; symbol: string; is: string[]; when?: 'opening' | 'later'; /** in minutes after 9:30: the first it may end in, and the last */ within?: [number, number] };
+  type Want = { l: OpenLeague; uid: string; symbol: string; is: string[]; when?: 'opening' | 'later'; /** in minutes after the opening in force: the first it may end in, and the last */ within?: [number, number]; /** ... after 9:30 AM, whatever the hours */ byDay?: boolean };
   const wants: Array<{ day: string; what: string; claims: Want[] }> = [];
   const plan = (what: string, ...claims: Want[]) => { wants.push({ day, what, claims }); };
   const settled = async (of: string) => {
@@ -166,7 +171,8 @@ export async function playWaits(w: World, outage = false): Promise<ClaimFacts> {
         const at = row?.at ? Number(row.at) * 1000 : null, early = at !== null && at < opens(of) + 5 * MIN;
         const got = `${row?.status ?? 'no claim'}${row?.reason ? `:${row.reason}` : ''}`;
         if (!c.is.some((y) => got === y || got.startsWith(`${y}:`)) || (c.when && !outage && (c.when === 'opening') !== early)) good = false;
-        if (c.within && (at === null || at < reg(of) + c.within[0] * MIN || at >= reg(of) + (c.within[1] + 1) * MIN)) good = false;
+        const from = c.byDay ? reg(of) : zero(of);
+        if (c.within && (at === null || at < from + c.within[0] * MIN || at >= from + (c.within[1] + 1) * MIN)) good = false;
         out.push(`${name(c.uid)} ${c.symbol} ${got}${at ? ` at ${new Date(at).toISOString().slice(5, 16)}` : ''}`);
       }
       say(`${good ? 'came up' : 'DID NOT COME UP'}: ${x.what} (${x.claims[0].l.name}): ${out.join('; ')}`);
@@ -187,11 +193,11 @@ export async function playWaits(w: World, outage = false): Promise<ClaimFacts> {
     say(`the evening before ${d}`);
   };
 
-  /** The supplier fails from `from` to `to` minutes after 9:30: every request, or those whose path matches. */
-  const down = (from: number, to: number, kind: 'timeout' | 'refuse' = 'timeout', match?: RegExp) => {
+  /** The supplier fails from `from` to `to` minutes after 9:30 AM, or after the opening in force: every request, or those whose path matches. */
+  const down = (from: number, to: number, kind: 'timeout' | 'refuse' = 'timeout', match?: RegExp, base = reg(day)) => {
     if (!outage) return;
-    w.prices.faults.push({ kind, from: reg(day) + from * MIN, to: reg(day) + to * MIN, match });
-    say(`the price supplier ${kind === 'timeout' ? 'does not answer' : 'refuses'} ${match ? `requests for ${match.source}` : 'any request'} from ${from} to ${to} minutes after 9:30 AM on ${day}`);
+    w.prices.faults.push({ kind, from: base + from * MIN, to: base + to * MIN, match });
+    say(`the price supplier ${kind === 'timeout' ? 'does not answer' : 'refuses'} ${match ? `requests for ${match.source}` : 'any request'} from ${from} to ${to} minutes after ${base === reg(day) ? '9:30 AM on' : 'the evening opening of'} ${day}`);
   };
 
   // ── the pairs of claims that come back in more than one league ───────────────────────────────────────────────────
@@ -296,7 +302,7 @@ export async function playWaits(w: World, outage = false): Promise<ClaimFacts> {
 
   // ── Monday's opening: first and second choices ──────────────────────────────────────────────────────────────────
   await evening(MON);
-  down(0, 4);
+  down(0, 4, 'timeout', undefined, zero(MON));
   down(25, 35, 'refuse');
   const e2 = await cast(E), b2 = await cast(B), t2 = await cast(T);
   await beatenTo([b2, t2, e2]);
@@ -307,10 +313,10 @@ export async function playWaits(w: World, outage = false): Promise<ClaimFacts> {
     take(e2, [u], [s]); isBusy(d); isBusy(s);
     await claim(E, u, s, d);
     plan(NEEDED.both, { l: E, uid: u, symbol: s, is: ['won'], when: 'opening' });
-    if (outage) plan(DOWN.held, { l: E, uid: u, symbol: s, is: ['won'], within: [4, 5] });
+    if (outage) plan(fails.held, { l: E, uid: u, symbol: s, is: ['won'], within: [4, 5] });
   } else skip(NEEDED.both, E);
   const both = await pair(e2, NEEDED.sameSale, 30);
-  if (both && outage) plan(DOWN.woke, { l: E, uid: both.u, symbol: both.q, is: ['won'], within: [35, 36] });
+  if (both && outage) plan(fails.woke, { l: E, uid: both.u, symbol: both.q, is: ['won'], within: [35, 36], byDay: true });
   if (both) plan(NEEDED.sameSale, { l: E, uid: both.u, symbol: both.q, is: ['won'], when: 'later' }, { l: E, uid: both.u, symbol: both.r, is: ['void'], when: 'later' });
   const dear = await apart(b2, NEEDED.worse, 30, (u, q, r, _dq, dr) => P(r) > P(dr) * 1.03 && b2.fits(u, r, dr) && BUDGET - b2.cost(u, r, dr) < 1.8 * P(q));
   if (dear) plan(NEEDED.worse, { l: B, uid: dear.u, symbol: dear.q, is: ['won'], when: 'later' }, { l: B, uid: dear.u, symbol: dear.r, is: ['won', 'failed'], when: 'later' });
@@ -449,7 +455,7 @@ export async function playWaits(w: World, outage = false): Promise<ClaimFacts> {
 
   // ── Wednesday's opening: open places, and room for the first choice ──────────────────────────────────────────────
   await evening(WED);
-  down(0, 15);
+  down(0, 15, 'timeout', undefined, zero(WED));
   down(28, 38, 'refuse', /trades\/latest/);
   const e3 = await cast(E), b3 = await cast(B), t3 = await cast(T);
   if (equal) {
@@ -484,7 +490,7 @@ export async function playWaits(w: World, outage = false): Promise<ClaimFacts> {
     const [u, d, x] = past;
     take(b3, [u], [x]); isBusy(d); isBusy(x);
     await claim(B, u, x, d);
-    plan(DOWN.late, { l: B, uid: u, symbol: x, is: ['won'], within: [15, 16] });
+    plan(fails.late, { l: B, uid: u, symbol: x, is: ['won'], within: [15, 16] });
   }
   await behindWins([t3, e3, b3]);
   await nearMiss([t3, b3]);
@@ -498,16 +504,16 @@ export async function playWaits(w: World, outage = false): Promise<ClaimFacts> {
     down(18, 26, 'refuse', /quotes\/latest/);
     down(15, 25, 'timeout', /stocks\/[^/]+\/bars$/);
     // the supplier stops taking one name, for an hour: the stock that pays for the claim of the one ahead
-    const x = choose<[string, string, string, string, string]>([() => t4.managers(), ([a]) => t4.managers().filter((z) => t4.order.indexOf(z) > t4.order.indexOf(a)), ([a]) => t4.held(a).filter((s) => !busy.has(s)), ([, z]) => t4.held(z).filter(canBeBusy), () => t4.free().filter(canBeBusy)],
+    const x = choose<[string, string, string, string, string]>([() => t4.managers(), ([a]) => t4.managers().filter((z) => t4.order.indexOf(z) > t4.order.indexOf(a)), ([a]) => t4.held(a).filter((s) => !busy.has(s) && (!extended || (kind(s) === 'busy' && !quiet.has(s)))), ([, z]) => t4.held(z).filter(canBeBusy), () => t4.free().filter((s) => canBeBusy(s) && (!extended || kind(s) === 'busy'))],
       (a, z, da, dz, s) => t4.fits(a, s, da) && t4.fits(z, s, dz));
     if (x) {
       const [a, z, da, dz, s] = x;
       take(t4, [a, z], [s]); quiet.add(da); isBusy(dz); isBusy(s);
-      w.prices.faults.push({ kind: 'bad', from: reg(THU), to: reg(THU) + 60 * MIN, symbols: [da] });
-      say(`the price supplier takes no request with ${da} in it for the first hour of ${THU}`);
+      w.prices.faults.push({ kind: 'bad', from: zero(THU), to: zero(THU) + 60 * MIN, symbols: [da] });
+      say(`the price supplier takes no request with ${da} in it for the first hour of ${THU}${extended ? ', from 9:00 PM on' : ''}`);
       await claim(T, z, s, dz);
       await claim(T, a, s, da);
-      plan(DOWN.ahead, { l: T, uid: a, symbol: s, is: ['won'], within: [60, 61] }, { l: T, uid: z, symbol: s, is: ['lost'], within: [60, 61] });
+      plan(fails.ahead, { l: T, uid: a, symbol: s, is: ['won'], within: [60, 61] }, { l: T, uid: z, symbol: s, is: ['lost'], within: [60, 61] });
     } else skip(DOWN.ahead, T);
   }
   const beside = outage && one(e4, canBeBusy);
@@ -515,7 +521,7 @@ export async function playWaits(w: World, outage = false): Promise<ClaimFacts> {
     const [u, d, x] = beside;
     take(e4, [u], [x]); isBusy(d); isBusy(x);
     await claim(E, u, x, d);
-    plan(DOWN.alone, { l: E, uid: u, symbol: x, is: ['won'], within: [1, 3] });
+    plan(fails.alone, { l: E, uid: u, symbol: x, is: ['won'], within: [extended ? 0 : 1, 3] });
   }
   await paidByFirst(b4);
   // budget: the second choice goes to someone ahead in the same run
@@ -633,7 +639,7 @@ export async function playWaits(w: World, outage = false): Promise<ClaimFacts> {
     await until(reg(day) + 30 * MIN);
     const over = w.scheduler.runs.filter((r) => r.fn === 'claims-run' && r.at >= reg(day) + 15 * MIN && r.at < reg(day) + 25 * MIN && [...quiet].some((s) => w.prices.leftUnread(s, r.at, false, { run: r.no }))).map((r) => r.at);
     say(`${n} quiet stocks claimed; the runs that left some unread: ${over.map((t) => new Date(t).toISOString().slice(11, 16)).join(', ') || 'none'}`);
-    if (over.length) came.add(DOWN.capped);
+    if (over.length) came.add(fails.capped);
     await settled(day);
 
     // ── Wednesday: no run can save anything until 9:50. That minute has two when claims_run_check comes first: it calls the
@@ -645,16 +651,17 @@ export async function playWaits(w: World, outage = false): Promise<ClaimFacts> {
     if (on) { take(e, [on[0]], [on[2]]); isBusy(on[1]); isBusy(on[2]); await claim(E, on[0], on[2], on[1]); }
     const late = one(e, canBeQuiet);
     if (late) { take(e, [late[0]], [late[2]]); isBusy(late[1]); hush(late[2], 13); await claim(E, late[0], late[2], late[1]); }
-    if (on && late) plan(DOWN.unsaved, { l: E, uid: on[0], symbol: on[2], is: ['won'], within: [20, 20] }, { l: E, uid: late[0], symbol: late[2], is: ['won'], within: [20, 21] });
+    if (extended && on) plan(fails.unsaved, { l: E, uid: on[0], symbol: on[2], is: ['won'], within: [20, 20] });
+    else if (on && late) plan(DOWN.unsaved, { l: E, uid: on[0], symbol: on[2], is: ['won'], within: [20, 20] }, { l: E, uid: late[0], symbol: late[2], is: ['won'], within: [20, 21] });
     else skip(DOWN.unsaved, E);
-    w.dbFaults.push({ from: reg(day), to: reg(day) + 20 * MIN, method: 'POST', match: /\/rpc\/commit_claims_run/, hits: 0 });
+    w.dbFaults.push({ from: zero(day), to: zero(day) + 20 * MIN, method: 'POST', match: /\/rpc\/commit_claims_run/, hits: 0 });
     say(`no claims run can save anything for the first 20 minutes of ${day}`);
     // the hold is for the league with claims, and for ten minutes; a league with none trades from the open
     const inE = one(e, canBeBusy), inT = one(t, canBeBusy);
-    await until(reg(day) + 5 * MIN + 10_000);
+    await until(zero(day) + 5 * MIN + 10_000);
     if (inE) await swap(E, inE[0], inE[2], inE[1], 'refused', 'swap in the hold');
     if (inT) await swap(T, inT[0], inT[2], inT[1], 'ok');
-    await until(reg(day) + 12 * MIN + 10_000);
+    await until(zero(day) + 12 * MIN + 10_000);
     if (inE) await swap(E, inE[0], inE[2], inE[1], 'ok');
     await until(reg(day) + 30 * MIN);
     await settled(day);
@@ -667,7 +674,7 @@ export async function playWaits(w: World, outage = false): Promise<ClaimFacts> {
     }
   }
 
-  const wanted: string[] = outage ? Object.values(DOWN) : [...Object.values(NEEDED) as string[], ...(extended ? [NIGHT_ONLY] : [])];
+  const wanted: string[] = outage ? Object.entries(fails).filter(([k]) => !extended || (k !== 'firstLate' && k !== 'inTime')).map(([, what]) => what) : [...Object.values(NEEDED) as string[], ...(extended ? [NIGHT_ONLY] : [])];
   facts.missing.push(...wanted.filter((x) => !came.has(x)));
   return facts;
 }
