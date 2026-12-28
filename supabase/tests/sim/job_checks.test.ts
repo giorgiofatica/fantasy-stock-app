@@ -106,6 +106,23 @@ Deno.test('J2 claims: of two runs in one minute, only the one that left work und
   assertEquals([await play(7), await play(8)], [[], ['J2']]);
 });
 
+Deno.test('J3: a week caught by a change of hours is not held to its two firings until they are put back', async () => {
+  const g = { week: '1', playoff: 'false', round: null, t1: 'user-aaaa', t2: 'user-bbbb', g1: null, winner: null, a: '2027-01-04T14:30:00Z', b: '2027-01-08T21:00:00Z' };
+  const buy = { t: '2027-01-03T15:00:00Z', user_id: 'user-aaaa', symbol: 'AAA', quantity: '1', entry_price: '10' };
+  const query = (sql: string) => Promise.resolve({ rows: /cron_job_status/.test(sql) ? [{ status: 'failed', error_message: 'm' }] : /from leagues/.test(sql) ? [{ id: 'L', status: 'active', week: 1, teams: 2 }] : /from matchups/.test(sql) ? [g]
+    : /from week_snapshots/.test(sql) ? [{ u: 'user-aaaa', symbol: 'AAA', week: '1', mid: 'false', a: '10', b: null }] : /from drafts/.test(sql) ? [buy] : [] });
+  const play = async (from: number, to: number, until = 14) => {
+    const r = new Rubric(), t = (h: number) => at('2027-01-08T21:30:00Z') + h * 3_600_000;
+    const tape = new JobTape({ sqlOwner: { query }, faultOn: (x: number) => x < t(0) + 1, prices: { hours: 'regular', addedFor: () => undefined, caught: (_s: number, x: number) => x >= t(from) && x < t(to) } } as unknown as World, r);
+    for (let h = 0; h <= until; h++) await tape.after({ at: t(h), job: 'close', kind: 'handler', fn: 'snapshot-week-end' });
+    assertEquals(tape.seen.length, until + 1, 'every run left the closing price undone');
+    return r.violations.filter((v) => v.rule === 'J3').map((v) => (v.at! - t(0)) / 3_600_000);
+  };
+  assertEquals(await play(0, 0), [2]); // the fault gone: two firings
+  assertEquals(await play(1, 10), [11]); // the hours wrong for nine firings, then two of its own
+  assertEquals(await play(2, 10), [10]); // the first came before the change
+  assertEquals(await play(1, 99), []); // still wrong: W3 calls it a week late
+});
 Deno.test('J1 and J2: every job played that they do not judge is named, a new one included', () => {
   const run = (job: string, fn?: string): JobRun => ({ at: 0, job, kind: fn ? 'handler' : 'sql', fn });
   const named = notJudged([run('sweep', 'draft-autopick-sweep'), run('purge'), run('score', 'process-week-results'), run('claims', 'claims-run'), run('new_job', 'brand-new')], (fn) => fn !== 'brand-new' && keepsStatus(fn));

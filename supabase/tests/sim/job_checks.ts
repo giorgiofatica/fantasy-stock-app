@@ -246,7 +246,7 @@ export class JobTape {
       expected: 'another run of the job in the same week', found: `retrying was its last word for the week, with ${b.left.length} undone: ${b.left.slice(0, 3).join('; ')}`,
     });
   }
-  /** J3: work still undone after its job has fired twice with no fault on and nothing before it missing. */
+  /** J3: work still undone after its job has fired twice with no fault on, nothing before it missing, and its week's own hours in force. */
   private async repair(fn: string, at: number, left: Array<{ league?: string; items: string[] }>) {
     const { r, w } = this, key = (l: string | undefined, x: string) => `${fn}|${l}|${x}`;
     const still = new Set(left.flatMap(({ league, items }) => items.map((x) => key(league, x))));
@@ -255,9 +255,14 @@ export class JobTape {
       for (const item of items) if (!this.undone.has(key(league, item))) this.undone.set(key(league, item), { fn, league, item, since: at, fired: 0, told: false });
     }
     if (!still.size || w.faultOn(at)) return;
-    const leagues = AFTER[fn] ? await readJobLeagues(w) : [];
+    const leagues = JUDGED[fn] ? await readJobLeagues(w) : [];
+    // a week's prices are not to be written while other hours are in force than those it was traded on (W2)
+    const caught = (u: { league?: string; item: string }) => {
+      const week = Number(/^week (\d+):/.exec(u.item)?.[1]), g = leagues.find((l) => l.id === u.league)?.games.find((x) => x.week === week);
+      return fn !== 'process-week-results' && !!g && w.prices.caught(g.start, at);
+    };
     for (const u of this.undone.values()) {
-      if (u.fn !== fn || (AFTER[fn] ?? []).some((f) => leagues.some((l) => l.id === u.league && JUDGED[f](l, at, this.w.prices.addedFor).length))) continue;
+      if (u.fn !== fn || caught(u) || (AFTER[fn] ?? []).some((f) => leagues.some((l) => l.id === u.league && JUDGED[f](l, at, this.w.prices.addedFor).length))) continue;
       if (++u.fired < 2 || u.told) continue;
       u.told = true;
       this.stuck(u, at, `${u.fired} runs of the job since nothing stood in its way`);

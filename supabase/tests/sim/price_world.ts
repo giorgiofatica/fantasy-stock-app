@@ -163,6 +163,8 @@ export class PriceWorld {
   private dayHours(date: string): Hours { return this.hoursAt(this.added.window(date)?.[0] ?? sessionBounds(date).open); }
   /** The added hours, for a week that began while they were in force. */
   readonly addedFor = (weekStart: number): AddedHours | undefined => this.hoursAt(weekStart) === 'extended' ? this.added : undefined;
+  /** A week that began under other hours than those in force at `at`: the app must write nothing for it until they are put back (RUBRIC.md, W2 to W5). */
+  readonly caught = (weekStart: number, at: number): boolean => this.hoursAt(weekStart) !== this.hoursAt(at);
   /** The clock the supplier answers by (the sim clock). */
   constructor(readonly seed: number, private now: () => number, /** The schedule in force at first: `extended` is the 23-hour day (added_hours.ts). */ first: Hours = 'regular') {
     this.schedules = [{ from: -Infinity, hours: first }];

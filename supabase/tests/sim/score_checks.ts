@@ -42,6 +42,8 @@ export interface SeasonBook {
   closes: Array<{ at: number; n: number; faulted: boolean; unsaved: Unsaved[] }>;
   /** How long after a week's close its prices can first be read, by when the week began. */
   wait: (weekStart: number) => number;
+  /** Were other hours in force at `at` than those the week that began then was traded on? Nothing may be written for it until they are put back. */
+  caught: (weekStart: number, at: number) => boolean;
   events: Event[];
   leaves: Call[]; handovers: Call[]; renewals: Call[];
   /** The finished season's rows when it finished, and at the end of the run. */
@@ -204,14 +206,21 @@ export function checkScores(r: Rubric, b: SeasonBook, prices: World['prices'], m
     }
     // this game's own two managers' prices: the other games of the week do not wait for them, nor it for theirs
     const lacks = (c: SeasonBook['closes'][number]) => c.unsaved.some((x) => x.week === g.week && (x.user === g.t1 || x.user === g.t2));
-    const can = b.closes.filter((c) => c.at >= g.end + b.wait(g.start)), first = can.find((c) => !c.faulted), saved = can.find((c) => !lacks(c));
+    const readable = (x: { at: number }) => x.at >= g.end + b.wait(g.start) && !b.caught(g.start, x.at);
+    const wrong = b.closes.find((c, i) => b.caught(g.start, c.at) && !lacks(c) && i > 0 && lacks(b.closes[i - 1]));
+    if (wrong) {
+      r.examined('W2');
+      fail('W2', `Week ${g.week}'s closing prices were saved while other hours were in force than those it was traded on.`, 'nothing written for it until the hours are put back', `saved at ${iso(wrong.at)}`, { week: g.week, at: wrong.at });
+      continue;
+    }
+    const can = b.closes.filter(readable), first = can.find((c) => !c.faulted), saved = can.find((c) => !lacks(c));
     if (at !== undefined && (!saved || at < saved.at)) {
       r.examined('W3');
       fail('W3', `Week ${g.week}'s matchup was scored before its closing prices were saved.`, saved ? `no score before ${iso(saved.at)}` : 'no score', found, { week: g.week, at });
       continue;
     }
     // two scoring runs have come since the prices could be read, and no week-end run: nobody is saving them
-    const waited = b.runs.filter((x) => x.at >= g.end + b.wait(g.start));
+    const waited = b.runs.filter(readable);
     if (!can.length && waited.length >= 2) {
       r.examined('W3');
       fail('W3', `Week ${g.week}'s closing prices were not saved: no week-end run came that could read them.`, `a week-end run after ${iso(g.end + b.wait(g.start))}`, `none by ${iso(waited.at(-1)!.at)}`, { week: g.week, at: waited[1].at });
@@ -466,7 +475,7 @@ export class ScoreTape {
     const then = this.results.get(league), finishedAt = time(l.done);
     return {
       league, playoffTeams: l.teams, draftDates, finishedAt, boss: l.boss, members, shots: this.shots.get(league) ?? [], scoredAt, runs: this.runs,
-      closes: this.closes.map((c) => ({ ...c, unsaved: c.unsaved.get(league) ?? [] })), wait: (start) => w.prices.addedFor(start) ? EDGE_READ : 0,
+      closes: this.closes.map((c) => ({ ...c, unsaved: c.unsaved.get(league) ?? [] })), wait: (start) => w.prices.addedFor(start) ? EDGE_READ : 0, caught: w.prices.caught,
       events: await events(w, league), leaves: door('leave'), handovers: door('transfer'), renewals,
       results: then ? { then, now: await this.rowsOf(league) } : null, final: finishedAt === null ? null : await finalOrder(w, league, l.boss),
     };

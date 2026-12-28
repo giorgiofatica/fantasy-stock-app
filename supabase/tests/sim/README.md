@@ -28,7 +28,9 @@ is in (postponed, never started). `access` (also nightly): one league from befor
 at seven moments someone signed out, two outsiders, a manager and the commissioner try every table, database
 function and edge function there is (about 11,000 tries), for P1 to P4. `faults` (also nightly): one season where
 something breaks every week (prices, or one kind of database request), played beside the same season with nothing broken,
-for J2 to J4; the list of breaks is at the top of `scenario_faults.ts`. Every scenario checks the draft rules D1 to D9 on every league it has, the
+for J2 to J4; the list of breaks is at the top of `scenario_faults.ts`. `switch`, `switch-playoffs`
+and `switch-caught` (not nightly) change the hours in force over a weekend with a season running, from today's hours to the 23-hour day,
+or back with `--hours extended` (`switch` and `switch-playoffs`); what happens on that weekend is at the top of `scenario_switch.ts`. Every scenario checks the draft rules D1 to D9 on every league it has, the
 trading rules O2 to O6 and O8, the claim rules C1 to C8 on whatever claims it makes, and the scoring and
 season rules W2, W3, W5 to W10, S1 and S3 to S5 on whatever it scored. The report names every rule of the rubric that was not checked.
 
@@ -106,6 +108,9 @@ The same seed and the same code give the same season, line for line (`SIM_DETERM
 - While a break keeps the standings from being saved, W7 to W9 allow a manager's row to be as it was before that run,
   and nothing else. The next run that is not broken must have it right. No playoffs may start and no season may
   finish meanwhile (W8). The season plays the first; only the hand-made test has a season finishing on old standings.
+- Every moment, day and week is answered by the hours in force then (`PriceWorld.hoursAt`), never by the hours a run began with. A week that
+  began under other hours than those in force now is caught (`PriceWorld.caught`): J3 does not count its job's firings and W3 passes over
+  its runs until the hours are put back, a closing price saved meanwhile fails W2, and a week never put back ends as a week late (W3).
 - `missed_run` is not played or judged: no claim in `faults` waits past its day.
 - The price supplier fails twice in `order never saved`: once for everything, and once only for the requests for one
   stock at a time (`/stocks/snapshots` still answers), which is when an app that tests the supplier with a batch
