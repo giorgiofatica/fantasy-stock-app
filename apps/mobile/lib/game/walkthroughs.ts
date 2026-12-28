@@ -82,7 +82,7 @@ export const WALKTHROUGH_TITLE: Record<WalkthroughScreen, string> = {
   portfolio: 'Portfolio',
 };
 
-/** The nine new lines, as on the board (Giorgio strikes any he dislikes in the next copy summary). buy, claim and sellOpen name no
+/** The nine new lines, as on the board; Giorgio approved every one word for word, 2026-12-28. buy, claim and sellOpen name no
  * clock time: "open" and "closed" mean the trading window whatever its hours are (the Planner's ruling, 2026-12-02). claim was
  * reworded by Giorgio's pick of 2026-12-28 ("B"): "After the close" read wrong on the longer hours, where + still buys after 4 PM ET. */
 export const NEW_LINES = {
