@@ -4666,6 +4666,28 @@ Research: [`design/reviews/onboarding-best-practices-2026-10-14.md`](design/revi
     - The two Stocks lines about the market being open and closed depend on what he said
       next about trading hours (Trading, below), and wait for that answer before they
       are treated as final.
+    - **Stocks page 2 says "While the market's closed" (B)** (2026-12-28, about 11:07 AM
+      PT; typed in the Orchestrator's chat on the Design Lead's board `#call-walk-words`,
+      `design/lean-last-1212` at `006504d1`, two whole phones side by side in Light and in
+      Dark, sent as `walk-words-light.png` and `walk-words-dark.png`; relayed to the
+      Planner and checked against that chat's transcript): "B"
+      - **B:** "While the market's closed, + makes a claim. Claims fill when it opens, in
+        waiver order." It replaces "After the close, + makes a claim. Claims fill at the
+        next open, in waiver order." (A, as built, not picked). Both lines were written
+        out in the question as well as drawn. The picture does not change.
+      - Why it was asked: on the longer hours + still buys for four hours after the stock
+        market's afternoon close, so "After the close" reads wrong to a new manager. B is
+        right on both sets of hours, which one build has to serve. Neither line was false:
+        no walkthrough line names a clock time.
+      - The Planner drafted B (`plans/2026-12-28-walkthrough-words-on-the-longer-hours.md`);
+        the Design Lead and the Orchestrator recommended it. Measured on the board by the
+        Design Lead, drawings and not the app: B breaks between its two sentences, and at
+        XXXL and the largest size A leaves "order." alone on its last line where B ends on
+        "waiver order."
+      - For the build: one string, `NEW_LINES.claim` in
+        `apps/mobile/lib/game/walkthroughs.ts`, and the tests that pin it. It goes in the
+        app build that is out before the hours switch. Not built yet.
+      - Not decided by this pick: the other eight new lines, asked next.
     - **The claim picture has no numbers** (the same day, typed in the Orchestrator's
       chat on the Stocks walkthrough's second page and relayed: "remove numbers"). The
       picture numbered the claims 1 and 2 in the order they fill. The numbers are gone;
