@@ -235,11 +235,16 @@ League lifecycle, "League size").
     of date). A claim whose day passed because our own run did not happen moves to the
     next opening by itself, as an ordinary claim there (the claims plan, sections 9 and
     10; the plan approved 2026-11-23, live since 2026-12-09). No path writes `missed_run`.
-    So when the claims job does not fire for a whole window, every claim that was due is
-    still pending at the next opening, with its next trading day. One that ended, for any
-    reason, or is gone, fails C6. When the job fires late inside the window, the claims run
-    then: on the regular hours at the opening's price however late, on the longer hours at
-    the price of the minute the run fills them (C8).
+    So when no call reaches the claims function for a whole window, every claim that was
+    due is still pending at the next opening, with its next trading day. One that ended,
+    for any reason, or is gone, fails C6. When a call arrives late inside the window, the
+    claims run then: on the regular hours at the opening's price however late, on the
+    longer hours at the price of the minute the run fills them (C8). The late-run check
+    is such a call (2026-12-28, seen by the Test Lead): 15 minutes after the opening it
+    writes the league's late row and calls the claims function itself, so stopping the
+    claims job alone gives a late run, not a carried claim. In that play a claim that
+    could fill at that minute and was carried instead fails C6. One that waits for a
+    price (C2) is not judged by this: it is carried at the window's close as on any day.
 - **W6 and W10, a manager in cash and the percent** (2026-12-23). Raised by the Test
   Lead. Two things decided games and no rule wrote them down. First, the rules said a
   manager with no stocks loses, and did not say whether a manager who sold everything is
