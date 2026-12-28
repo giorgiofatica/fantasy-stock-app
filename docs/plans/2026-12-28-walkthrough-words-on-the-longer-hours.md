@@ -1,8 +1,9 @@
 # The walkthrough's words on the longer hours (draft)
 
-Status: the Planner's draft, 2026-12-28. Nothing here is approved. The words are Giorgio's
-to keep, change or cut once the Design Lead has drawn them. It has to be in the app build
-that goes out before the hours switch.
+Status: the Planner's draft, 2026-12-28. **He picked B for Stocks page 2 the same day**
+("B", on the Design Lead's board `#call-walk-words`; recorded in `docs/PRODUCT_RULES.md`,
+Onboarding). The other eight lines are still his to keep, change or cut. B has to be in the
+app build that goes out before the hours switch.
 
 ## Why
 
