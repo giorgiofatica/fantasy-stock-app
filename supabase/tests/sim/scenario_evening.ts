@@ -71,8 +71,8 @@ export async function playEvening(w: World): Promise<EveningFacts> {
 
   const later: Array<() => Promise<void>> = [];
   { // Sunday 8:59:30 to 9:00:10 PM
-    const o = window('2027-01-04')[0], m = (await Promise.all([0, 1, 2, 3].map(async (i) => ({ m: who(i), has: await mine(who(i)) })))).find((x) => x.has.length > 1);
-    if (!m) throw new Error('scenario: nobody holds two busy stocks');
+    const o = window('2027-01-04')[0], m = (await Promise.all([0, 1, 2, 3].map(async (i) => ({ m: who(i), has: await mine(who(i)) })))).toSorted((a, b) => b.has.length - a.has.length)[0]; // whoever has the most to spare
+    if (!m.has.length) throw new Error('scenario: nobody holds a busy stock');
     const [x] = m.has, y = (await open(1))[0], send = (action: string, symbol: string) => call(m.m.id, 'record-trade', { action, league_id: L, symbol });
     await until(o - 30 * SEC);
     say('── Sunday, the opening ──');
