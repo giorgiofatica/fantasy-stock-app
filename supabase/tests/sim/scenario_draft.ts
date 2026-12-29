@@ -301,11 +301,10 @@ export async function playDrafts(w: World): Promise<DraftFacts> {
   await until(next + 10_000);
   // at night, a stock whose quote fails one test only is wanted before any other, once for each test: its price is its
   // last trade, and the middle of that quote is another one (D10 tells them apart). A quote for a handful of shares is
-  // the other way round: its middle is the price
+  // the other way round: its middle is the price, and its last trade another one
   const misses = (test: QuoteTest | 'handful', free: string[], t: number) => free.filter((s) => {
-    if (test === 'handful') return w.prices.added.handful(s, t);
-    const x = w.prices.added.failsOnly(s, t);
-    return x?.test === test && Math.round(x.price * 100) !== Math.round(w.prices.priceAt(s, t) * 100);
+    const added = w.prices.added, x = added.failsOnly(s, t), middle = test === 'handful' ? (added.handful(s, t) ? added.live(s, t) : null) : x?.test === test ? x : null;
+    return !!middle && Math.round(middle.price * 100) !== Math.round((added.lastReal(s, t)?.price ?? NaN) * 100);
   });
   const wanted = (free: string[]) => (long ? QUOTE_TESTS : []).filter((q) => !met.has(q.name)).flatMap((q) => misses(q.test, free, clock.now()));
   const seen = async () => { for (const p of (await readDraft(w, short.id)).picks) for (const q of long ? QUOTE_TESTS : []) if (misses(q.test, [p.symbol], p.at).length) met.add(q.name); };

@@ -86,7 +86,7 @@ Deno.test('how many shares a side shows does not matter, from one up; a side wit
 Deno.test('the sizes are as they were measured: 40 to 71 shares above $250 and live all night, 103 to 144 at about $12', async () => {
   const { w, go } = world(1), busy = NAMES.filter((s) => w.added.kind(s) === 'busy').slice(0, 9), prices = [12, 300, 700];
   busy.forEach((s, i) => w.pin(s, WEEK[0], WEEK[1], prices[i % 3]));
-  let dropped = 0;
+  let lots40 = 0;
   for (let t = at('2027-01-05T02:00:05Z'); t < at('2027-01-05T09:00:00Z'); t += 7 * MIN) {
     go(t);
     const { quotes } = await w.alpaca(new URL(`https://data.alpaca.markets/v2/stocks/quotes/latest?symbols=${NAMES.join()}&feed=overnight`)).json();
@@ -95,10 +95,10 @@ Deno.test('the sizes are as they were measured: 40 to 71 shares above $250 and l
       for (const n of [quotes[s].bs, quotes[s].as]) assert(n >= low && n <= high, `${s} at $${prices[i % 3]} shows ${n} shares`);
       assertEquals(w.live(s, t), true, `${s} at $${prices[i % 3]}, ${new Date(t).toISOString()}`);
     });
-    // and at the seasons' own prices: a stock that dropped below $250 and still shows 40-share lots
-    for (const s of NAMES) if (!busy.includes(s) && w.live(s, t) && Math.min(quotes[s].bs, quotes[s].as) < 100) dropped++;
+    // and at the seasons' own prices: a stock that dropped below $250 and still shows 40-share lots (the quotes for one to four shares are not those)
+    for (const s of NAMES) if (!busy.includes(s) && w.live(s, t)) { const n = Math.min(quotes[s].bs, quotes[s].as); if (n >= 40 && n < 100) lots40++; }
   }
-  assert(dropped > 50, `${dropped} live quotes of fewer than 100 shares`);
+  assert(lots40 > 50, `${lots40} live quotes of 40 to 99 shares`);
 });
 
 Deno.test('the app and the simulator read the same first and last price of the week', async () => {
