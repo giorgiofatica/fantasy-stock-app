@@ -25,11 +25,12 @@ const KINDS = [
   { mode: 'price_tiers', name: 'price tiers', draftAt: '2027-01-03T19:00:00Z', stake: {} },
 ];
 
-/** The three ways a stock can miss a live price at night by one test alone. */
-const ONE_TEST: Array<{ test: QuoteTest; name: string }> = [
+/** The ways a stock can miss a live price at night by one test alone, and a quote for a handful of shares, which is a live price. */
+const ONE_TEST: Array<{ test: QuoteTest | 'handful'; name: string }> = [
   { test: 'wide', name: 'a swap for a stock whose quote is only too wide' },
   { test: 'old', name: 'a swap for a stock whose quote is only too old' },
-  { test: 'thin', name: 'a swap for a stock whose quote is only worth too little' },
+  { test: 'empty', name: 'a swap for a stock whose quote has nothing on one side' },
+  { test: 'handful', name: 'a swap for a stock whose quote is for a handful of shares' },
 ];
 
 export interface TradingFacts {
@@ -265,7 +266,8 @@ export async function playTrading(w: World): Promise<TradingFacts> {
       played.add(NEEDED[4]);
     }
     // One test at a time. The league's rules allow the swap, the market is open and the other stock is live, so only
-    // that one test of the wanted stock's quote stands in the way: were it not made, the swap would go through.
+    // that one test of the wanted stock's quote stands in the way: were it not made, the swap would go through. With a
+    // quote for a handful of shares nothing does, and it goes through.
     for (const [i, { test, name }] of ONE_TEST.entries()) {
       const moves: Array<{ l: OpenLeague; m: typeof m1; mine: string; free: string[]; left: number; sits: Slot | null }> = [];
       const owned: Array<{ l: OpenLeague; m: typeof m1; s: string }> = [];
@@ -276,7 +278,7 @@ export async function playTrading(w: World): Promise<TradingFacts> {
           moves.push({ l, m, mine, free: b.free, left: BUDGET - b.of(m.id).spent, sits: l.mode === 'price_tiers' ? await slotOf(l.id, m.id, mine) : null });
         }
       }
-      const only = (s: string, t: number, past = Infinity) => { const x = w.prices.added.failsOnly(s, t); return x?.test === test && x.past <= past ? x : null; };
+      const only = (s: string, t: number, past = Infinity) => { if (test === 'handful') return w.prices.added.handful(s, t) ? w.prices.added.live(s, t) : null; const x = w.prices.added.failsOnly(s, t); return x?.test === test && x.past <= past ? x : null; };
       const at = (t: number, past: number) => {
         for (const x of moves) {
           const mine = w.prices.added.live(x.mine, t);
@@ -295,8 +297,8 @@ export async function playTrading(w: World): Promise<TradingFacts> {
         await w.scheduler.runUntil(t);
         const x = at(clock.now(), past);
         if (!x) continue;
-        await act('swap with no live price', `${x.m.name} tries to swap ${x.mine} for ${x.target}: ${name} (${x.l.name})`, 'refused', trade(x.m, x.l.id, { action: 'swap', symbol: x.target, sell_symbol: x.mine }));
-        const h = owned.find((o) => only(o.s, clock.now()));
+        await act(test === 'handful' ? 'swap in the night' : 'swap with no live price', `${x.m.name} tries to swap ${x.mine} for ${x.target}: ${name} (${x.l.name})`, test === 'handful' ? 'ok' : 'refused', trade(x.m, x.l.id, { action: 'swap', symbol: x.target, sell_symbol: x.mine }));
+        const h = test === 'handful' ? undefined : owned.find((o) => only(o.s, clock.now()));
         if (h) await act('sell with no live price', `${h.m.name} tries to sell ${h.s}, whose quote fails the same one test (${h.l.name})`, 'refused', trade(h.m, h.l.id, { action: 'sell', symbol: h.s }));
         played.add(name);
         break;

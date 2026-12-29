@@ -5,7 +5,7 @@
  */
 import { assert, assertEquals } from 'jsr:@std/assert';
 import { PriceWorld } from './price_world.ts';
-import { judge, smallerSide } from './added_hours.ts';
+import { judge } from './added_hours.ts';
 import { alpacaGetter, fetchPriceState, judgeQuote } from '../../functions/_shared/price-state.ts';
 import { fetchWeekEdgePrices, weekEndEdgeRequest, weekStartEdgeRequest } from '../../functions/_shared/week-edge-price.ts';
 
@@ -42,45 +42,44 @@ Deno.test('the app and the simulator read the same price, and the same "may it b
   assert(seen.live > 100 && seen.waiting > 100, JSON.stringify(seen));
 });
 
-Deno.test('a quote that fails one test only: the app names the same test, and some fail it by little', async () => {
-  const { w, go } = world(1), seen = { old: 0, wide: 0, thin: 0 }, near = { old: 0, wide: 0, thin: 0 }, poor = { bid: 0, ask: 0, both: 0 };
+Deno.test('a quote that fails one test only: the app names the same test, and some fail it by little; and one for a handful of shares fails none', async () => {
+  const { w, go } = world(1), seen = { old: 0, wide: 0, empty: 0 }, near = { old: 0, wide: 0, empty: 0 }, few = { bid: 0, ask: 0, both: 0, one: 0 };
   for (let t = at('2027-01-05T02:00:05Z'); t < at('2027-01-05T09:00:00Z'); t += 7 * MIN) {
     go(t);
     for (const s of NAMES) {
-      const only = w.added.failsOnly(s, t);
-      if (!only) continue;
+      const only = w.added.failsOnly(s, t), handful = w.added.handful(s, t);
+      if (!only && !handful) continue;
       const { quote } = await w.alpaca(new URL(`https://data.alpaca.markets/v2/stocks/${s}/quotes/latest?feed=overnight`)).json();
       const app = judgeQuote(quote, t);
-      assertEquals(app.live ? 'live' : app.why, only.test, `${s} at ${new Date(t).toISOString()}`);
+      if (!only) { // one to four shares, on one side or on both: as live as any other
+        assertEquals([app.live, w.live(s, t)], [true, true], `${s} at ${new Date(t).toISOString()}, ${quote.bs} and ${quote.as} shares`);
+        few[quote.bs > 4 ? 'ask' : quote.as > 4 ? 'bid' : 'both']++;
+        if (Math.min(quote.bs, quote.as) === 1) few.one++;
+        continue;
+      }
+      assertEquals(app.live ? 'live' : app.why === 'one_sided' ? 'empty' : app.why, only.test, `${s} at ${new Date(t).toISOString()}`);
       assertEquals(w.live(s, t), false);
       seen[only.test]++;
-      const little = { old: t - at(quote.t) <= 120_000, wide: (quote.ap - quote.bp) / ((quote.ap + quote.bp) / 2) <= 0.02, thin: smallerSide(quote) >= 500_00 }[only.test];
+      const little = { old: t - at(quote.t) <= 120_000, wide: (quote.ap - quote.bp) / ((quote.ap + quote.bp) / 2) <= 0.02, empty: Math.min(quote.bs, quote.as) === 0 }[only.test];
       assertEquals(only.past <= 2, little, `${only.test}, ${only.past} times the limit`);
       if (little) near[only.test]++;
-      if (only.test === 'thin') poor[quote.bs * quote.bp >= 1000 ? 'ask' : quote.as * quote.ap >= 1000 ? 'bid' : 'both']++;
     }
   }
-  assert(Math.min(...Object.values(seen)) > 20 && Math.min(...Object.values(near)) > 0 && Math.min(...Object.values(poor)) > 5, JSON.stringify({ seen, near, poor }));
+  assert(Math.min(...Object.values(seen)) > 20 && Math.min(...Object.values(near)) > 0 && Math.min(...Object.values(few)) > 5, JSON.stringify({ seen, near, few }));
 });
 
-Deno.test('$1,000 on each side at that side\'s own price: exactly that passes, a cent or a share less on either side does not, and the app agrees', () => {
+Deno.test('how many shares a side shows does not matter, from one up; a side with none, or with no price, is no quote to trade on, and the app agrees', () => {
   const t = at('2027-01-05T03:00:00Z');
   const both = (bp: number, bs: number, ap: number, as: number) => {
     const app = judgeQuote({ t: new Date(t).toISOString(), bp, bs, ap, as }, t), mine = judge({ t, bp, bs, ap, as }, t);
-    assertEquals(app.live ? 'live' : app.why, mine.fails[0] ?? 'live', `${bs} at ${bp}, ${as} at ${ap}`);
+    assertEquals(app.live ? [] : [app.why], mine.fails.map((f) => f === 'empty' ? 'one_sided' : f).slice(0, 1), `${bs} at ${bp}, ${as} at ${ap}`);
     return mine.fails;
   };
-  let exact = 0;
-  for (let n = 1; n <= 625; n++) {
-    if (100_000 % n) continue;
-    const p = 100_000 / n / 100; // the price at which n shares are worth exactly $1,000: $1.60 to $1,000
-    exact++;
-    assertEquals(both(p, n, p, n), [], `${n} shares at $${p}`);
-    if (n > 1) assertEquals([both(p, n - 1, p, n), both(p, n, p, n - 1)], [['thin'], ['thin']], `${n - 1} shares at $${p}`);
-    assertEquals(both(Math.round(p * 100 - 1) / 100, n, p, n), ['thin'], `a bid of a cent less than $${p}`); // its own price, not the other side's or the middle
+  for (const p of [2, 12, 90, 300, 700]) {
+    for (const [bs, as] of [[1, 1], [1, 500], [500, 1], [4, 2], [40, 71], [99, 100], [9000, 9000]]) assertEquals(both(p, bs, p * 1.005, as), [], `${bs} and ${as} shares at $${p}`);
+    for (const [bs, as] of [[0, 500], [500, 0], [0, 0]]) assertEquals(both(p, bs, p * 1.005, as), ['empty']);
+    assertEquals([both(0, 100, p, 100)[0], both(p, 1, p * 1.02, 1)[0]], ['empty', 'wide']);
   }
-  assert(exact > 10, `${exact} prices`);
-  assertEquals([both(12.5, 100, 12.52, 60), both(300, 40, 300.6, 45), both(5, 100, 5.01, 300), both(700, 1, 702, 2)], [['thin'], [], ['thin'], ['thin']]);
 });
 
 Deno.test('the sizes are as they were measured: 40 to 71 shares above $250 and live all night, 103 to 144 at about $12', async () => {
