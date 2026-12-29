@@ -271,60 +271,47 @@ day's regular hours are that day's `open_et` and `close_et` in `market_calendar`
   night one person can post a one-share bid and ask and so set the midpoint. No "midpoint
   near the last trade" test is added, because a real move after news would trip it.
   The build started at 100 shares as a guess, to be set from a run that prints sizes.
-  - **SET 2026-12-28: $1,000 on each side** (the Planner's ruling on the Orchestrator's
-    recommendation; a technical number, never shown on screen, not a question for him).
-    A quote is deep enough when bid size x bid price is at least $1,000 AND ask size x
-    ask price is at least $1,000. Exactly $1,000 passes. This replaces 100 shares. One
-    edit, in `quoteDeepEnough` (`_shared/price-state.ts`), which already receives both
-    prices for this; nothing else reads the floor. It is never read under `regular`.
-  - **What was measured** (his run, Mon 2026-12-28, 9:00 to 9:05 PM Eastern; 20 stocks on
-    the `overnight` feed every 10 seconds, each reading judged by the app's own
-    `judgeQuote`; 36 requests, none refused, every quote carried sizes). Of 600 readings,
-    269 were live under the 100-share guess and 401 were good apart from size. The 132
-    refused for size alone: AAPL, TSLA, AMZN and AMD in all 30 readings each, and by the
-    totals MSFT 9 and SPY 3 (that split is worked out, not printed). Their typical smaller
-    side was 45 to 71 shares, worth $13,000 to $24,000, and the smallest seen was 40. So
-    100 shares would have made four of the most traded stocks wait all night. Of the 401:
-    all pass at 40 shares, at 10 shares and at $1,000; $5,000 passes 355 and $10,000
-    passes 348.
-  - **Why dollars and not shares.** What the review feared is a quote that is cheap to
-    place, and dollars measure that the same way at $12 a share and at $700. No share
-    count does: 40 is the least that passes the stocks above $250 (it is their round
-    lot), and 40 shares of a $5 stock is a $200 quote.
-  - **Why not one round lot at the stock's price** (100 shares up to $250, 40 up to
-    $1,000, 10 up to $10,000; the other choice put to the Planner). It also passes all
-    401, and it alone would refuse the one junk quote that $1,000 lets through on size
-    (UTMD, 45 shares of a $75 stock, about $3,400 a side; its gap of 120% refuses it
-    anyway). Not taken, for one reason that would lock a real stock: the exchanges set a
-    stock's round lot twice a year from its average close in March and in September
-    (Rule 600(b)(93), in force since 2025-11-03), not from today's price. A stock that
-    was above $250 in the measuring month and trades below it now still quotes 40 shares,
-    and a rule read from today's price would ask it for 100. AMZN traded near $273 on the
-    night measured. Reading the real lot size would need a second data source. Dollars
-    have no step to fall off.
-  - **Why $1,000 and not more.** The lowest-priced stocks measured (F, SOFI and RIVN,
-    about $12 to $13) showed little more than one round lot (109 to 144 shares), $1,400
-    to $1,800 a side; ASX one round lot, about $3,100.
-    $5,000 would make those wait all night for no gain against the stocks they sit
-    beside. $1,000 is one round lot of a $10 stock.
-  - **What the floor does and does not do.** It ends the one-share quote. It is not what
-    refuses a quote on an empty book: the gap test does that (UTMD 120%, PLPC 113% with 1
-    or 2 shares), and the age test refuses a session's last quote. All three stay.
-  - **Accepted weak spot.** A stock under $10 needs more than one round lot on each side
-    (200 shares at $5; the game takes stocks from $1). None that cheap was measured. If
-    its quote is smaller it waits, as any stock with no live price does; it is never
-    given a wrong price. This does not hold `price_ready`. The next night run adds four
-    stocks under $10 (section 9, item 5), and the number moves if they turn out to wait
-    while trading busily.
-  - **Limits of the measurement:** the first five minutes of one night. Later in the
-    night, other nights and stocks under $10 are not measured.
-  - **Q_AGE and Q_SPREAD: no change** (the Orchestrator's proposal, agreed). The same run
-    is the first to show readings near both lines: RIVN's gap was 1.75% (never live),
-    WMT's about 1% (live in 13 of 30), and F and KO were often older than 60 seconds (live
-    in 8 and 21 of 30). So "nothing measured sits near either line", above, was true of
-    the first four runs only. Five minutes at the very start of a session, when quotes
-    are at their widest, is not enough to move either number; item 5 of section 9 looks
-    again an hour or more into the night.
+  - **DROPPED 2026-12-28, by Giorgio: there is no size floor.** Asked by the Orchestrator
+    "Do you want me to drop the $1,000 check and accept that small risk?", his words:
+    "yes, drop the $1,000 check" (PRODUCT_RULES, Trading, "A night price needs a real
+    offer on both sides"). The rule is step 1 above, as first written: both sides have a
+    price and a size above zero, not crossed, no older than Q_AGE, no further apart than
+    Q_SPREAD. `quoteDeepEnough`, its constant and the `thin` verdict go; the `one_sided`
+    test (a side with no size is no quote) stays.
+  - **The risk he accepted,** as it was put to him: on a rarely traded stock at night,
+    someone with a real brokerage account could set our price by offering to buy and sell
+    a single share. That is the review's finding F2. It is now a known, accepted risk and
+    not an open finding. His reason, in his words: "this is all simulated and not real
+    money".
+  - **How it got here, the same evening.** His run (Mon 2026-12-28, 9:00 to 9:05 PM
+    Eastern; 20 stocks on the `overnight` feed every 10 seconds, each reading judged by
+    the app's own `judgeQuote`; 36 requests, none refused, every quote carried sizes)
+    showed the 100-share guess was wrong: of 600 readings, 269 were live and 401 were
+    good apart from size, and the 132 refused for size alone were AAPL, TSLA, AMZN and
+    AMD in all 30 readings each, and by the totals MSFT 9 and SPY 3. Their typical
+    smaller side was 45 to 71 shares, worth $13,000 to $24,000. The Planner then set the
+    floor at $1,000 on each side (commit `3636dab8`, about 6:14 PM Pacific). He read
+    that, asked why the app checks who is buying and selling at all, and dropped it at
+    about 6:39 PM Pacific.
+  - **What the run says about dropping it.** The size test at $1,000 refused none of the
+    401 readings that passed the age and gap tests. The two junk quotes in the run were
+    refused by the gap test (UTMD 120%, PLPC 113%, with 1 to 45 shares). No stock under
+    $10 was measured.
+  - **If a floor is ever wanted again,** two things were learned. Use dollars on each
+    side, not shares: 40 shares is one round lot above $250 and a $200 quote at $5. And
+    do not read a round lot from today's price: the exchanges set a stock's lot twice a
+    year from its average close in March and in September (Rule 600(b)(93), in force
+    since 2025-11-03), so a stock that has since crossed $250 would be asked for the
+    wrong lot.
+  - **Q_AGE and Q_SPREAD: no change** (the Orchestrator's proposal, agreed; they are not
+    touched by his answer, which was told to him as keeping both). The same run is the
+    first to show readings near both lines: RIVN's gap was 1.75% (never live), WMT's
+    about 1% (live in 13 of 30), and F and KO were often older than 60 seconds (live in 8
+    and 21 of 30). So "nothing measured sits near either line", above, was true of the
+    first four runs only. Five minutes at the very start of a session, when quotes are at
+    their widest, is not enough to move either number. No further run is asked for: if
+    stocks are seen waiting at night after the switch for their gap or their age, they
+    are measured then.
 - A failed request is never an answer: a quote request that fails is `waiting` only if the
   trade request succeeded; if both fail the reply is the existing error, not a price.
 
@@ -702,13 +689,9 @@ runs so far were, and keep the output with `tee` into `local/`.
    by side. It answers which history covers the night (section 7) and which daily bar is
    the official close (section 3, `closes`).
 
-5. **Later in the night, with stocks under $10** (added 2026-12-28, after the floor was
-   set at $1,000 a side, section 4). The same check as the run of 2026-12-28
-   (`local/orchestrator/night-price-check`, read-only, the same key rule, the script read
-   by the Planner before it runs), an hour or more after 9:00 PM Eastern, with four
-   stocks under $10 added that trade at night. It answers: do cheap stocks show $1,000 a
-   side; and do RIVN, WMT, F and KO still sit at the gap and age lines once the session
-   has settled. It does not hold `price_ready`.
+5. **Withdrawn the day it was added (2026-12-28).** A later-night run with four stocks
+   under $10 was asked for to tune the size floor of section 4. The floor is gone, so the
+   run goes too. Nothing in this spec waits for another night run.
 
 Items 1 and 3 are offered to him for Mon 2026-12-21 (5:00 to 6:30 AM Pacific) and Sun
 2026-12-20 (after 6:15 PM Pacific). Item 4 can be run at once.
