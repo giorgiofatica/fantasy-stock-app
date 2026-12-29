@@ -247,7 +247,7 @@ export async function playWaits(w: World, outage = false): Promise<ClaimFacts> {
       if (!x) continue;
       const [u, d, s] = x;
       take(c, [u], [s]); isBusy(d); quiet.add(s);
-      say(`${s}'s quote at 9 PM is only too ${w.prices.added.failsOnly(s, opens(day))!.test}`);
+      say(`${s}'s quote at 9 PM fails one test only: ${w.prices.added.failsOnly(s, opens(day))!.test}`);
       await claim(c.l, u, s, d);
       plan(NIGHT_ONLY, { l: c.l, uid: u, symbol: s, is: ['won'] });
     }
