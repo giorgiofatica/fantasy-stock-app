@@ -160,7 +160,7 @@ Lead.
 | The app lists pending claims (`symbol, sell_symbol, run_date, claim_order`) and words "fills Mon 6:30 AM PT" from `run_date`'s opening | `apps/mobile/lib/claims/claimsApi.ts:26`; `lib/claims/claims.ts:117-168`; `lib/claims/copy.ts:31` |
 | The refusal a held trade shows: "Claims are being processed. Try again in a minute." | `lib/money/refusals.ts:72-75`; `lib/claims/copy.ts:49` |
 | The weekly order reset is called on EVERY scoring run, heals included, not only after the Friday close | `process-week-results/waiver-reset.ts:5-10`, `index.ts:571-573`, `:1304-1308`; `20261225000000:410-471` |
-| Outside the regular session a live price is the latest two-sided quote, `overnight` then `iex`: no older than 60 s, no wider than 1%, each side at least 100 shares. Otherwise the stock is `waiting` and a buy or sale is refused `no_live_price` | `price-state.ts:66-85`, `:409-424`, `:573-612`; `record-trade/live-price.ts:31-42` |
+| Outside the regular session a live price is the latest two-sided quote, `overnight` then `iex`: no older than 60 s, no wider than 1%, each side with a size above zero (a floor of 100 shares a side was built and then dropped by Giorgio on 2026-12-28, before it was ever in force: PRODUCT_RULES, Trading, "A night price needs a real offer on both sides"). Otherwise the stock is `waiting` and a buy or sale is refused `no_live_price` | `price-state.ts:66-85`, `:409-424`, `:573-612`; `record-trade/live-price.ts:31-42` |
 | `claims-run` asks only `iex`, in both steps. On a Sunday evening `iex` has nothing, so every claim would end `no_price` | `open-price.ts:128`; `:199-204` through `_shared/week-price.ts` |
 | All-exchange history (`sip`) is read 16 or 20 minutes late; the recent-data 403 is "not yet", never a failed read; many stocks' one-minute bars in one request | `price-state.ts:89`, `:440-444`; `_shared/week-edge-price.ts` (`EDGE_READ_DELAY_MS`, `isRecentDataRefusal`, `readEdgeBatch`) |
 | Under `extended` trading day D's window is D-1 9:00 PM to D 8:00 PM Eastern; a claim's `run_date` is its trading day | `docs/plans/2026-12-02-market-hours-switch-build-spec.md` section 1; `20261219000000:8-14` |
@@ -201,7 +201,7 @@ Two rules.
 - **Outside the trading day's regular session** (the evening opening, the night, 4:00 to
   9:30 AM, 4:00 to 8:00 PM): the live quote. The latest two-sided quote, `overnight` then
   `iex`, that passes `judgeQuote` (no older than 60 s, sides no more than 1% apart, each
-  side at least 100 shares), at its midpoint. No such quote: the claim waits. Never a
+  side with a size above zero; no size floor since 2026-12-28), at its midpoint. No such quote: the claim waits. Never a
   last trade, never a close. This is the rule a live buy has there.
 - **Inside the regular session: today's price.** Three sources, in order:
   1. the stock's latest `iex` trade, if it is stamped at or after the session's open;
@@ -989,7 +989,7 @@ Hermetic Deno (`claims-run/plan.test.ts`, `run.test.ts`, `open-price.test.ts`, n
     `a stock the cap left unread is not_read with its last read time, and its claim waits; it is never "no price"`;
     `unread for under 5 minutes: the pass is clean and the run a success`; `unread for 5 minutes: the pass is bad and the run failed`.
 13. Night: `a claim whose stocks both have a live quote fills at the midpoints`;
-    `a stale, wide, thin, one-sided or crossed quote waits`; `a last trade never fills a claim at night`.
+    `a stale, wide, one-sided or crossed quote waits` (it also listed `thin`, the size floor, dropped 2026-12-28); `a last trade never fills a claim at night`.
     Mutations to kill: dropping the 60 s limit; reading a waiting stock's last trade as its price.
 14. `price rule: equal to decidePriceRule at every instant of the fixture, both schedules`;
     `a claims_run_day reply without the regular session's instants fails the run and guesses no rule`.
