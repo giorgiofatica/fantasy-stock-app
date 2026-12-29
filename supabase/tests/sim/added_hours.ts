@@ -214,13 +214,16 @@ export class AddedHours {
   // ── the simulator's own answers ───────────────────────────────────────────────────────────
   /**
    * The stock's price at `ms` by the rule of spec section 4: the regular session's own price inside it; outside it the
-   * middle of a quote that is fresh, narrow and deep enough; else its last real trade that can be read by then, which
+   * middle of a quote that is fresh, narrow and has both sides; else its last real trade that can be read by then, which
    * is not a live price. Null: it has none.
    */
   now(sym: string, ms: number): PriceNow | null {
     if (!this.hasPrice(sym, ms)) return null;
     const live = this.live(sym, ms);
-    if (live) return live;
+    return live ?? this.lastReal(sym, ms);
+  }
+  /** The stock's last real trade that can be read by `ms`: its price then without a live one. Null: it has none. */
+  lastReal(sym: string, ms: number): PriceNow | null {
     const seen = [this.lastTrade(sym, ms - LATE - MIN), this.lastTrade(sym, ms - LATE, 'night'), this.lastIex(sym, ms)].filter((t): t is Trade => t !== null);
     if (!seen.length) return null;
     const last = seen.reduce((a, b) => (b.t > a.t ? b : a));
