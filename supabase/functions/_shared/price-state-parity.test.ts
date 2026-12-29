@@ -18,7 +18,7 @@
  */
 import { assert, assertEquals } from 'jsr:@std/assert';
 import { fetchFillPrice } from './alpaca-price.ts';
-import { alpacaGetter, fetchRegularPrice, judgeQuote, type PriceContext, quoteDeepEnough } from './price-state.ts';
+import { alpacaGetter, fetchRegularPrice, judgeQuote, type PriceContext, Q_AGE_MS } from './price-state.ts';
 import { batchQuote, ClosesCache, legacyAlpacaGetter, type QuoteCache, singleQuote } from './quote-answer.ts';
 import type { WindowRow } from './price-state.ts';
 
@@ -137,17 +137,16 @@ for (const [name, table] of Object.entries(SCENARIOS)) {
   });
 }
 
-// The data rule's quote tests (Q_AGE, Q_SPREAD, Q_MIN_USD: quoteDeepEnough) are NEVER read under `regular`:
-// the recorded midpoint scenario's quote is 1 x 2 shares, which the data rule calls thin, and today's chain
-// and the regular chain both price it at its midpoint (equal above). Pinned here so a change that lets the
-// floor reach the regular path fails a named test.
-Deno.test('parity: the size floor (and every data-rule quote test) is never read under `regular`', async () => {
+// The data rule's quote tests (Q_AGE, Q_SPREAD) are NEVER read under `regular`: the recorded midpoint scenario's
+// quote, asked for once it is past Q_AGE, is too old for the data rule, and the regular chain still prices it at
+// its midpoint, as today's does (equal above). Pinned here so a change that lets the data rule's tests reach the
+// regular path fails a named test.
+Deno.test('parity: the data rule\'s quote tests are never read under `regular`', async () => {
   const table = SCENARIOS['trade 500, bar 500 -> sane midpoint'];
   const quote = (table.find(([re]) => re.test('/quotes/latest?feed=iex'))![1] as { quote: Record<string, unknown> }).quote;
-  const nowAtQuote = Date.parse(String(quote.t)) + 1_000;
-  assertEquals(judgeQuote(quote, nowAtQuote), { live: false, why: 'thin' }, 'the data rule refuses this quote as thin');
-  assert(!quoteDeepEnough(Number(quote.bp), Number(quote.ap), Number(quote.bs), Number(quote.as)));
-  const r = await fetchRegularPrice('SYM', NOW, alpacaGetter('k', 's', fakeFetch(table).f));
+  const late = Date.parse(String(quote.t)) + Q_AGE_MS + 1;
+  assertEquals(judgeQuote(quote, late), { live: false, why: 'old' }, 'the data rule refuses this quote as old');
+  const r = await fetchRegularPrice('SYM', new Date(late), alpacaGetter('k', 's', fakeFetch(table).f));
   assert(r.ok && r.value.source === 'quote.mid' && r.value.state === 'live_trade', 'the regular rule prices it, as today');
 });
 
