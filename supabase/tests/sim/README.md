@@ -151,4 +151,6 @@ The same seed and the same code give the same season, line for line (`SIM_DETERM
   the scenario has to make it the ONLY thing in the way (`scenario_trading.ts`, "buy a stock too many").
 - `week_snapshots` has one row per manager, week and stock. A stock sold and bought back in one week
   keeps its week-start row and gets no mid-week row; that is right, its trades are scored.
+- The overnight quotes made here are never crossed (the bid above the ask), dated ahead of the clock or without a time, so the simulator's
+  own rule (`judge` in `added_hours.ts`) does not say what those are; the app's tests in `_shared/price-state.test.ts` do.
 - `index.md` has one line format, `indexLine` in `report.ts`; the Test Lead's tool rebuilds the same list.
