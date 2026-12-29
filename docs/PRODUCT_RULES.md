@@ -2788,6 +2788,34 @@ building anything, and don't reopen a rule without him.
     - Not decided, and not on any screen: how close together and how fresh the two
       quotes must be to count as a live price. The Planner proposes them in the price
       spec after the 4:00 to 9:30 AM Eastern measuring run.
+  - **A night price needs a real offer on both sides, fresh and close together; no
+    minimum size** (2026-12-28, about 6:39 PM PT; typed in the Orchestrator's chat;
+    relayed to the Planner and checked against that chat's transcript). Asked "Do you want
+    me to drop the $1,000 check and accept that small risk?", his words: "yes, drop the
+    $1,000 check".
+    - What led to it, his words nine minutes before: "why do we need to check to see if
+      people are buying and selling ford or any other stock? this is all simulated and not
+      real money". And before that: "i worry about placing a minimum of 1000 in case
+      someone could sell less than that." (The check never looked at a manager's trade,
+      only at the market's quote; he was told so.)
+    - **The risk he accepted,** as it was put to him just above the question (the
+      Orchestrator's words): "on a rarely traded stock at night, someone with a real
+      brokerage account could set our price by offering to buy and sell a single share."
+      It is finding F2 of the security review of the first build (2026-12-18). It is now
+      a known, accepted risk and is not raised again as an open finding.
+    - **What stays,** told to him with the question: a real offer on both sides (each
+      with a size above zero), less than a minute old, and close together in price (no
+      more than 1% apart). He was told these two keep the game fair even with made-up
+      money: a manager must not buy at the price from before the news, and a price the
+      two sides do not agree on is not known.
+    - **What goes:** any minimum size on a quote. It was 100 shares as a guess
+      (2026-12-18), then $1,000 on each side by the Planner's ruling at about 6:14 PM PT
+      the same evening, after his run showed 100 shares would have made AAPL, TSLA, AMZN
+      and AMD wait all night. He read that ruling and dropped the check 25 minutes later.
+    - Not covered by his words: the two numbers that stay (one minute, 1%). They are the
+      Planner's, set from the measuring runs, and are on no screen.
+    - Nothing on a screen changes. For the build: `quoteDeepEnough` and its constant go,
+      the one-sided test stays (the price spec, section 4). Not on main yet.
   - **With this the words and pictures for the added hours are all picked** (decision 3
     of the hours plan): the Claims report's day, the two Home week lines, "today" at
     night, a waiting stock, a price from quotes. Still his: the day of the switch.
