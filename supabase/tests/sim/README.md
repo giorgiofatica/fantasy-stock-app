@@ -116,7 +116,7 @@ The same seed and the same code give the same season, line for line (`SIM_DETERM
   its runs until the hours are put back, a closing price saved meanwhile fails W2, and a week never put back ends as a week late (W3).
 - A claim whose day passed without a run (`missed_run` before 2026-12) is moved to the next opening. `night` plays it: no request reaches the claims
   function for a whole day (`Scheduler.stops`). Moving it is right only when the job tried and every try was lost; with no try at all C2 fails.
-- On the 23-hour day the made-up supplier answers some things nobody has measured on the real one. Every such report says which. `--supplier
+- On the 23-hour day the made-up supplier answers some things nobody has measured on the real one, or only on one night. Every such report says which. `--supplier
   no-night-history` and `--supplier small-quotes` play two of them the other way. A whole season on that day also makes one held stock, and one
   that is claimed, trade from 9:30 AM to 4:00 PM only (`AddedHours.shutFrom`).
 - With `claims_run` alone stopped nothing is moved: 15 minutes after the opening `claims_run_check` calls the claims function itself.

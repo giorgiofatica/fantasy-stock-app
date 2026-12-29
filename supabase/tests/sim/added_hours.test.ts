@@ -5,7 +5,7 @@
  */
 import { assert, assertEquals } from 'jsr:@std/assert';
 import { PriceWorld } from './price_world.ts';
-import type { Answers } from './added_hours.ts';
+import { type Answers, judge, smallerSide } from './added_hours.ts';
 import { alpacaGetter, fetchPriceState, judgeQuote } from '../../functions/_shared/price-state.ts';
 import { fetchWeekEdgePrices, weekEndEdgeRequest, weekStartEdgeRequest } from '../../functions/_shared/week-edge-price.ts';
 
@@ -44,7 +44,7 @@ Deno.test('the app and the simulator read the same price, and the same "may it b
 });
 
 Deno.test('a quote that fails one test only: the app names the same test, and some fail it by little', async () => {
-  const { w, go } = world(1), seen = { old: 0, wide: 0, thin: 0 }, near = { old: 0, wide: 0, thin: 0 };
+  const { w, go } = world(1), seen = { old: 0, wide: 0, thin: 0 }, near = { old: 0, wide: 0, thin: 0 }, poor = { bid: 0, ask: 0, both: 0 };
   for (let t = at('2027-01-05T02:00:05Z'); t < at('2027-01-05T09:00:00Z'); t += 7 * MIN) {
     go(t);
     for (const s of NAMES) {
@@ -55,12 +55,51 @@ Deno.test('a quote that fails one test only: the app names the same test, and so
       assertEquals(app.live ? 'live' : app.why, only.test, `${s} at ${new Date(t).toISOString()}`);
       assertEquals(w.live(s, t), false);
       seen[only.test]++;
-      const little = { old: t - at(quote.t) <= 120_000, wide: (quote.ap - quote.bp) / ((quote.ap + quote.bp) / 2) <= 0.02, thin: quote.bs >= 50 }[only.test];
+      const little = { old: t - at(quote.t) <= 120_000, wide: (quote.ap - quote.bp) / ((quote.ap + quote.bp) / 2) <= 0.02, thin: smallerSide(quote) >= 500_00 }[only.test];
       assertEquals(only.past <= 2, little, `${only.test}, ${only.past} times the limit`);
       if (little) near[only.test]++;
+      if (only.test === 'thin') poor[quote.bs * quote.bp >= 1000 ? 'ask' : quote.as * quote.ap >= 1000 ? 'bid' : 'both']++;
     }
   }
-  assert(Math.min(...Object.values(seen)) > 20 && Math.min(...Object.values(near)) > 0, JSON.stringify({ seen, near }));
+  assert(Math.min(...Object.values(seen)) > 20 && Math.min(...Object.values(near)) > 0 && Math.min(...Object.values(poor)) > 5, JSON.stringify({ seen, near, poor }));
+});
+
+Deno.test('$1,000 on each side at that side\'s own price: exactly that passes, a cent or a share less on either side does not, and the app agrees', () => {
+  const t = at('2027-01-05T03:00:00Z');
+  const both = (bp: number, bs: number, ap: number, as: number) => {
+    const app = judgeQuote({ t: new Date(t).toISOString(), bp, bs, ap, as }, t), mine = judge({ t, bp, bs, ap, as }, t);
+    assertEquals(app.live ? 'live' : app.why, mine.fails[0] ?? 'live', `${bs} at ${bp}, ${as} at ${ap}`);
+    return mine.fails;
+  };
+  let exact = 0;
+  for (let n = 1; n <= 625; n++) {
+    if (100_000 % n) continue;
+    const p = 100_000 / n / 100; // the price at which n shares are worth exactly $1,000: $1.60 to $1,000
+    exact++;
+    assertEquals(both(p, n, p, n), [], `${n} shares at $${p}`);
+    if (n > 1) assertEquals([both(p, n - 1, p, n), both(p, n, p, n - 1)], [['thin'], ['thin']], `${n - 1} shares at $${p}`);
+    assertEquals(both(Math.round(p * 100 - 1) / 100, n, p, n), ['thin'], `a bid of a cent less than $${p}`); // its own price, not the other side's or the middle
+  }
+  assert(exact > 10, `${exact} prices`);
+  assertEquals([both(12.5, 100, 12.52, 60), both(300, 40, 300.6, 45), both(5, 100, 5.01, 300), both(700, 1, 702, 2)], [['thin'], [], ['thin'], ['thin']]);
+});
+
+Deno.test('the sizes are as they were measured: 40 to 71 shares above $250 and live all night, 103 to 144 at about $12', async () => {
+  const { w, go } = world(1), busy = NAMES.filter((s) => w.added.kind(s) === 'busy').slice(0, 9), prices = [12, 300, 700];
+  busy.forEach((s, i) => w.pin(s, WEEK[0], WEEK[1], prices[i % 3]));
+  let dropped = 0;
+  for (let t = at('2027-01-05T02:00:05Z'); t < at('2027-01-05T09:00:00Z'); t += 7 * MIN) {
+    go(t);
+    const { quotes } = await w.alpaca(new URL(`https://data.alpaca.markets/v2/stocks/quotes/latest?symbols=${NAMES.join()}&feed=overnight`)).json();
+    busy.forEach((s, i) => {
+      const [low, high] = prices[i % 3] > 250 ? [40, 71] : [103, 144];
+      for (const n of [quotes[s].bs, quotes[s].as]) assert(n >= low && n <= high, `${s} at $${prices[i % 3]} shows ${n} shares`);
+      assertEquals(w.live(s, t), true, `${s} at $${prices[i % 3]}, ${new Date(t).toISOString()}`);
+    });
+    // and at the seasons' own prices: a stock that dropped below $250 and still shows 40-share lots
+    for (const s of NAMES) if (!busy.includes(s) && w.live(s, t) && Math.min(quotes[s].bs, quotes[s].as) < 100) dropped++;
+  }
+  assert(dropped > 50, `${dropped} live quotes of fewer than 100 shares`);
 });
 
 Deno.test('the app and the simulator read the same first and last price of the week', async () => {
@@ -115,16 +154,16 @@ Deno.test('a stock can become one of those from a moment on, and nothing before 
   for (let t = from; t < WEEK[1]; t += MIN) if (!two.added.regular(t)) assertEquals([two.added.trades(s, t).length, two.live(s, t)], [0, false]);
 });
 
-Deno.test('the supplier that answers the other way: no trade of the night in the history, or no quote with 100 shares a side', async () => {
+Deno.test('the supplier that answers the other way: no trade of the night in the history, or no quote worth $1,000 a side', async () => {
   const night = at('2027-01-05T06:00:00Z'), url = (p: string) => new URL(`https://data.alpaca.markets/v2/stocks${p}`), iso = (t: number) => new Date(t).toISOString();
   const read = async (answers: Answers) => {
     const { w, go } = world(1, answers);
     go(night);
     const { bars } = await w.alpaca(url(`/bars?symbols=${NAMES.join()}&timeframe=1Min&feed=sip&start=${iso(at('2027-01-05T00:00:00Z'))}`)).json() as { bars: Record<string, Array<{ t: string }>> };
     const late = Object.values(bars).flat().filter((b) => at(b.t) >= at('2027-01-05T01:00:00Z')).length;
-    const { quotes } = await w.alpaca(url(`/quotes/latest?symbols=${NAMES.join()}&feed=overnight`)).json() as { quotes: Record<string, { bs: number; as: number }> };
+    const { quotes } = await w.alpaca(url(`/quotes/latest?symbols=${NAMES.join()}&feed=overnight`)).json() as { quotes: Record<string, { bp: number; ap: number; bs: number; as: number }> };
     const first = NAMES.map((s) => w.added.firstTrade(s, WEEK[0], at('2027-01-04T09:00:00Z'))).filter(Boolean).length;
-    return { late: late > 0, deep: Object.values(quotes).some((q) => q.bs >= 100 && q.as >= 100), live: NAMES.some((s) => w.live(s, night)), first: first > 0 };
+    return { late: late > 0, deep: Object.values(quotes).some((q) => q.bs * q.bp >= 1000 || q.as * q.ap >= 1000), live: NAMES.some((s) => w.live(s, night)), first: first > 0 };
   };
   assertEquals(await read('usual'), { late: true, deep: true, live: true, first: true });
   assertEquals(await read('no-night-history'), { late: false, deep: true, live: true, first: false });

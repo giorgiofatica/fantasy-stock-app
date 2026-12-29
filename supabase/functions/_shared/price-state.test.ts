@@ -29,7 +29,7 @@ import {
   officialCloses,
   type PriceContext,
   Q_AGE_MS,
-  Q_MIN_SIZE,
+  Q_MIN_USD,
   Q_SPREAD,
   quoteDeepEnough,
   readPriceContext,
@@ -95,13 +95,26 @@ Deno.test('judgeQuote: WIDE — a spread past Q_SPREAD of the midpoint is not li
   assertEquals(judgeQuote(liveQuote({ bp: 60, ap: 80 }), NOW_MS), { live: false, why: 'wide' });
 });
 
-Deno.test('judgeQuote: THIN — a side under Q_MIN_SIZE shares is not live; at it, is (security review F2)', () => {
-  assertEquals(Q_MIN_SIZE, 100);
-  assert(judgeQuote(liveQuote({ bs: 100, as: 100 }), NOW_MS).live);
-  assertEquals(judgeQuote(liveQuote({ bs: 99 }), NOW_MS), { live: false, why: 'thin' });
-  assertEquals(judgeQuote(liveQuote({ as: 1 }), NOW_MS), { live: false, why: 'thin' });
-  // the depth rule is one function, so its unit can change in one place
-  assertEquals([quoteDeepEnough(10, 10.01, 100, 100), quoteDeepEnough(10, 10.01, 100, 99)], [true, false]);
+Deno.test('judgeQuote: THIN — a side worth under $1,000 is not live; at it, is (security review F2)', () => {
+  assertEquals(Q_MIN_USD, 1_000);
+  const THIN = { live: false, why: 'thin' } as const;
+  assert(judgeQuote(liveQuote({ bp: 25, ap: 25, bs: 40, as: 40 }), NOW_MS).live, 'exactly $1,000 on both sides');
+  assertEquals(judgeQuote(liveQuote({ bp: 25, ap: 25, bs: 39, as: 40 }), NOW_MS), THIN, 'the bid alone is short');
+  assertEquals(judgeQuote(liveQuote({ bp: 25, ap: 25, bs: 40, as: 39 }), NOW_MS), THIN, 'the ask alone is short');
+  // what the night of 2026-12-28 showed: the busiest stocks quote well under 100 shares, worth $13,000 and more
+  assert(judgeQuote(liveQuote({ bp: 343, ap: 343.4, bs: 40, as: 71 }), NOW_MS).live, '40 shares at $343');
+  assertEquals(judgeQuote(liveQuote({ bp: 350, ap: 350.4, bs: 1, as: 1 }), NOW_MS), THIN, 'one share at $350');
+  // accepted (the Planner, 2026-12-28): under $10, one round lot is not enough, and the stock waits
+  assertEquals(judgeQuote(liveQuote({ bp: 9.99, ap: 9.99, bs: 100, as: 100 }), NOW_MS), THIN, '100 shares at $9.99');
+  assert(judgeQuote(liveQuote({ bp: 5, ap: 5.01, bs: 200, as: 200 }), NOW_MS).live, '200 shares at $5');
+});
+
+Deno.test('quoteDeepEnough: each side is worth its size at ITS OWN price, not at the midpoint or the other side\'s', () => {
+  // 100 shares: $1,000 at the ask, $999 at the bid. The midpoint would say $999.50, the ask's price $1,000.
+  assertEquals(quoteDeepEnough(9.99, 10, 100, 100), false, 'the bid is $999');
+  assertEquals(quoteDeepEnough(9.99, 10, 101, 100), true, 'the ask is exactly $1,000');
+  assertEquals(quoteDeepEnough(10, 10.05, 100, 99), false, 'the ask is $994.95');
+  assertEquals(quoteDeepEnough(10, 10.05, 100, 99.51), true, 'the ask is over $1,000 at its own price, under it at the bid\'s');
 });
 
 // ── classify ───────────────────────────────────────────────────────────────────────────────────
@@ -408,7 +421,7 @@ Deno.test('fetchDataPrice: a THIN overnight quote is passed over for the iex quo
   }
   {
     const { get } = fakeGet({
-      'quotes/latest': { quote: liveQuote({ bs: 5, as: 300 }) },
+      'quotes/latest': { quote: liveQuote({ bs: 2, as: 300 }) },
       'trades/latest?feed=iex': trade(350.5, 600_000), 'trades/latest?feed=overnight': fail(404), 'trades?feed=sip': { trades: [] },
     });
     const r = await fetchDataPrice('AAPL', NOW, get);

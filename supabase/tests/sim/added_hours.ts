@@ -18,10 +18,14 @@
  *              rarely traded one's is half an hour old or more and 30% wide. At 4:00 AM one last, wide quote, which
  *              then stays there all day (measured). Its trades are 15 minutes late. The stocks in between are invented:
  *              now and then their quote fails one test and passes the others, and not by much: 90 seconds to 5 minutes
- *              old, 1.5% to 3% wide, or for 10 to 90 shares.
+ *              old, 1.5% to 3% wide, or worth less than $1,000 on one side or on both.
+ *              SIZES, as measured on 2026-12-28 from 9:00 to 9:05 PM ET: stocks above $250 show 40 to 71 shares a side
+ *              (40 is their round lot), stocks of about $12 103 to 144. Prices here run from $20 to $200, so half of the
+ *              stocks above $100 keep a 40-share lot too, as one does that was above $250 when its lot was last set.
  *   sip        history only, every trade of every hour once it is 15 minutes old; a request that reaches into the
- *              last 15 minutes answers 403 (measured). THAT IT HOLDS THE NIGHT, 9 PM TO 4 AM, IS ASSUMED (spec
- *              section 9, item 4), as is the size of an overnight quote: `answers` plays both the other way.
+ *              last 15 minutes answers 403 (measured). It holds the night, 9 PM to 4 AM (measured 2026-12-28). A
+ *              quote's size later in the night, and of a stock under $10, is assumed. `answers` plays
+ *              both the other way.
  * So a stock has a live price from 9 PM to 4 AM if it is busy, from 9:30 AM to 4 PM as today, and never in between.
  */
 import { etWallClockToUtc } from '../../functions/_shared/week-window.ts';
@@ -46,17 +50,28 @@ export type Answers = typeof ANSWERS[number];
 export interface Trade { t: number; p: number }
 /** What a stock's price is at a moment: `live` may be traded on, a price that is not live is its last real trade. */
 export interface PriceNow { price: number; live: boolean; at: number }
-/** The tests a quote must pass to be a live price: its age, how far apart its two sides are, the shares on each side. */
+/** The tests a quote must pass to be a live price: its age, how far apart its two sides are, what each side is worth. */
 export type QuoteTest = 'old' | 'wide' | 'thin';
 
 const PARTS = new Intl.DateTimeFormat('en-GB', { timeZone: 'America/New_York', hour: '2-digit', minute: '2-digit', hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit' });
 const REG_OPEN = 9 * 60 + 30, NIGHT_ENDS = 4 * 60, NIGHT_QUOTES = 20 * 60;
 /** The rule of spec section 4, as the simulator's own numbers: a change to the app's must be a change here too. */
-const QUOTE_AGE = 60_000, QUOTE_SPREAD = 0.01, QUOTE_SIZE = 100;
+const QUOTE_AGE = 60_000, QUOTE_SPREAD = 0.01, QUOTE_CENTS = 1000_00;
 /** A trade outside the regular session is readable this long after it was made. */
 export const LATE = 15 * MIN;
 /** The week's edges are read this long after their moment (spec section 7). */
 export const EDGE_READ = 20 * MIN;
+
+/** An overnight quote: when it was made, and the price and the shares of its two sides. */
+export interface Quote { t: number; bp: number; ap: number; bs: number; as: number }
+/** What the smaller side is worth, in cents: its shares at that side's own price. */
+export const smallerSide = (q: Quote) => Math.min(q.bs * Math.round(q.bp * 100), q.as * Math.round(q.ap * 100));
+/** The three tests on a quote at `ms`: its middle, the tests it fails, and by how many times each limit. Exactly at a limit passes. */
+export function judge(q: Quote, ms: number): { price: number; at: number; fails: QuoteTest[]; past: Record<QuoteTest, number> } {
+  const mid = (q.bp + q.ap) / 2;
+  const past = { old: (ms - q.t) / QUOTE_AGE, wide: (q.ap - q.bp) / mid / QUOTE_SPREAD, thin: QUOTE_CENTS / smallerSide(q) };
+  return { price: Math.round(mid * 100) / 100, at: q.t, fails: (['old', 'wide', 'thin'] as const).filter((k) => past[k] > 1), past };
+}
 
 const shift = (date: string, n: number) => new Date(Date.parse(`${date}T12:00:00Z`) + n * DAY).toISOString().slice(0, 10);
 
@@ -78,7 +93,7 @@ export class AddedHours {
 
   /** Out of 20 stocks, how many are quoted all night. A scenario that needs many of them says so before anything is priced. */
   busy = 9;
-  /** `no-night-history`: the all-exchange history has no trade from 8 PM to 4 AM. `small-quotes`: no overnight quote is for 100 shares a side. Set before anything is priced. */
+  /** `no-night-history`: the all-exchange history has no trade from 8 PM to 4 AM. `small-quotes`: no overnight quote is worth $1,000 on either side. Set before anything is priced. */
   answers: Answers = 'usual';
   private readonly shut = new Map<string, number>();
   /** From `ms` on the stock trades only in the regular session. Nothing before it changes, so a season may say so for a stock somebody holds. */
@@ -178,29 +193,36 @@ export class AddedHours {
 
   // ── overnight quotes ──────────────────────────────────────────────────────────────────────
   /** The overnight feed's latest quote at `ms`, or null when it never had one. The two sides sit a whole number of cents either side of the price. */
-  private quote(sym: string, ms: number): { t: number; bp: number; ap: number; size: number } | null {
+  private quote(sym: string, ms: number): Quote | null {
     const kind = this.kind(sym, ms);
     if (kind === 'day' || kind === 'shut' || !this.hasPrice(sym, ms)) return null;
-    let t: number, wide: number, size: number;
+    let t: number, wide: number, few = false, shares = 10; // `shares`: of a quote that is not fresh
+    const roll = hash(this.seed, sym, 'quote', Math.floor(ms / MIN)) % 1000, price = this.tape(sym, Math.floor(ms / MIN) * MIN);
+    const lot40 = price > 250 || (price >= 100 && hash(this.seed, sym, 'lot') % 2 === 0);
     if (this.night(ms)) {
-      const tick = Math.floor(ms / 20_000), minute = Math.floor(ms / MIN);
-      const roll = hash(this.seed, sym, 'quote', minute) % 1000;
+      const tick = Math.floor(ms / 20_000);
       // a middling stock has a fresh, narrow quote about half of the time
       const fresh = kind === 'busy' || (kind === 'middle' && hash(this.seed, sym, 'awake', Math.floor(ms / HOUR)) % 2 === 0);
-      // and now and then one that fails a single test: a middling stock's minutes old, a little wide or for a handful of shares, a rare one's 30% wide
+      // and now and then one that fails a single test: a middling stock's minutes old, a little wide or worth too little, a rare one's 30% wide
       const handful = kind === 'middle' && roll % 4 === 0, minutesOld = kind === 'middle' && roll % 4 === 1, bitWide = kind === 'middle' && roll % 8 === 2, justWide = kind === 'rare' && roll % 4 === 0;
       t = fresh && minutesOld ? ms - (90 + (roll % 200)) * 1000 : fresh || justWide ? tick * 20_000 - (roll % 17) * 1000 : ms - (31 + (roll % 200)) * MIN;
-      wide = fresh && bitWide ? 0.015 + (roll / 1000) * 0.015 : fresh ? (kind === 'busy' ? 0.0001 + (roll / 1000) * 0.003 : 0.002 + (roll / 1000) * 0.006) : 0.30 + (roll % 70) / 1000;
-      size = fresh ? (handful ? 10 : 100) * (1 + (roll % 9)) : justWide ? 200 : 10;
-      if (this.answers === 'small-quotes') size = Math.min(size, 10 * (1 + (roll % 9)));
+      wide = fresh && bitWide ? 0.015 + (roll / 1000) * 0.015 : fresh ? (kind === 'busy' ? (lot40 ? 0.001 + (roll / 1000) * 0.0025 : 0.0001 + (roll / 1000) * 0.003) : 0.002 + (roll / 1000) * 0.006) : 0.30 + (roll % 70) / 1000;
+      few = fresh && handful; shares = fresh ? 0 : justWide ? 200 : 10;
     } else {
       // stopped at 4:00 AM on one last wide quote
       let d = this.et(ms).date;
       while (!isSession(d) || etWallClockToUtc(d, '04:00').getTime() > ms) d = shift(d, -1);
-      t = etWallClockToUtc(d, '04:00').getTime(); wide = 0.11; size = 100;
+      t = etWallClockToUtc(d, '04:00').getTime(); wide = 0.11; shares = 100;
     }
     const mid = this.tape(sym, Math.floor(t / MIN) * MIN), half = Math.max(1, Math.round(mid * wide * 50));
-    return { t, bp: (Math.round(mid * 100) - half) / 100, ap: (Math.round(mid * 100) + half) / 100, size };
+    const bp = (Math.round(mid * 100) - half) / 100, ap = (Math.round(mid * 100) + half) / 100, which = Math.floor(roll / 4) % 3; // too little on both sides, or on one
+    const poor = this.answers === 'small-quotes' && this.night(ms);
+    const size = (side: 'bid' | 'ask', p: number) => {
+      const n = hash(this.seed, sym, side, Math.floor(ms / MIN));
+      if (poor || (few && which !== (side === 'bid' ? 1 : 2))) return Math.max(1, Math.floor((100 + (n % 851)) / p)); // $100 to $950
+      return shares || (lot40 ? 40 + (n % 32) : price < 25 ? 103 + (n % 42) : 100 * (1 + (n % 9)));
+    };
+    return { t, bp, ap, bs: size('bid', bp), as: size('ask', ap) };
   }
 
   // ── the simulator's own answers ───────────────────────────────────────────────────────────
@@ -226,12 +248,9 @@ export class AddedHours {
     return q && !q.fails.length ? { price: q.price, live: true, at: q.at } : null;
   }
   /** The latest overnight quote's middle, which of the three tests it fails, and by how many times its limit. */
-  private judged(sym: string, ms: number): { price: number; at: number; fails: QuoteTest[]; past: Record<QuoteTest, number> } | null {
+  private judged(sym: string, ms: number) {
     const q = this.quote(sym, ms);
-    if (!q) return null;
-    const mid = (q.bp + q.ap) / 2;
-    const past = { old: (ms - q.t) / QUOTE_AGE, wide: (q.ap - q.bp) / mid / QUOTE_SPREAD, thin: QUOTE_SIZE / q.size };
-    return { price: Math.round(mid * 100) / 100, at: q.t, fails: (['old', 'wide', 'thin'] as const).filter((k) => past[k] > 1), past };
+    return q && judge(q, ms);
   }
   /** Outside the regular session: the only test the stock's quote fails, by how many times the limit, and the price it would have had without that test. Null: it is live, or fails more than one. */
   failsOnly(sym: string, ms: number): { test: QuoteTest; past: number; price: number } | null {
@@ -270,7 +289,7 @@ export class AddedHours {
         if (feed !== 'overnight' || !has(s)) return null;
         if (m[2] === 'trades') { const t = this.lastTrade(s, now - LATE, 'night'); return t && { t: new Date(t.t).toISOString(), p: t.p, s: 100, x: 'V' }; }
         const x = this.quote(s, now);
-        return x && { t: new Date(x.t).toISOString(), bp: x.bp, ap: x.ap, bs: x.size, as: x.size };
+        return x && { t: new Date(x.t).toISOString(), bp: x.bp, ap: x.ap, bs: x.bs, as: x.as };
       };
       // many stocks: one that has none is left out. NOT MEASURED on this feed: it is the shape of the `iex` reply
       if (!m[1]) return send({ [m[2]]: Object.fromEntries(names().map((s) => [s, latest(s)] as const).filter(([, x]) => x)) });

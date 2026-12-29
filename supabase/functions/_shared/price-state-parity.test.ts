@@ -137,7 +137,7 @@ for (const [name, table] of Object.entries(SCENARIOS)) {
   });
 }
 
-// The data rule's quote tests (Q_AGE, Q_SPREAD, Q_MIN_SIZE: quoteDeepEnough) are NEVER read under `regular`:
+// The data rule's quote tests (Q_AGE, Q_SPREAD, Q_MIN_USD: quoteDeepEnough) are NEVER read under `regular`:
 // the recorded midpoint scenario's quote is 1 x 2 shares, which the data rule calls thin, and today's chain
 // and the regular chain both price it at its midpoint (equal above). Pinned here so a change that lets the
 // floor reach the regular path fails a named test.

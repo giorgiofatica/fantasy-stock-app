@@ -286,7 +286,7 @@ Deno.test('night: a live quote is the price, at its midpoint; overnight first, t
 const DULL: Array<[string, unknown]> = [
   ['stale', deepQuote(100, 100.5, '2026-12-18T01:58:59.999Z')],
   ['wide', deepQuote(100, 101.1, NIGHT)],
-  ['thin', { ...deepQuote(100, 100.5, NIGHT), as: 99 }],
+  ['thin', { ...deepQuote(100, 100.5, NIGHT), as: 9 }],
   ['one-sided', { bp: 0, ap: 100, bs: 0, as: 500, t: NIGHT }],
   ['crossed', deepQuote(100.5, 100, NIGHT)],
   ['without sizes', { bp: 100, ap: 100.5, t: NIGHT }],

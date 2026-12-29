@@ -29,7 +29,7 @@ const KINDS = [
 const ONE_TEST: Array<{ test: QuoteTest; name: string }> = [
   { test: 'wide', name: 'a swap for a stock whose quote is only too wide' },
   { test: 'old', name: 'a swap for a stock whose quote is only too old' },
-  { test: 'thin', name: 'a swap for a stock whose quote is only for too few shares' },
+  { test: 'thin', name: 'a swap for a stock whose quote is only worth too little' },
 ];
 
 export interface TradingFacts {

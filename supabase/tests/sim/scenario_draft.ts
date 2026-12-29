@@ -29,7 +29,7 @@ const day = (hhmm: string) => `2027-01-03T${hhmm}:00Z`; // a Sunday
 const QUOTE_TESTS: Array<{ test: QuoteTest; name: string }> = [
   { test: 'wide', name: 'a night pick of a stock whose quote is only too wide' },
   { test: 'old', name: 'a night pick of a stock whose quote is only too old' },
-  { test: 'thin', name: 'a night pick of a stock whose quote is only for too few shares' },
+  { test: 'thin', name: 'a night pick of a stock whose quote is only worth too little' },
 ];
 
 export interface DraftFacts {
