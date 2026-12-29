@@ -148,11 +148,6 @@ export async function playSeason(w: World, from = WEEK1): Promise<SeasonFacts> {
     const edges = oddDays(monday);
     await go(monday + 15 * H + 30 * 60_000, edges); // past the open: week-start snapshot, claims
     await claimsOutcome(`week ${week} Monday`);
-    if (week === 2 && added) {
-      // placed on the weekend on a stock that trades by day only: it waited through the night, and filled this morning
-      const won = await rows<{ at: Date | string }>(`select at from sim_audit_claims where kind = 'claim' and league_id = $1 and now->>'symbol' = $2 and now->>'status' = 'won' and was->>'status' = 'pending'`, [league.id, claimedByDay]);
-      seen('a claim on a stock that trades by day only, filled after 9:30 AM', won.some((x) => added.regular(new Date(x.at).getTime())));
-    }
 
     if (w.prices.hours === 'extended') {
       // the 23-hour day, Tuesday 2:00 AM ET: a swap in the night, of two stocks with a live price
@@ -169,6 +164,12 @@ export async function playSeason(w: World, from = WEEK1): Promise<SeasonFacts> {
 
     // Wednesday 11:00 ET: a swap, a sell; things a manager may not do
     await go(monday + 2 * D + 16 * H, edges);
+    if (week === 2 && added) {
+      // placed on the weekend on a stock that trades by day only: it waited through the night, and filled the first morning
+      // the market opened: Monday, or Tuesday after a holiday
+      const won = await rows<{ at: Date | string }>(`select at from sim_audit_claims where kind = 'claim' and league_id = $1 and now->>'symbol' = $2 and now->>'status' = 'won' and was->>'status' = 'pending'`, [league.id, claimedByDay]);
+      seen('a claim on a stock that trades by day only, filled after 9:30 AM', won.some((x) => added.regular(new Date(x.at).getTime())));
+    }
     const a = pick(0), b = pick(1), c = pick(2);
     {
       const mine = await held(a.id), target = await free(1);
