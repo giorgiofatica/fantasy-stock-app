@@ -2,10 +2,10 @@
   "_comment": "GENERATED — do not hand-edit. Run node scripts/gen-architecture.mjs.",
   "schemaVersion": 1,
   "generated": {
-    "commit": "1833ab74455d0bfebbe01002065dbab17746aea0",
-    "commitShort": "1833ab74",
+    "commit": "34a9efa06f3a12500f7aea7f754bb17ac67981fd",
+    "commitShort": "34a9efa0",
     "commitMeaning": "The source state this map describes. The map is committed on top of it, so this is the PARENT of the commit containing this file.",
-    "branch": "feat/claims-report-day",
+    "branch": "fix/edge-batch-key-order",
     "dirty": true,
     "dirtyPaths": [
       {
@@ -13,11 +13,11 @@
         "path": "docs/architecture/db-snapshot.json"
       },
       {
-        "code": "M",
-        "path": "scripts/gen-architecture.mjs"
+        "code": "A",
+        "path": "supabase/migrations/20270104000000_claims_report_fill_day.sql"
       }
     ],
-    "timestamp": "2026-12-30T06:23:49Z",
+    "timestamp": "2026-12-30T16:06:21Z",
     "sourceHash": "sha256:7e53aeaebd39cd0bc7c718c60a719fa31b92b46b6be8b2c2fc70033ad00552cb",
     "command": "node scripts/gen-architecture.mjs",
     "generatorVersion": 1
@@ -25,8 +25,8 @@
   "dbSnapshot": {
     "present": true,
     "capturedAt": "2026-12-30T03:21:40Z",
-    "ageHours": 3,
-    "ageDays": 0.1,
+    "ageHours": 12.7,
+    "ageDays": 0.5,
     "staleAfterDays": 14,
     "stale": false,
     "hash": "sha256:bb5bcc8f683a8323ccd656a94234605b4c36f8ce72c07e40aafb874727dd961c",
