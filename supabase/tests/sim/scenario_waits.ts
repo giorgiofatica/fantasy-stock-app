@@ -658,6 +658,13 @@ export async function playWaits(w: World, outage = false): Promise<ClaimFacts> {
     if (inE) await swap(E, inE[0], inE[2], inE[1], 'ok');
     await until(reg(day) + 30 * MIN);
     await settled(day);
+    if (!extended && on && late) {
+      // and those runs did share the minute (or, in the other order, one had it to itself): else the scene was not played
+      const at = w.scheduler.runs.filter((r) => r.at === reg(day) + 20 * MIN), place = (job: string) => at.findIndex((r) => r.job === job);
+      const runs = at.filter((r) => r.fn === 'claims-run').length, want = place('claims_run_check') < place('claims_run') ? 2 : 1;
+      say(`runs of the claims job at 9:50: ${runs}`);
+      if (runs !== want) facts.missing.push(`${want} runs of the claims job at 9:50, the first minute one could be saved (there were ${runs})`);
+    }
   }
 
   const wanted: string[] = outage ? Object.values(DOWN) : [...Object.values(NEEDED) as string[], ...(extended ? [NIGHT_ONLY] : [])];

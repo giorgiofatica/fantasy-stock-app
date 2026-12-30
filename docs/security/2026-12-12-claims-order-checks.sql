@@ -448,8 +448,10 @@ begin
 
   -- p. Claims report: FILLED claims only, with the place stored at the run. P's v_syms[3] claim is made
   --    'won' by hand (as the owner) with a stored place of 2; the order row says something else.
+  --    Filled on v_past itself: 20270104000000 lists a claim under the Eastern date it filled.
   update public.claims
-     set status = 'won', pending_slot = null, resolved_at = now(), buy_trade_id = gen_random_uuid(),
+     set status = 'won', pending_slot = null, buy_trade_id = gen_random_uuid(),
+         resolved_at = (v_past + time '12:00') at time zone 'America/New_York',
          outcome = '{"position": 2, "served": 1}'::jsonb
    where league_id = v_league and user_id = v_p and status = 'pending' and symbol = v_syms[3]
   returning id into v_won;
@@ -476,7 +478,9 @@ begin
   select coalesce(array_agg(d.run_date), '{}') into v_days from public.get_claims_report_days(v_league) d;
   perform set_config('role', 'postgres', true);
   select count(*) into v_n from unnest(v_days) x(day)
-   where not exists (select 1 from public.claims c where c.league_id = v_league and c.status = 'won' and c.run_date = x.day);
+   where not exists (select 1 from public.claims c where c.league_id = v_league and c.status = 'won'
+                      -- the fill's Eastern date; before 20270104000000, the run date
+                      and x.day in (c.run_date, (c.resolved_at at time zone 'America/New_York')::date));
   if v_n <> 0 then v_fail := v_fail || ' p:days-without-fill(' || v_n || ')'; end if;
   perform set_config('role', 'authenticated', true);
 
