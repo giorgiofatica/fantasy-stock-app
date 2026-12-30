@@ -2874,6 +2874,18 @@ building anything, and don't reopen a rule without him.
         so production still runs the code from before it, with a size floor. The
         quote rule is reached only off the regular hours (the header of
         `price-state.ts`), and the app is on the regular hours.
+      - Since (2026-12-30, 1:43 PM Pacific, 21:43 UTC): deployed. He deployed all
+        seven functions from main `a69374af`: `claims-run` (version 6),
+        `draft-autopick-sweep` (20), `draft-control` (21), `quote` (74),
+        `record-trade` (29), `ticker-quotes` (38) and `validate-and-record-pick`
+        (28). The Orchestrator compared every live file with main and found none
+        different; the only files of main not in a live bundle are `claims-run`'s two
+        test helpers (its account, not checked by the Planner). Read by the Planner:
+        nothing under `supabase/functions` differs between `a69374af` and main after
+        pull request 823 (`98c4aebc`). This shows the live code equals main, so
+        production no longer has a size floor. It does not show the rule at work: no
+        night price has been read by the live code, because the app is still on the
+        regular hours, where the quote rule is not reached.
   - **With this the words and pictures for the added hours are all picked** (decision 3
     of the hours plan): the Claims report's day, the two Home week lines, "today" at
     night, a waiting stock, a price from quotes. Still his: the day of the switch.
