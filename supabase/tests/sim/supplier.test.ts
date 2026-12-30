@@ -351,6 +351,33 @@ Deno.test('the saved prices are the last close\'s, once each trading day, and ar
   } finally { await w.close(); }
 });
 
+// Measured on `iex` on 2026-12-30: `trades` and `quotes` of AAPL and a name that does not exist are 200 with AAPL alone, and
+// that name's `trades` asked for alone are 200 and empty. The other requests here are played as for a stock with no price.
+for (const hours of BOTH) {
+  Deno.test(`${hours}: a name that is no stock has no price on any feed, and spoils no shared request`, async () => {
+    const x = supplier(hours), night = at('2027-01-07T06:06:00Z'), busy = NAMES.find((s) => x.w.added.kind(s) === 'busy')!;
+    x.w.listed = new Set(NAMES);
+    for (const t of [night, OPEN + 60 * MIN]) {
+      x.go(t);
+      for (const p of ['trades/latest?feed=iex', 'quotes/latest?feed=iex', 'quotes/latest?feed=overnight', `bars?timeframe=1Min&feed=sip&start=${iso(t - 15 * 60 * MIN)}&end=${iso(t - 20 * MIN)}`]) {
+        const key = p.split(/[/?]/)[0], many = await x.ask(`${p}&symbols=${busy},ZZZZQ`), alone = await x.ask(`${p}&symbols=ZZZZQ`), what = `${p} at ${iso(t)}`;
+        assertEquals([many.status, Object.keys(many.body[key])], [200, [busy]], what);
+        assertEquals([alone.status, alone.body[key]], [200, {}], what);
+      }
+      const snaps = await x.ask(`snapshots?symbols=${busy},ZZZZQ&feed=iex`);
+      assertEquals([snaps.status, Object.keys(snaps.body)], [200, [busy]]);
+      assertEquals([x.w.hasPrice('zzzzq', t), x.w.live('ZZZZQ', t), x.w.hasPrice(busy.toLowerCase(), t)], [false, false, true]);
+    }
+    const empty = await x.ask(`ZZZZQ/bars?timeframe=1Min&feed=sip&start=${iso(OPEN - 600 * MIN)}&end=${iso(OPEN - 598 * MIN)}`);
+    assertEquals([empty.status, empty.body], [200, { symbol: 'ZZZZQ', bars: null, next_page_token: null }]);
+  });
+}
+
+Deno.test('a played world prices the stocks it has, and no other name', () => {
+  const w = new World({ seed: 1, outDir: '' }).prices, now = clock.now();
+  assertEquals([SYMBOLS.every((s) => w.hasPrice(s, now)), w.hasPrice('ZZZZQ', now), w.hasPrice(`${SYMBOLS[0]}.X`, now)], [true, false, false]);
+});
+
 Deno.test('a slow supplier: the clock runs on while it answers, and the answer is of the moment it is given', async () => {
   const CLOSE = at('2027-01-08T01:00:00Z'), url = (s: string) => new URL(`https://data.alpaca.markets/v2/stocks/${s}/quotes/latest?feed=overnight`);
   let now = CLOSE - 2000;
