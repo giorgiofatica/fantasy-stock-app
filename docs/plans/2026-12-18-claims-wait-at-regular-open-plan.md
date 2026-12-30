@@ -5,8 +5,8 @@ Status: PLAN, **approved to build 2026-12-25. The server part is LIVE since Tue
 12-25; pushed and deployed by him on 12-29 from main `363c76f8`, the Orchestrator's
 account, section 13). **Not proven yet:** the first real opening with it is Wed
 2026-12-30, 6:30 AM Pacific. The app part is merged (pull request 806, `35c3bfa0`); no
-build with it is recorded here. The report by fill date is built and
-held on a local branch. **Section 13
+build with it is recorded here. The report by fill date is merged
+(pull request 818); its migration is not confirmed pushed. **Section 13
 is the as-built note: read it first.** Docs only. **Revision 10
 (2026-12-25, the Planner).** Base:
 `origin/main` @ `d5e525ed`. One design for the regular 9:30 opening and the evening opening
