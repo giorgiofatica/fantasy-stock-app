@@ -2845,6 +2845,13 @@ building anything, and don't reopen a rule without him.
       Planner's, set from the measuring runs, and are on no screen.
     - Nothing on a screen changes. For the build: `quoteDeepEnough` and its constant go,
       the one-sided test stays (the price spec, section 4). Not on main yet.
+      - Since (2026-12-30, about 8:25 AM Pacific): on main as pull request 820
+        (`fb408d4c`). Read there by the Planner: `_shared/price-state.ts` has no size
+        floor, and keeps the age test, the gap test and the test for a side with no
+        size. Its seven functions are not deployed yet (the Orchestrator's account),
+        so production still runs the code from before it, with a size floor. The
+        quote rule is reached only off the regular hours (the header of
+        `price-state.ts`), and the app is on the regular hours.
   - **With this the words and pictures for the added hours are all picked** (decision 3
     of the hours plan): the Claims report's day, the two Home week lines, "today" at
     night, a waiting stock, a price from quotes. Still his: the day of the switch.
