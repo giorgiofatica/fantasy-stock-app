@@ -1,9 +1,12 @@
 # Claims wait for a price, at both openings: implementation plan
 
-Status: PLAN, **approved to build 2026-12-25. The server part is BUILT AND MERGED, NOT
-LIVE** (pull requests 800, 801 and 802, all merged by Giorgio that evening; main
-`02faa5a0`; nothing is pushed or deployed, and the push and the three deploys are his,
-planned for Tue 2026-12-29, 1 to 5 PM Pacific). The app part is not built. **Section 13
+Status: PLAN, **approved to build 2026-12-25. The server part is LIVE since Tue
+2026-12-29, 10:08 PM Pacific** (pull requests 800, 801 and 802, merged by Giorgio on
+12-25; pushed and deployed by him on 12-29 from main `363c76f8`, the Orchestrator's
+account, section 13). **Not proven yet:** the first real opening with it is Wed
+2026-12-30, 6:30 AM Pacific. The app part is merged (pull request 806, `35c3bfa0`); no
+build with it is recorded here. The report by fill date is built and
+held on a local branch. **Section 13
 is the as-built note: read it first.** Docs only. **Revision 10
 (2026-12-25, the Planner).** Base:
 `origin/main` @ `d5e525ed`. One design for the regular 9:30 opening and the evening opening
@@ -158,7 +161,7 @@ Lead.
 | The app lists pending claims (`symbol, sell_symbol, run_date, claim_order`) and words "fills Mon 6:30 AM PT" from `run_date`'s opening | `apps/mobile/lib/claims/claimsApi.ts:26`; `lib/claims/claims.ts:117-168`; `lib/claims/copy.ts:31` |
 | The refusal a held trade shows: "Claims are being processed. Try again in a minute." | `lib/money/refusals.ts:72-75`; `lib/claims/copy.ts:49` |
 | The weekly order reset is called on EVERY scoring run, heals included, not only after the Friday close | `process-week-results/waiver-reset.ts:5-10`, `index.ts:571-573`, `:1304-1308`; `20261225000000:410-471` |
-| Outside the regular session a live price is the latest two-sided quote, `overnight` then `iex`: no older than 60 s, no wider than 1%, each side at least 100 shares. Otherwise the stock is `waiting` and a buy or sale is refused `no_live_price` | `price-state.ts:66-85`, `:409-424`, `:573-612`; `record-trade/live-price.ts:31-42` |
+| Outside the regular session a live price is the latest two-sided quote, `overnight` then `iex`: no older than 60 s, no wider than 1%, each side with a size above zero (a floor of 100 shares a side was built and then dropped by Giorgio on 2026-12-28, before it was ever in force: PRODUCT_RULES, Trading, "A night price needs a real offer on both sides"). Otherwise the stock is `waiting` and a buy or sale is refused `no_live_price` | `price-state.ts:66-85`, `:409-424`, `:573-612`; `record-trade/live-price.ts:31-42` |
 | `claims-run` asks only `iex`, in both steps. On a Sunday evening `iex` has nothing, so every claim would end `no_price` | `open-price.ts:128`; `:199-204` through `_shared/week-price.ts` |
 | All-exchange history (`sip`) is read 16 or 20 minutes late; the recent-data 403 is "not yet", never a failed read; many stocks' one-minute bars in one request | `price-state.ts:89`, `:440-444`; `_shared/week-edge-price.ts` (`EDGE_READ_DELAY_MS`, `isRecentDataRefusal`, `readEdgeBatch`) |
 | Under `extended` trading day D's window is D-1 9:00 PM to D 8:00 PM Eastern; a claim's `run_date` is its trading day | `docs/plans/2026-12-02-market-hours-switch-build-spec.md` section 1; `20261219000000:8-14` |
@@ -199,7 +202,7 @@ Two rules.
 - **Outside the trading day's regular session** (the evening opening, the night, 4:00 to
   9:30 AM, 4:00 to 8:00 PM): the live quote. The latest two-sided quote, `overnight` then
   `iex`, that passes `judgeQuote` (no older than 60 s, sides no more than 1% apart, each
-  side at least 100 shares), at its midpoint. No such quote: the claim waits. Never a
+  side with a size above zero; no size floor since 2026-12-28), at its midpoint. No such quote: the claim waits. Never a
   last trade, never a close. This is the rule a live buy has there.
 - **Inside the regular session: today's price.** Three sources, in order:
   1. the stock's latest `iex` trade, if it is stamped at or after the session's open;
@@ -987,7 +990,7 @@ Hermetic Deno (`claims-run/plan.test.ts`, `run.test.ts`, `open-price.test.ts`, n
     `a stock the cap left unread is not_read with its last read time, and its claim waits; it is never "no price"`;
     `unread for under 5 minutes: the pass is clean and the run a success`; `unread for 5 minutes: the pass is bad and the run failed`.
 13. Night: `a claim whose stocks both have a live quote fills at the midpoints`;
-    `a stale, wide, thin, one-sided or crossed quote waits`; `a last trade never fills a claim at night`.
+    `a stale, wide, one-sided or crossed quote waits` (it also listed `thin`, the size floor, dropped 2026-12-28); `a last trade never fills a claim at night`.
     Mutations to kill: dropping the 60 s limit; reading a waiting stock's last trade as its price.
 14. `price rule: equal to decidePriceRule at every instant of the fixture, both schedules`;
     `a claims_run_day reply without the regular session's instants fails the run and guesses no rule`.
@@ -1079,8 +1082,29 @@ same new columns, and splitting them leaves a stage nothing clears.
 under `extended` with claims at the evening opening; the two measuring lines of section
 11.
 
-**Giorgio's steps** (Tue to Thu only; after the 1:00 PM PT close and before 5:00 PM PT;
-never near an opening, the claims run, or the Friday close and Saturday heal):
+**Giorgio's steps** (Tue to Thu only, with the market closed under the schedule in
+force; never near an opening, the claims run, or the Friday close and Saturday heal.
+Under `regular` that is any time after the 1:00 PM PT close: no opening and no claims
+run comes before 6:30 AM PT the next trading day):
+
+- **Corrected 2026-12-29 (the Planner).** This line used to end "and before 5:00 PM
+  PT". The Planner wrote that limit on 2026-12-18 and gave no reason for it. Read
+  against main `363c76f8` and the cron list of the 2026-12-26 snapshot: under `regular`
+  nothing happens at 5:00 PM PT. No claims pass can start (the `claims_run` job posts
+  only when `claims_run_day()` says open, and it says `open: false` until the next
+  9:30 ET), no week-start, week-end or scoring job runs between the close and midnight
+  Pacific on a Tuesday to Thursday, and the every-minute jobs run as they do from 1 to
+  5 PM. 5:00 PM PT is 8:00 PM ET, an
+  edge of the trading day under `extended` only. The limit is dropped, not replaced.
+  The header of `20270103000000` still carries the old wording; an applied migration
+  is not rewritten.
+- **One clock trap, part 2 of the checks SQL**
+  (`docs/security/2027-01-03-claims-wait-checks.sql`). It makes its own "open all day"
+  calendar row for today's Eastern date (00:00 to 23:59) and later sets the close to
+  "one minute ago" as a time of day. Do not start it within two minutes of midnight
+  Eastern (8:58 to 9:02 PM PT): just before, the setup stops with SETUP FAIL; just
+  after, "one minute ago" is a time late on the day before, and it reports a false
+  `FAIL g:after-close`. Any other minute is the same. It rolls back either way.
 
 1. `supabase db push --dry-run` from `local/deploy` (EXPECT exactly `20270103000000`,
    `20270103000001`), then `supabase db push`. Run the checks SQL; refresh
@@ -1288,6 +1312,23 @@ items for the Design Lead. No new words.
     ordered by the real run date and then `served`. That may need no app change.
   - Under `regular` the result must be identical, proved by a test.
   - **Not in this build.** Needed only before the switch; its own small pull request.
+  - **Built since, and held** (2026-12-25, late evening; read by the Planner):
+    `feat/claims-report-day` @ `6e17b91e`, local,
+    `20270104000000_claims_report_fill_day.sql` with its checks file and a PGlite test.
+    It takes the route above: both functions keep their names, arguments and columns,
+    `run_date` in the first is the fill's Eastern date, the second filters on it and
+    orders by the real run date and then `served`. No app change. Reviewed (the
+    Orchestrator's account). **Held off main until after the 12-29 push, so that push
+    stays at two files**: its own header says that a push made while the two claims
+    migrations are still pending would apply all three.
+  - **One card per manager for a day, whatever the run** (a Design Lead reading, not a
+    pick by Giorgio; relayed by the Orchestrator). When one manager has fills on Monday
+    morning and on Monday evening, the report shows one card for that manager for that
+    day, with the first fill's priority and every Bought and Sold line. It follows his
+    2026-11-23 pick, one card per manager "in the order they were served". The app
+    already does this with no change (`lib/activity/activity.ts` `reportCards`, read by
+    the Planner on main: the place is "from the manager's FIRST fill of the day", and a
+    second fill joins the card).
   - Accepted by the Design Lead: under `extended` one Monday can hold Monday morning's
     late fills and Monday evening's run, so two managers can each read "Priority: 1st".
 
@@ -1397,7 +1438,8 @@ live price, and are read by `price-state.ts`, which this does not change.
 
 ## 13. As built (2026-12-25, main `02faa5a0`)
 
-**The server part is built and merged. Nothing is pushed or deployed.** Giorgio merged
+**The server part is built and merged.** (When this was written, nothing was pushed or
+deployed. Since Tue 2026-12-29 it is live: "Live since", further down.) Giorgio merged
 each pull request himself that evening: his typed lines in the Orchestrator's chat are
 "merged 800", "merged 801" and "merged 802" (read by the Planner in that chat's
 transcript).
@@ -1445,12 +1487,38 @@ sits; this is the list.
   `record-trade/commit.ts`, `gate.ts`, `preview-gate.ts`. A later change to any of them
   puts `claims-run` in that change's deploy set.
 
-**Not built: the app (section 8's pull request 4).** `symbol` kept for `no_live_price`;
-the "Fills" row and the "Claimed" line that stop naming a time that has passed; the
-words for `claim_locked` on a trade. Until a build carries them, a phone answers both new
-refusals with "That trade didn't go through." (section 4), and a waiting claim's "Fills"
-row keeps its opening time after that time has passed. The Orchestrator's account: these
-come with the next TestFlight build.
+**The app (section 8's pull request 4): built since, not merged.** When this section
+was first written it was not built. Since 2026-12-25, late evening: pull request 806,
+`feat/claims-wait-app` @ `b7aa67c8`, open, every check green (read by the Planner on
+GitHub), waiting for Giorgio to merge. It is in no build yet; the Orchestrator's account
+is that it ships with the next TestFlight build. Until a build carries it, a phone
+answers both new refusals with "That trade didn't go through." (section 4), and a waiting
+claim's "Fills" row keeps its opening time after that time has passed.
+
+- **Built as section 11 says** (read by the Planner in the branch's diff against main
+  `9bb689a2`; the tests were not read and nothing was run):
+  - `lib/money/recordTradeOutcome.ts` keeps `symbol` for `no_live_price` as well as
+    `no_price`.
+  - `lib/claims/claims.ts` `fillLabel` now takes the server's clock: the opening time
+    before the claim's window opens; "by Mon 6:30 AM PT" from there to the day's regular
+    open, which only the longer hours can reach; no time from the regular open on.
+    `claimedLine` follows it, so "Claimed" stands alone once the time has passed.
+  - `lib/claims/copy.ts` `claimsLocked` is "Claims are being processed." alone.
+    `lib/money/refusals.ts` shows it for `claim_locked` on a trade with no Try again;
+    `lib/claims/refusals.ts` shows it for a cancel or a reorder the lock refuses.
+  - The app's read of `claims` is unchanged: four columns, never `wait_reason`.
+- **Added beyond this plan, because a claim can now wait all day** (the Orchestrator's
+  addition; the Design Lead passed the pictures; not put to Giorgio, and it changes no
+  words). New `lib/claims/claimWatch.ts`:
+  - While a claim is past its opening and the Stocks tab is in front, the app reads the
+    claims and the waiver order again once a minute, and once on return from the
+    background. No timer runs when no claim is past its opening or the app is not in
+    front.
+  - When a read no longer holds a claim the list did, the claim filled or ended on the
+    server, and what the manager holds is read again as after a trade.
+  - With no read at all, the screen is drawn again at a pending claim's opening and at
+    its day's regular open, because its words and its lock change at those moments.
+  - A re-read of the waiver order that fails keeps the order that is showing.
 
 **Not tested** (the Orchestrator's account, given to Giorgio with pull request 802).
 
@@ -1462,8 +1530,22 @@ come with the next TestFlight build.
   from its documentation. Section 11's two measuring lines and the supplier checks that
   wait on Giorgio's own runs are still open.
 
-**Going live is Giorgio's, in this order** (planned Tue 2026-12-29, after the 1:00 PM
-Pacific close and before 5:00 PM; section 8 has the commands and the checks):
+**Live since Tue 2026-12-29, 10:08 PM Pacific** (the Orchestrator's account; the
+Planner ran nothing and saw no output). Giorgio ran all ten of the Orchestrator's steps
+that evening from `local/deploy` at main `363c76f8`: both migrations pushed; the checks
+SQL part 1 `"pass": true` and part 2 PASS, rolled back; the snapshot re-captured,
+showing only the intended changes; `record-trade`, `draft-order-notify`, `claims-run`
+and `snapshot-week-end` (pull request 808) deployed in that order, each byte-equal to
+main. Before `claims-run`, the price check the Planner had read (`check.ts` sha256
+`04d3aec0...b6e0cf44`, `run.sh` `7194b01c...bbab51a`) ended ALL FINE on a saved key
+pair; in its real opening read, IX had no bar in the first minute of 12-29.
+
+- **Not proven yet.** No real opening has run on it. The first is Wed 2026-12-30,
+  6:30 AM Pacific; the Orchestrator reads its data with Giorgio later that morning.
+- It ran in the evening, not in the 1 to 5 PM window first planned. The Planner ruled
+  that evening that the 5:00 PM limit had no reason under `regular` (section 8).
+
+**The order it went live in** (Giorgio's; section 8 has the commands and the checks):
 
 1. The database: `db push`, the checks SQL, the snapshot.
 2. `record-trade`, then `draft-order-notify`.

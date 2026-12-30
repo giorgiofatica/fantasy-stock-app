@@ -104,6 +104,75 @@ building anything, and don't reopen a rule without him.
       The prices on the rows still move live all day; only the order waits.
 - **Giorgio's copy stays verbatim.** Propose changes; don't rewrite his words. A factual
   error goes to him as a decision.
+- **Copy summary, 2026-12-28: five things and three spoken words approved** (about
+  10:53 AM PT; typed in the Orchestrator's chat; relayed to the Planner and checked against
+  that chat's transcript): "yes, keep them all as they are"
+  - He was asked "Are you good with them, or is there a number you'd change?" under a table
+    of when each shows and what it says, word for word. These are now his, no longer his to
+    strike:
+    1. You try to change a claim while claims are running: "Claims are being processed."
+       alone (under Trading; the full line with "Try again in a minute." stays for the ten
+       minutes after the open).
+    2. The notification when you win a claim that filled after the open: "AMGN is yours" /
+       "$187.20 · paid by selling DIS", his approved words without "at the open". Paid from
+       cash, only the price.
+    3. Activity or the Claims report cannot load: "Your league's activity didn't load." or
+       "The claims report didn't load."
+    4. No claims have run yet in the league: "No claims report yet."
+    5. A stock still waiting for its Monday starting price: a dash, no words. He was shown
+       "Just a dash, no words"; the two screens, Matchup and Home, were not named to him.
+  - Heard by VoiceOver only, in the same message: the two standard crests read "Rookie,
+    White" and "Rookie, Navy", and a crest not yet earned says "Locked".
+  - The Orchestrator recommended keeping all of them, and said line 5 follows his "too many
+    words". Lines 3 and 4 are in the app's copy file as shown
+    (`apps/mobile/lib/claims/copy.ts`, read on main).
+  - **It covers what was listed and nothing else.** Not asked, so not approved by this:
+    "Waiting on 3 managers" and the bought-out notification (neither is built), and the
+    walkthrough lines about the open and the close, which have to change with the hours
+    switch. Any other entry here that still says "owed in the next copy summary" was not in
+    this list and stands as written.
+  - **Five more, three minutes later** (about 10:56 AM PT, the same chat, checked the same
+    way): "yes, keep all five as they are". The Planner had told the Orchestrator that four
+    entries here were still marked owed and had not been in its table; the Orchestrator
+    showed him those and one more, word for word, and asked "Are you good with these five,
+    or is there one you'd change?". Now his:
+    1. The first filter on Stocks: "All".
+    2. You make a claim and the stock you picked to sell will not raise enough: "Selling
+       {drop} won't cover {symbol}." (shown as "Selling DIS won't cover AMGN.").
+    3. The app cannot read the week's dates: Matchup's intro says only "Best performance
+       wins.", and Home leaves out "Scoring starts ...".
+    4. Sunday evening on the longer hours: Home shows only "+$8.40 since the close", with
+       no "today" figure.
+    5. VoiceOver on a pending claim: "Move up" and "Move down".
+  - **Still owed after both answers** (as it stood that morning): the walkthrough cards
+    on Stocks and Portfolio, word by word (under Onboarding), the two "Last trade" forms
+    for an earlier day (under Trading), and the two lines that are not built ("Waiting on
+    3 managers", the bought-out notification).
+  - **The last ten, the same afternoon** (2026-12-28, about 12:34 PM PT; typed in the
+    Orchestrator's chat on one tall picture, `walk-words-lines.png`, ten lines numbered 1
+    to 10, each above its own card or sheet, after he had picked B for the claims card;
+    relayed to the Planner and checked against that chat's transcript): "yes, keep all
+    ten as they are." (The same message went on to ask about another matter, the test
+    code; that part is not about wording.) The ten, as numbered on the picture:
+    1. "While the market's open, tap + to buy." (Stocks, page 1, everyone.)
+    2. "Not enough budget? Drop a stock to free its cash." (Stocks, page 3, Budget cap.)
+    3. "No free slot it fits? Drop a stock from one it fits." (Stocks, page 3, Price
+       tiers.)
+    4. "Every slot full? Drop a stock. Its whole sale goes into the new one." (Stocks,
+       page 3, Equal stakes.)
+    5. "Some slots also take only one category." (Stocks, page 4, Price tiers leagues
+       with category slots.)
+    6. "A sale puts its cash back in your budget." (Portfolio, page 1, Budget cap.)
+    7. "A sale frees its slot for another stock in that range." (Portfolio, page 1,
+       Price tiers.)
+    8. "Sell any time the market's open." (Portfolio, page 2, everyone.)
+    9. "Last trade Fri 12:58 PM PT" (a stock's sheet on the longer hours, when its last
+       trade was in the past six days).
+    10. "Last trade Mon, Nov 30" (the same, when its last trade was a week ago or more).
+  - **With that, every built line that was owed to him is approved.** The nine walkthrough
+    lines are his word for word: eight as built, and the claims card as B (under
+    Onboarding). Still not shown, because neither is built: "Waiting on 3 managers" and
+    the bought-out notification. They are shown to him when they are built.
 - **Generic scoring copy:** rules, marketing and onboarding say "best performance wins",
   never "best return" or "biggest dollar gain", because capital varies by stake mode.
   - **Exception: a definition popup names what decides the winner** (2026-11-11). The "i"
@@ -698,6 +767,30 @@ building anything, and don't reopen a rule without him.
     elsewhere. Fuller market coverage is part of the price-supplier decision. A stock that
     has stopped trading for good (delisted) is a separate case that this rule makes
     necessary to design: its last price cannot be used for ever.
+  - **A stock held on Monday, sold in the week, with no trade on Friday: its league's week
+    closes a few minutes after the others, and that is accepted** (the Planner's reading,
+    2026-12-26; raised by the Orchestrator as STATUS item 88, with the recommendation to
+    accept; not his words, and not put to him: no ruling of his changes and the result is
+    right). Read by the Planner on main `98726e05`.
+    - What happens. The week's close wants a closing price for every stock a manager held
+      on Monday, sold since or not, and writes nothing for the league until it has them all
+      (`snapshot-week-end/close.ts`, `buildCloseWork`). Friday's first two tries, at 21:05Z
+      and 21:10Z, find no price for a stock with no trade that day. The third, at 21:15Z,
+      takes that stock's most recent real close from the same week
+      (`weekEndPriceRequest`). A quiet stock still held on Friday waits the same way.
+    - The result is right. A stock sold in full is scored from its sale price
+      (`process-week-results/user-score.ts`), so the closing price put on its row moves no
+      figure.
+    - Why the sold stock is not simply left out. The scorer counts a manager as closed only
+      when every one of their rows has a closing price (`userWeekEndPricesComplete`). Left
+      out of the close alone, that manager would not be scored at all. Both would have to
+      change, inside the rule that never closes a week in part, to save ten minutes.
+    - What it costs. That league is scored at a later run the same evening: the 21:15Z run
+      if the close lands first, else 22:00Z (from the job times; not seen in a run). Never
+      a week late, and no screen promises a time (rubric W3).
+    - On the longer hours a week's closing price is the stock's last trade of the week
+      (price spec, section 7), so this is a case of today's hours. Not read in the code
+      for the longer hours.
   - **A missing number never shows as zero** (2026-11-18, on build 1.3.0 (17); typed in the
     Planner's chat). On his phone, the card for NVTS in the league test_081126 read "Week
     gain $0.00 / 0.00%" while the same card showed the stock down 4.21% that day. His words:
@@ -776,8 +869,11 @@ building anything, and don't reopen a rule without him.
           league's trades. Main already has the same difference for a partly sold stock
           with no live price. Both are rare. A server field would close them; it is not
           planned before `price_ready`.
-        - Open, for the next copy summary: whether a stock waiting for its starting price
-          should carry any words at all, on Matchup or on Home, and which.
+        - **Closed 2026-12-28: no words.** The question was whether a stock waiting for
+          its starting price should carry any words at all, on Matchup or on Home, and
+          which. He was shown "Just a dash, no words" in the copy summary and answered
+          "yes, keep them all as they are" (Direction). The two screens were not named to
+          him; the dash with no words is the same on both.
     - **A notice at the top of Matchup while a price is missing** (2026-11-19; his idea,
       then A/B mockups for the wording and the colour, in the Planner's chat). His words:
       "maybe what we do is we put a small info/warning banner at the top of the matchup page
@@ -2475,6 +2571,35 @@ building anything, and don't reopen a rule without him.
     - How the rule is kept, and it is the Planner's design: scoring has no setting of its
       own. The week's start and end are taken from the same window the trade gate reads, so
       the two cannot be set apart; a test fails if they ever differ.
+  - **A week is scored on the hours it was traded on, and the switch waits for every
+    finished week to be scored** (the Planner's reading, 2026-12-26, agreed by the
+    Orchestrator; not his words, and not put to him). It follows from "the scoring window
+    and the trading window are the same window, always", above. A week traded on today's
+    hours ends at Friday 4:00 PM, whenever it is saved or scored: a price from 7:59 PM
+    would score four hours in which nobody could trade.
+    - What the app does, read by the Planner on main `98726e05`. Once a week has saved
+      rows, its window is stored with its games. If the hours in force then give another
+      window, the week-start and week-end jobs write nothing for that week and say a
+      person must decide (`_shared/week-select.ts`, `storedWindowStale`). So a week caught
+      unsaved by the switch is never scored on the wrong hours. It stays unscored.
+    - So the switch's checklist has one more line: no finished week is unscored, checked
+      by a query before the statement (added by the Orchestrator, by its account). If one
+      is, the switch waits for it.
+    - If it happens anyway, putting the hours back lets the ordinary jobs close and score
+      that week. Put back before Sunday 14:35Z, it is closed by that morning's repair run
+      and scored at 15:00Z the same Sunday, and the switch can be made again that evening
+      (the two weekend jobs of `20270101000000_week_end_second_chances.sql`). Put back
+      later, it waits for Monday's repair run and Friday's scoring. From the migration's
+      text, not seen in a run; the simulator's switch play is to show it
+      (`plans/2026-12-26-simulated-season-on-the-23-hour-hours-scope.md`).
+    - **Accepted, not fixed:** a week with no saved row at all and no scored game (every
+      holding bought in the week, or a week whose start never ran) is moved to the new
+      hours and closed on them (`snapshot-week-end/index.ts`). By the reading above that
+      is the wrong close. It needs the switch to land on an unscored week, which the
+      checklist line prevents.
+    - A week whose closing prices were saved before the switch and which is scored after
+      it is expected to score as usual, from those prices. Not traced in the code; the
+      simulator plays it.
   - **Prices in the added hours: start on what we have (A)** (2026-12-03; typed in the
     Planner's chat: "A"). He was shown what three read-only measuring runs found on the
     present supplier's free plan (run by him on 2026-12-02 and 03, just after the close,
@@ -2603,8 +2728,8 @@ building anything, and don't reopen a rule without him.
       morning, and "Season starts Sun 6:00 PM PT" already sits above that card.
     - Not on the board, because they stay true: the lines that name only Friday's close.
     - **Two cuts, when the week's times cannot be read from the server** (2026-12-07;
-      the Orchestrator's, for the build; NOT yet shown to him and not approved: they go
-      in the next copy summary for him to strike). The line that carries the week's
+      the Orchestrator's, for the build; **approved by him 2026-12-28** in the copy
+      summary, "yes, keep all five as they are", Direction). The line that carries the week's
       times, where it is used as a walkthrough's first page (Matchup), reads "Best
       performance wins." alone. The week card's "Scoring starts ..." line is not drawn.
       Neither ever prints a typed or made-up day or time. Cuts of approved lines, no new
@@ -2630,7 +2755,8 @@ building anything, and don't reopen a rule without him.
       its date, picked by date. The board drew Home; a stock's own "today" follows the
       same rule.
     - **Sunday evening on the longer hours** (the Design Lead's ruling at the part 2
-      gate, 2026-12-09; not a pick of his, owed to him in the next copy summary). After
+      gate, 2026-12-09; **approved by him 2026-12-28** in the copy summary, "yes, keep all
+      five as they are", Direction). After
       trading opens (6:00 PM Pacific) Home shows "+$8.40 since the close" alone, counted
       from Friday's close, with no "today" figure: Friday's change is not "today" on a
       Sunday. Before the window opens on Saturday and Sunday, no figures. Without this a
@@ -2671,8 +2797,9 @@ building anything, and don't reopen a rule without him.
     - For the build: the server sends "waiting" as a state of its own, with the last
       trade's price and time; no threshold is shown on screen.
     - **When the last trade was on an earlier day** (the Design Lead's ruling at the
-      part 2 gate, 2026-12-09; not a pick of his, owed to him in the next copy
-      summary). "Last trade 12:58 PM PT" on a Sunday evening would read as today when
+      part 2 gate, 2026-12-09; not a pick of his then; approved 2026-12-28 as lines 9
+      and 10 of `walk-words-lines.png`: "yes, keep all ten as they are.", see Direction).
+      "Last trade 12:58 PM PT" on a Sunday evening would read as today when
       the trade was Friday's, against his rule that an older price is marked where it
       is read. So: a trade today reads as approved; within 6 days, "Last trade Fri 12:58
       PM PT" (the app's own day-and-time form, as in "fills Mon 6:30 AM PT"); older,
@@ -2690,6 +2817,34 @@ building anything, and don't reopen a rule without him.
     - Not decided, and not on any screen: how close together and how fresh the two
       quotes must be to count as a live price. The Planner proposes them in the price
       spec after the 4:00 to 9:30 AM Eastern measuring run.
+  - **A night price needs a real offer on both sides, fresh and close together; no
+    minimum size** (2026-12-28, about 6:39 PM PT; typed in the Orchestrator's chat;
+    relayed to the Planner and checked against that chat's transcript). Asked "Do you want
+    me to drop the $1,000 check and accept that small risk?", his words: "yes, drop the
+    $1,000 check".
+    - What led to it, his words nine minutes before: "why do we need to check to see if
+      people are buying and selling ford or any other stock? this is all simulated and not
+      real money". And before that: "i worry about placing a minimum of 1000 in case
+      someone could sell less than that." (The check never looked at a manager's trade,
+      only at the market's quote; he was told so.)
+    - **The risk he accepted,** as it was put to him just above the question (the
+      Orchestrator's words): "on a rarely traded stock at night, someone with a real
+      brokerage account could set our price by offering to buy and sell a single share."
+      It is finding F2 of the security review of the first build (2026-12-18). It is now
+      a known, accepted risk and is not raised again as an open finding.
+    - **What stays,** told to him with the question: a real offer on both sides (each
+      with a size above zero), less than a minute old, and close together in price (no
+      more than 1% apart). He was told these two keep the game fair even with made-up
+      money: a manager must not buy at the price from before the news, and a price the
+      two sides do not agree on is not known.
+    - **What goes:** any minimum size on a quote. It was 100 shares as a guess
+      (2026-12-18), then $1,000 on each side by the Planner's ruling at about 6:14 PM PT
+      the same evening, after his run showed 100 shares would have made AAPL, TSLA, AMZN
+      and AMD wait all night. He read that ruling and dropped the check 25 minutes later.
+    - Not covered by his words: the two numbers that stay (one minute, 1%). They are the
+      Planner's, set from the measuring runs, and are on no screen.
+    - Nothing on a screen changes. For the build: `quoteDeepEnough` and its constant go,
+      the one-sided test stays (the price spec, section 4). Not on main yet.
   - **With this the words and pictures for the added hours are all picked** (decision 3
     of the hours plan): the Claims report's day, the two Home week lines, "today" at
     night, a waiting stock, a price from quotes. Still his: the day of the switch.
@@ -2916,8 +3071,8 @@ building anything, and don't reopen a rule without him.
       in a league whose slots are tied to a category.)*
     - Copy: **"All"** is new and was marked as the one new word on the board and in the
       question put to him ("is 'All' approved?"). His answer named only the letters; it is
-      treated as approved with the pick, as board copy has been before, and goes in the next
-      copy summary for him to strike if he disagrees.
+      treated as approved with the pick, as board copy has been before. **Approved in words
+      2026-12-28** in the copy summary ("yes, keep all five as they are", Direction).
     - Told to him with the board, and not objected to: the star (the watchlist) and the
       brown after-hours plus (a claim) belong to the October watchlist and claims plan and
       are not built; in the first version the plus after hours opens the stock's sheet, which
@@ -3400,6 +3555,19 @@ building anything, and don't reopen a rule without him.
         - The app's side is not built: what a waiting claim shows, and the words for a
           trade its lock refuses. Until then every rule above is in the server only, and
           no manager can meet any of it before the deploys.
+          - Since (2026-12-25, late evening): built, as pull request 806, open with its
+            checks green and waiting for his merge. It is in no build yet. See "The
+            app's part, as built", below. Claims are still not live.
+        - Since (2026-12-29, 10:08 PM Pacific): the server part is live. He pushed the
+          two migrations and deployed `record-trade`, `draft-order-notify`,
+          `claims-run` and `snapshot-week-end` that evening, in that order, from main
+          `363c76f8` (the Orchestrator's account: every check passed and each function
+          is byte-equal to main; the Planner ran nothing). Pull request 806 is merged.
+          Not proven yet: the first real opening with it is Wed 2026-12-30, 6:30 AM
+          Pacific. It ran in the evening, not between 1 and 5 PM: the "before 5 PM"
+          limit was the Planner's own wording of 2026-12-18 with no reason behind it
+          under the regular hours, and the Planner dropped it that evening (the claims
+          plan, section 8). Not a ruling of his.
         - Not yet tested: a whole simulated season with a claim that waits, and real
           replies from the price supplier.
       - A go to build, not a go to ship. Every merge, `db push` and deploy is his. It is
@@ -3415,6 +3583,9 @@ building anything, and don't reopen a rule without him.
         selling KO". The title stays "IX is yours". "at the open" is said only when the
         fill is recorded as made at the open; anything else, a missing mark included,
         gets the shorter line.
+        - **Approved 2026-12-28** in the copy summary ("yes, keep them all as they are",
+          Direction), shown as "AMGN is yours" / "$187.20 · paid by selling DIS", and paid
+          from cash, only the price.
         - For the build: on the longer hours a first run that happens 10 minutes or more
           after the opening fills at that minute's price, so it is recorded as late and
           its push does not say "at the open". On the regular hours the first run always
@@ -3446,6 +3617,29 @@ building anything, and don't reopen a rule without him.
         - Accepted by the Design Lead: on the longer hours one Monday can hold Monday
           morning's late fills and Monday evening's run, so two managers can each read
           "Priority: 1st". Each is true for its own run.
+        - **A Design Lead reading, not his pick** (relayed by the Orchestrator,
+          2026-12-25, late evening): when one manager has fills on Monday morning and on
+          Monday evening, the report shows one card for that manager for that day, with
+          the first fill's priority and every Bought and Sold line. It follows his
+          2026-11-23 pick, one card per manager "in the order they were served". The
+          app's report already builds its cards this way; nothing in the app changes.
+        - The server change is built and held (the Planner read it): a local branch,
+          `feat/claims-report-day`, one migration. It stays off main until after the
+          2026-12-29 push, so that push carries only the two claims migrations.
+      - **The app's part, as built** (2026-12-25, late evening; pull request 806, read
+        by the Planner; open, not merged, in no build). The claim's "Fills" row, the
+        "Claimed" line on Top movers and Watching, and the short line for a sale, a
+        cancel or a reorder the lock refuses are built as this section words them. The
+        app still does not read why a claim waits. No new words.
+        - **Added by the Orchestrator, not put to him:** while a claim is past its
+          opening and the Stocks tab is in front, the app reads the claims and the
+          waiver order again once a minute, and once when the app comes back from the
+          background. When that read shows a claim has filled or ended, what the manager
+          holds is read again as after a trade. The reason given: a claim can now wait
+          all day, and nothing tells the phone when it fills. The Design Lead passed the
+          pictures.
+        - "Claims are being processed." alone: **approved 2026-12-28** in the copy
+          summary ("yes, keep them all as they are", Direction).
       - **Selling the stock that pays for your own waiting claim** (the same evening,
         about 5:37 PM Pacific; the Design Lead's message to the Orchestrator, read by the
         Planner in the Orchestrator's transcript; raised by the Planner). It is refused
@@ -3457,8 +3651,9 @@ building anything, and don't reopen a rule without him.
           minute" would be untrue. The first sentence stays true.
         - The full line, with Try again, stays for the league-wide ten minutes, which
           answer first.
-        - A cut of a line he approved, not a new line. The Design Lead's reading, not his
-          pick. **Owed to him in the next copy summary.**
+        - A cut of a line he approved, not a new line. It was the Design Lead's reading;
+          **he approved it 2026-12-28** in the copy summary ("yes, keep them all as they
+          are", Direction), shown as: you try to change a claim while claims are running.
         - Until the app change ships, a phone says "That trade didn't go through." there
           (the Design Lead's reading of build 18's code; not run).
       - The Design Lead's board `#call-claims-late` (2026-12-18) is archived. He never
@@ -3692,8 +3887,9 @@ building anything, and don't reopen a rule without him.
     - **A:** a grip at the right of each pending claim; drag it, or press and hold the row.
       B (up and down buttons) was not picked. "Move up" and "Move down" are what VoiceOver
       reads for A and are never on screen; the board marked them as new words and his
-      answer named only the letter, so they are treated as approved with the pick and go
-      in the next copy summary for him to strike.
+      answer named only the letter, so they were treated as approved with the pick.
+      **Approved in words 2026-12-28** in the copy summary ("yes, keep all five as they
+      are", Direction).
     - **No notification, no message.** The board asked only about the void claim (1, none;
       2, one like the others). His answer is wider than 1: it covers every claim that did
       not go through, whether it lost to another manager, could not be completed, or was
@@ -3861,8 +4057,9 @@ building anything, and don't reopen a rule without him.
         falls short) was not picked. When no stock covers it: "Selling any one stock won't
         cover {symbol}." If the server still refuses the drop picked, at review, which a
         price that moved on the phone can cause: "Selling {drop} won't cover {symbol}.",
-        the line the board showed for A, kept as B's fallback; it goes in the next copy
-        summary for him to strike in that use. A stock with no price in the app is still
+        the line the board showed for A, kept as B's fallback; **approved in that use
+        2026-12-28** in the copy summary ("yes, keep all five as they are", Direction). A
+        stock with no price in the app is still
         offered; the server decides.
       - **"Remaining budget" (A)** (`#call-budget-noun`), not "remaining balance". In
         every place "your budget left" was: "{symbol} costs more than your remaining
@@ -4550,8 +4747,9 @@ Research: [`design/reviews/onboarding-best-practices-2026-10-14.md`](design/revi
       week line, and the out-of-time line. The two old tips move into the walkthroughs
       and stop showing as lines on the screen.
     - **New lines, on the boards he approved.** He approved how they look and did not
-      go through the words one by one, so they are built and go in the next copy summary
-      for him to strike. Stocks, six: "While the market's open, tap + to buy."; "After
+      go through the words one by one, so they were built and went in a copy summary
+      for him to strike. That is done: on 2026-12-28 he picked B for the claims line and
+      kept the other eight as written (both below). As first built, Stocks, six: "While the market's open, tap + to buy."; "After
       the close, + makes a claim. Claims fill at the next open, in waiver order."; "Not
       enough budget? Drop a stock to free its cash."; "No free slot it fits? Drop a stock
       from one it fits."; "Every slot full? Drop a stock. Its whole sale goes into the new
@@ -4560,7 +4758,40 @@ Research: [`design/reviews/onboarding-best-practices-2026-10-14.md`](design/revi
       range."; "Sell any time the market's open."
     - The two Stocks lines about the market being open and closed depend on what he said
       next about trading hours (Trading, below), and wait for that answer before they
-      are treated as final.
+      are treated as final. Final since 2026-12-28: the first is kept as written, the
+      second is B.
+    - **Stocks page 2 says "While the market's closed" (B)** (2026-12-28, about 11:07 AM
+      PT; typed in the Orchestrator's chat on the Design Lead's board `#call-walk-words`,
+      `design/lean-last-1212` at `006504d1`, two whole phones side by side in Light and in
+      Dark, sent as `walk-words-light.png` and `walk-words-dark.png`; relayed to the
+      Planner and checked against that chat's transcript): "B"
+      - **B:** "While the market's closed, + makes a claim. Claims fill when it opens, in
+        waiver order." It replaces "After the close, + makes a claim. Claims fill at the
+        next open, in waiver order." (A, as built, not picked). Both lines were written
+        out in the question as well as drawn. The picture does not change.
+      - Why it was asked: on the longer hours + still buys for four hours after the stock
+        market's afternoon close, so "After the close" reads wrong to a new manager. B is
+        right on both sets of hours, which one build has to serve. Neither line was false:
+        no walkthrough line names a clock time.
+      - The Planner drafted B (`plans/2026-12-28-walkthrough-words-on-the-longer-hours.md`);
+        the Design Lead and the Orchestrator recommended it. Measured on the board by the
+        Design Lead, drawings and not the app: B breaks between its two sentences, and at
+        XXXL and the largest size A leaves "order." alone on its last line where B ends on
+        "waiver order."
+      - For the build: one string, `NEW_LINES.claim` in
+        `apps/mobile/lib/game/walkthroughs.ts`, and the tests that pin it. It goes in the
+        app build that is out before the hours switch. Built on the Orchestrator's local
+        branch `feat/walkthrough-closed-words` (the string reads as B there; seen by the
+        Planner at `42e0a57a`), held until after Tuesday 2026-12-29. Not on main, and in
+        no build yet: main still carries A.
+      - Not decided by this pick: the other eight new lines, asked next (below).
+    - **The other eight lines stay as written** (2026-12-28, about 12:34 PM PT; typed in
+      the Orchestrator's chat on `walk-words-lines.png`, one tall picture from the Design
+      Lead's board, lines 1 to 8 each above its own card; relayed to the Planner and
+      checked against that chat's transcript): "yes, keep all ten as they are." Lines 9
+      and 10 of that picture are the two "Last trade" forms (Trading). The eight are
+      written out, with their numbers, under Direction. No build follows: these are the
+      strings on main.
     - **The claim picture has no numbers** (the same day, typed in the Orchestrator's
       chat on the Stocks walkthrough's second page and relayed: "remove numbers"). The
       picture numbered the claims 1 and 2 in the order they fill. The numbers are gone;
@@ -4995,8 +5226,9 @@ Research: [`design/reviews/onboarding-best-practices-2026-10-14.md`](design/revi
         - Shown with the approval, and not objected to: "Everyone starts on White." It was
           in the Orchestrator's message with the board, two before his answer. His words do
           not name it, so it is not separately ruled.
-        - Not shown to him: the grey frames, and what VoiceOver says ("Rookie, White" and
-          "Rookie, Navy", new spoken words, owed in the next copy summary).
+        - Not shown to him: the grey frames. What VoiceOver says, "Rookie, White" and
+          "Rookie, Navy", was new spoken words and is **approved 2026-12-28** in the copy
+          summary (Direction).
       - **Navy's edge is brighter in Dark** (a minute later, the same chat, on the board
         `#call-crest-edge`; sent as two pictures in Dark, a close-up and Home, the crest as
         he had seen it beside one with a brighter edge). Asked "Which one do you want:
@@ -5226,7 +5458,7 @@ Research: [`design/reviews/onboarding-best-practices-2026-10-14.md`](design/revi
       - The worn crest is marked with the system "selected" trait, so VoiceOver says
         "selected" in the phone's own words; the app adds no word of its own.
       - A locked tile carries the value "Locked". This is the one new word, and it is
-        heard, never seen.
+        heard, never seen. **Approved 2026-12-28** in the copy summary (Direction).
       - The dimmed area behind the reveal uses "Close", the label the app already uses to
         close a sheet.
     - **Each member has their own code and link (A)** (the same day, the same chat; on a
