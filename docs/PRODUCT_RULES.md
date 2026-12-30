@@ -2585,6 +2585,28 @@ building anything, and don't reopen a rule without him.
     - So the switch's checklist has one more line: no finished week is unscored, checked
       by a query before the statement (added by the Orchestrator, by its account). If one
       is, the switch waits for it.
+      - Since (2026-12-30, about 11 AM Pacific): that query is on main as pull request
+        821 (`bb5bc483`), `docs/security/hours-switch-ready-check.sql`. Read there by the
+        Planner: one `WITH ... SELECT` that writes nothing and answers one cell, with
+        `ok_to_switch` and a `stop` list. Besides a week that is not finished with, it
+        stops when the hours in force are not the regular ones, when the longer hours
+        are not marked `price_ready`, when the market is open under either set of hours,
+        when the next opening is less than 60 minutes away or not known, when the calendar does not
+        cover the next 8 days, and when a claim is still being processed. A game with
+        one side scored counts as not finished. He has been asked to run it once as
+        practice and has not sent a result yet (the Orchestrator's account).
+      - Since (Wed 2026-12-30, 11:07 AM Pacific): he ran it once as practice, in
+        production, and it said stop, as it should at that hour (the cell he pasted,
+        by the Orchestrator's account; not seen by the Planner). `ok_to_switch` false,
+        the hours in force regular. Three reasons and no others: the longer hours are
+        not marked `price_ready`, the market is open, and a week is not finished with.
+        Three weeks were named, in three leagues, each "still being played"; none
+        needed a person. No claim was unfinished.
+        - All three weeks end Thursday 2026-12-31 at 1:00 PM Pacific. So production
+          treats Friday 2027-01-01 as a holiday and closes that week on Thursday, which
+          the Planner had read in the code and not seen in production.
+        - What this shows: the check says stop on real data. It has not yet said yes in
+          production.
     - If it happens anyway, putting the hours back lets the ordinary jobs close and score
       that week. Put back before Sunday 14:35Z, it is closed by that morning's repair run
       and scored at 15:00Z the same Sunday, and the switch can be made again that evening
@@ -2845,6 +2867,25 @@ building anything, and don't reopen a rule without him.
       Planner's, set from the measuring runs, and are on no screen.
     - Nothing on a screen changes. For the build: `quoteDeepEnough` and its constant go,
       the one-sided test stays (the price spec, section 4). Not on main yet.
+      - Since (2026-12-30, about 8:25 AM Pacific): on main as pull request 820
+        (`fb408d4c`). Read there by the Planner: `_shared/price-state.ts` has no size
+        floor, and keeps the age test, the gap test and the test for a side with no
+        size. Its seven functions are not deployed yet (the Orchestrator's account),
+        so production still runs the code from before it, with a size floor. The
+        quote rule is reached only off the regular hours (the header of
+        `price-state.ts`), and the app is on the regular hours.
+      - Since (2026-12-30, 1:43 PM Pacific, 21:43 UTC): deployed. He deployed all
+        seven functions from main `a69374af`: `claims-run` (version 6),
+        `draft-autopick-sweep` (20), `draft-control` (21), `quote` (74),
+        `record-trade` (29), `ticker-quotes` (38) and `validate-and-record-pick`
+        (28). The Orchestrator compared every live file with main and found none
+        different; the only files of main not in a live bundle are `claims-run`'s two
+        test helpers (its account, not checked by the Planner). Read by the Planner:
+        nothing under `supabase/functions` differs between `a69374af` and main after
+        pull request 823 (`98c4aebc`). This shows the live code equals main, so
+        production no longer has a size floor. It does not show the rule at work: no
+        night price has been read by the live code, because the app is still on the
+        regular hours, where the quote rule is not reached.
   - **With this the words and pictures for the added hours are all picked** (decision 3
     of the hours plan): the Claims report's day, the two Home week lines, "today" at
     night, a waiting stock, a price from quotes. Still his: the day of the switch.
@@ -3563,8 +3604,9 @@ building anything, and don't reopen a rule without him.
           `claims-run` and `snapshot-week-end` that evening, in that order, from main
           `363c76f8` (the Orchestrator's account: every check passed and each function
           is byte-equal to main; the Planner ran nothing). Pull request 806 is merged.
-          Not proven yet: the first real opening with it is Wed 2026-12-30, 6:30 AM
-          Pacific. It ran in the evening, not between 1 and 5 PM: the "before 5 PM"
+          Not proven yet: the first real opening with it, Wed 2026-12-30 at 6:30 AM
+          Pacific, had no claims due (the Orchestrator's account), so it showed
+          nothing either way. It ran in the evening, not between 1 and 5 PM: the "before 5 PM"
           limit was the Planner's own wording of 2026-12-18 with no reason behind it
           under the regular hours, and the Planner dropped it that evening (the claims
           plan, section 8). Not a ruling of his.
@@ -3623,9 +3665,16 @@ building anything, and don't reopen a rule without him.
           the first fill's priority and every Bought and Sold line. It follows his
           2026-11-23 pick, one card per manager "in the order they were served". The
           app's report already builds its cards this way; nothing in the app changes.
+          *(Both points replaced 2026-12-30 by his pick of one card per claim, and by the
+          number counting the date's claims: see "One card per claim, as ESPN draws it
+          (B)", below. With that, no number repeats on a date, and a manager's two fills
+          are two cards.)*
         - The server change is built and held (the Planner read it): a local branch,
           `feat/claims-report-day`, one migration. It stays off main until after the
           2026-12-29 push, so that push carries only the two claims migrations.
+          - Since (2026-12-30): on main as pull request 818 (`b18508fc`), and applied
+            in production. He pushed its one migration that morning, about 8:10 AM
+            Pacific, and its checks passed (the Orchestrator's account).
       - **The app's part, as built** (2026-12-25, late evening; pull request 806, read
         by the Planner; open, not merged, in no build). The claim's "Fills" row, the
         "Claimed" line on Top movers and Watching, and the short line for a sale, a
@@ -3928,6 +3977,88 @@ building anything, and don't reopen a rule without him.
       1st" beside each manager served; "Claims report"; and "No buys or sells yet." when
       nothing has happened since the draft. "Claims", the heading on B's card, was shown
       on the board for B only and is not used.
+    - **Which place "Priority: 1st" names is not settled; he asked for ESPN's way**
+      (2026-12-30, typed in the Planner's chat). The Test Lead found, and the Planner
+      read on main `fb408d4c`, that the report prints each manager's place in the order
+      at the moment their claim filled (`claims-run/plan.ts`, `placeOf` at the win; the
+      card shows it from the manager's first fill). A winner moves to the back at once,
+      so when the manager who was 1st wins and the manager who was 2nd wins next, both
+      cards read "Priority: 1st". His approved words above do not say which place the
+      number is. The board he approved drew "Priority: 1st" and then "Priority: 3rd".
+      - Asked whether the number is the place when the run began or the place at the
+        moment of the fill, his words: "Yeah, so this is something interesting since
+        especially since the hours are going to be like it's 23-hour window. I think this
+        is how it goes. The priority resets every day at midnight. But then throughout the
+        day it changes, right? If I'm first priority and I make my, my first claim at 8
+        a.m., then I get moved to last. Something like that."
+      - Told the same day what does not match his rules: the order resets after each
+        scored week, to reverse standings, and not daily ("The waiver wire: daily claims",
+        2026-10-08); a claim fills when the market next opens, not when it is made. He
+        did not ask for a daily reset and none is recorded.
+      - Asked again with that example, his words: "So I would take a look at how like
+        ESPN fantasy football does the claim system. Let's try to model it off of that.
+        You can ask the researchers to look into it. And the claim system really only
+        matters when the market's closed and there's multiple people submitting a claim
+        for the same stock when they can't go through, right? If the market's open, like
+        for example, fantasy football on Friday, right? The waiver wire is open. A lot of
+        the players will have just green pluses next to them. There's no priority. If I
+        go to add that when it's green, it automatically adds. So that's just a matter of
+        who adds it first. But when the market's closed and then there's like that
+        waiting period and I submit a claim for someone and someone else does, then it
+        goes to the priority."
+      - So: the label follows what ESPN's Waiver Report does. The Researcher is asked
+        (2026-12-30) what the number on ESPN's card is and when ESPN's order resets. No
+        rule for the label, and no change to the app, until that is back and he has seen
+        it. The simulator judges the order of the report (C13) and not the label.
+      - **The research is back the same day** (the Researcher's note
+        `docs/research/2026-12-30-espn-waiver-report-number.md`, local branch
+        `research/espn-waiver-report-number` at `3f582b8b`; the Planner looked at the
+        screenshot too). No ESPN page describes the report or its number. His own
+        screenshot of 2026-11-23 is the only example: six cards reading "Priority: 1st"
+        to "6th" from top to bottom, no number twice, and one team on two cards, 4th (an
+        add and a drop) and 6th (an add only). So ESPN's number is not a place in the
+        waiver order: one team cannot hold two places before a run, and with a winner
+        moving to the bottom at once the place at the moment does not fit either. What
+        fits all six is a count of the day's filled claims in the order served (the
+        Researcher's inference, from one day in one league). ESPN states two settings
+        for the order's reset, each Monday by reverse standings or never, and none daily.
+      - **The Planner's reading of his instruction, told to him 2026-12-30; he can
+        overrule it:** the number counts the day's filled claims in the order they were
+        served, 1st, 2nd, 3rd, as his screenshot reads. It is not the place in the
+        waiver order, which stays on the Claims tab ("Waiver order", "3rd of 6"). No
+        number repeats on one day. Not built; a plan goes to the Orchestrator once the
+        cards are settled.
+      - **Open, put to him 2026-12-30:** ESPN draws a manager's two wins as two cards,
+        each with its own number. The app draws one card per manager with every Bought
+        and Sold line (the Design Lead's reading of 2026-12-25, above, not his pick).
+    - **One card per claim, as ESPN draws it (B)** (2026-12-30, typed in the Planner's
+      chat on the Planner's sketch of two phones side by side, the same day with one
+      manager winning twice: A, one card per manager, as built; B, one card per claim):
+      "Yeah, let's do B. Let's keep it kind of consistent with what we've seen elsewhere."
+      - **B:** every claim that filled is its own card, in the order served. A manager
+        who wins twice on a day has two cards, each with its own number and its own
+        Bought and Sold lines. A (one card per manager, the second win joined to the
+        first card) was the app as built and was not picked.
+      - He was told the number reading above (the count of the date's filled claims,
+        1st, 2nd, 3rd) in the same message and did not change it. So each card reads
+        its place in that date's list, and no number repeats on a date. On the longer
+        hours, a date that holds two runs counts straight through both.
+      - This replaces the 2026-11-23 wording "one card per manager" wherever it stands
+        above and in the plans, and the Design Lead's reading of 2026-12-25. The words
+        do not change: "Priority: 1st" (2nd, 3rd, and so on), "Bought", "Sold".
+      - The sketch showed the layout only, with invented names and prices; it is not
+        the app's look and is not kept. The card is the one the report already uses,
+        and the Design Lead gates the captures as usual.
+      - For the build: the app only, no server change
+        (`plans/2026-12-30-claims-report-one-card-per-claim.md`). Not built; it reaches
+        phones with the build that carries it. Until then the app shows one card per
+        manager with the place at the moment of the fill.
+      - His second paragraph is the rule as built and changes nothing: while the market
+        is open a buy goes through at once, first come first served, and moves nobody in
+        the order; while it is closed a claim waits for the opening, and the order
+        decides when two managers claim one stock. One thing it leaves out, unchanged
+        from 2026-10-08: a claim that fills moves its manager to the back whether or not
+        anyone else claimed that stock.
     - **What appears on neither screen** (the board's own terms, and his ruling above): a
       claim that did not go through, the claimant's own included; a pending claim; and
       draft picks, which have their own recap.
@@ -4784,6 +4915,10 @@ Research: [`design/reviews/onboarding-best-practices-2026-10-14.md`](design/revi
         branch `feat/walkthrough-closed-words` (the string reads as B there; seen by the
         Planner at `42e0a57a`), held until after Tuesday 2026-12-29. Not on main, and in
         no build yet: main still carries A.
+        - Since (2026-12-30, about 11 AM Pacific): on main as pull request 822
+          (`a69374af`). Read there by the Planner: `NEW_LINES.claim` is B word for word,
+          with the curved apostrophe in "market’s". It is in no build yet; it reaches
+          phones with build 19 (the Orchestrator's account).
       - Not decided by this pick: the other eight new lines, asked next (below).
     - **The other eight lines stay as written** (2026-12-28, about 12:34 PM PT; typed in
       the Orchestrator's chat on `walk-words-lines.png`, one tall picture from the Design
