@@ -3653,6 +3653,10 @@ building anything, and don't reopen a rule without him.
           the first fill's priority and every Bought and Sold line. It follows his
           2026-11-23 pick, one card per manager "in the order they were served". The
           app's report already builds its cards this way; nothing in the app changes.
+          *(Both points replaced 2026-12-30 by his pick of one card per claim, and by the
+          number counting the date's claims: see "One card per claim, as ESPN draws it
+          (B)", below. With that, no number repeats on a date, and a manager's two fills
+          are two cards.)*
         - The server change is built and held (the Planner read it): a local branch,
           `feat/claims-report-day`, one migration. It stays off main until after the
           2026-12-29 push, so that push carries only the two claims migrations.
@@ -4015,6 +4019,28 @@ building anything, and don't reopen a rule without him.
       - **Open, put to him 2026-12-30:** ESPN draws a manager's two wins as two cards,
         each with its own number. The app draws one card per manager with every Bought
         and Sold line (the Design Lead's reading of 2026-12-25, above, not his pick).
+    - **One card per claim, as ESPN draws it (B)** (2026-12-30, typed in the Planner's
+      chat on the Planner's sketch of two phones side by side, the same day with one
+      manager winning twice: A, one card per manager, as built; B, one card per claim):
+      "Yeah, let's do B. Let's keep it kind of consistent with what we've seen elsewhere."
+      - **B:** every claim that filled is its own card, in the order served. A manager
+        who wins twice on a day has two cards, each with its own number and its own
+        Bought and Sold lines. A (one card per manager, the second win joined to the
+        first card) was the app as built and was not picked.
+      - He was told the number reading above (the count of the date's filled claims,
+        1st, 2nd, 3rd) in the same message and did not change it. So each card reads
+        its place in that date's list, and no number repeats on a date. On the longer
+        hours, a date that holds two runs counts straight through both.
+      - This replaces the 2026-11-23 wording "one card per manager" wherever it stands
+        above and in the plans, and the Design Lead's reading of 2026-12-25. The words
+        do not change: "Priority: 1st" (2nd, 3rd, and so on), "Bought", "Sold".
+      - The sketch showed the layout only, with invented names and prices; it is not
+        the app's look and is not kept. The card is the one the report already uses,
+        and the Design Lead gates the captures as usual.
+      - For the build: the app only, no server change
+        (`plans/2026-12-30-claims-report-one-card-per-claim.md`). Not built; it reaches
+        phones with the build that carries it. Until then the app shows one card per
+        manager with the place at the moment of the fill.
       - His second paragraph is the rule as built and changes nothing: while the market
         is open a buy goes through at once, first come first served, and moves nobody in
         the order; while it is closed a claim waits for the opening, and the order
