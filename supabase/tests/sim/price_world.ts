@@ -359,9 +359,11 @@ export class PriceWorld {
     const ends = this.faults.filter((f) => failed(f) && f.from <= to && f.to > from).map((f) => Math.min(f.to, to));
     return ends.length ? Math.max(...ends) : null;
   }
+  /** The stocks there are. Any other name is no stock: no feed has a price of it, so a shared request leaves it out. Null: every name is one. */
+  listed: ReadonlySet<string> | null = null;
   /** Does the stock have a price at `ms`? */
   hasPrice(sym: string, ms: number): boolean {
-    return !this.faults.some((f) => f.kind === 'unpriced' && ms >= f.from && ms < f.to && f.symbols?.includes(sym.toUpperCase()));
+    return (!this.listed || this.listed.has(sym.toUpperCase())) && !this.faults.some((f) => f.kind === 'unpriced' && ms >= f.from && ms < f.to && f.symbols?.includes(sym.toUpperCase()));
   }
 
   // ── faults ──────────────────────────────────────────────────────────────
