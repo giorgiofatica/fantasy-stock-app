@@ -14,7 +14,7 @@ import { etDate, isSession, marketCap, PriceWorld } from './price_world.ts';
 import { halfDays, holidays } from './market_days.ts';
 import { Scheduler, SWEEP } from './scheduler.ts';
 import { SimLog } from './simlog.ts';
-import type { Hours } from './added_hours.ts';
+import type { Answers, Hours } from './added_hours.ts';
 
 export const SUPABASE_URL = FAKE_ENV.SUPABASE_URL;
 let BASE: File | Blob | null = null;
@@ -83,8 +83,31 @@ async function baseDb(): Promise<File | Blob> {
   return BASE;
 }
 
+/** The largest reply that is still safe: PGlite 0.2's buffer is 16 MB, and a larger reply damages the database's memory without saying so. */
+export const REPLY_LIMIT = 15 * 1024 * 1024;
+/** From the first reply over the limit on, every statement fails with the name of the one that was too large. */
+export function limitReplies(db: PGlite) {
+  type Raw = { execProtocolRaw: (message: Uint8Array, options?: unknown) => Promise<Uint8Array>; close: () => Promise<void> };
+  const d = db as unknown as Raw, send = d.execProtocolRaw.bind(db), close = d.close.bind(db);
+  let asked = '', broken: Error | null = null;
+  d.execProtocolRaw = async (message, options) => {
+    if (broken) throw broken;
+    // a statement is parsed ('P') and then executed: the reply comes with the later message
+    if (message[0] === 80 || message[0] === 81) asked = new TextDecoder().decode(message.slice(5, 400)).replace(/[^\x20-\x7e]+/g, ' ').trim();
+    const tooLarge = (how: string) => broken = new Error(`the simulator read too much at once (${how}; the limit is ${REPLY_LIMIT / 1048576} MB): read it in parts. The statement: ${asked}`);
+    try {
+      const reply = await send(message, options);
+      if (reply.length > REPLY_LIMIT) throw tooLarge(`${(reply.length / 1048576).toFixed(1)} MB`);
+      return reply;
+    } catch (e) {
+      throw e instanceof WebAssembly.RuntimeError ? tooLarge('the database died of it') : e;
+    }
+  };
+  d.close = async () => { if (!broken) await close(); };
+}
+
 let WORLDS = 0;
-export interface WorldOpts { seed: number; outDir: string; /** The schedule in force in this world's own database (default: today's hours). */ hours?: Hours; /** Share handler instances (and their caches) with other worlds: only for the isolation control. */ sharedHandlers?: boolean; include?: (job: string, w: World) => boolean }
+export interface WorldOpts { seed: number; outDir: string; /** The schedule in force in this world's own database (default: today's hours). */ hours?: Hours; /** What the supplier answers on the 23-hour day where nobody has measured it. */ answers?: Answers; /** Share handler instances (and their caches) with other worlds: only for the isolation control. */ sharedHandlers?: boolean; include?: (job: string, w: World) => boolean }
 
 export class World {
   db!: PGlite;
@@ -119,6 +142,8 @@ export class World {
   phase: 'draft' | 'season' = 'draft';
   /** Callbacks run after every job run, once its handler has answered and its background work finished. */
   afterJob: Array<(r: import('./scheduler.ts').JobRun) => Promise<void>> = [];
+  /** Callbacks run just before the hours change with a season running. */
+  beforeHours: Array<() => Promise<void>> = [];
   scheduler!: Scheduler;
   private restore: (() => void) | null = null;
   /** Direct SQL as the table owner, queued behind every gateway request (one connection, one role at a time). */
@@ -129,6 +154,8 @@ export class World {
   private clients = new Map<string, SupabaseClient>();
   constructor(readonly opts: WorldOpts) {
     this.prices = new PriceWorld(opts.seed, () => clock.now(), opts.hours);
+    this.prices.sleep = (ms) => clock.set(clock.now() + ms);
+    this.prices.added.answers = opts.answers ?? 'usual';
     this.log = new SimLog(opts.outDir, () => clock.now());
   }
 
@@ -138,6 +165,7 @@ export class World {
     // seeding, so the first world of a process and every later one start from the same random stream.
     const base = await baseDb();
     w.db = new PGlite({ loadDataDir: base });
+    limitReplies(w.db);
     seedRandom(opts.seed);
     await w.db.exec(`set timezone = 'UTC'`);
     // Postgres's random() (the draft's random order, among others) is seeded from the run's seed.
@@ -187,9 +215,12 @@ export class World {
         return r?.t ? Number(r.t) : null;
       },
       // Claims: "busy" while any claim is still pending and the market is open (or opens within two
-      // minutes); the next such window is two minutes before the next open.
+      // minutes); the next such window is two minutes before the next open. And while the check has a repair
+      // on record that its next run can settle: a stall of waiting claims, or a late run that has since run.
       claimsBusy: async () => (await w.sqlOwner.query(`select 1 from claims c, lateral public.trading_window_status(now()) t
-          where c.status = 'pending' and (t.status = 'open' or t.next_open_at - now() <= interval '2 minutes') limit 1`)).rows.length > 0,
+          where c.status = 'pending' and (t.status = 'open' or t.next_open_at - now() <= interval '2 minutes')
+        union all select 1 from repair_log g where g.worked is null and (g.kind = 'claims_wait_stale'
+          or (g.kind = 'claims_run_late' and exists (select 1 from claims_runs r where r.league_id = g.league_id and r.run_date = g.trading_day))) limit 1`)).rows.length > 0,
       claimsOpensAt: async () => {
         const r = (await w.sqlOwner.query<{ t: string | null }>(`select (extract(epoch from t.next_open_at - interval '2 minutes') * 1000)::bigint::text t
             from public.trading_window_status(now()) t where t.status = 'closed' and exists (select 1 from claims where status = 'pending')`)).rows[0];
@@ -207,7 +238,8 @@ export class World {
         let b: unknown = null; try { b = await res.json(); } catch { /* none */ }
         await w.rest.idle(); // work a handler left running after it answered finishes before the next step
         w.prices.during(null);
-        return { status: res.status, body: b, faulted: w.faultHits > hits, wrote: from === null ? undefined : [from, await last()] };
+        return { status: res.status, body: b, faulted: w.faultHits > hits, wrote: from === null ? undefined : [from, await last()],
+          distrusted: (b as { edgeReadBudget?: { distrustedBatches?: number } } | null)?.edgeReadBudget?.distrustedBatches };
       },
       onRun: (r) => w.log.job(r),
       after: async (r) => { await w.savePrices(); for (const f of w.afterJob) await f(r); },
@@ -255,8 +287,7 @@ export class World {
       await q(`update market_calendar set close_et = '13:00' where session_date = any($1::date[])`, [halfDays()]);
     }
     const hours = this.prices.hours;
-    if (hours === 'extended') await q(`update trading_schedules set price_ready = true where name = 'extended'`);
-    await q(`update trading_schedule_in_force set schedule = $1`, [hours]);
+    await this.writeHours(hours);
     for (const s of SYMBOLS) {
       await q(`insert into symbols (symbol, name, exchange, is_etf, active, is_draftable, last_price, last_price_at, enriched_at, market_cap)
                values ($1, $2, 'NASDAQ', false, true, true, $3, now(), now(), $4) on conflict (symbol) do nothing`,
@@ -264,6 +295,12 @@ export class World {
     }
     this.pricesSaved = this.prices.lastClosedDay(clock.now());
     this.prices.noteSaved(new Map(SYMBOLS.map((s) => [s, this.prices.priceAt(s, clock.now())])));
+  }
+  /** Change the hours with a season running, by the two statements Giorgio would make (in this throwaway database only). */
+  async setHours(hours: Hours) { for (const f of this.beforeHours) await f(); this.prices.switchHours(hours); await this.writeHours(hours); }
+  private async writeHours(hours: Hours) {
+    if (hours === 'extended') await this.db.query(`update trading_schedules set price_ready = true where name = 'extended'`);
+    await this.db.query(`update trading_schedule_in_force set schedule = $1`, [hours]);
   }
   /** The trading day whose close the saved prices are, or are newer than. */
   private pricesSaved: string | null = null;

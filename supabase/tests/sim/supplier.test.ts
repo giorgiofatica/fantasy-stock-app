@@ -350,3 +350,17 @@ Deno.test('the saved prices are the last close\'s, once each trading day, and ar
     assert(SYMBOLS.some((s) => mon.get(s)!.p !== start.get(s)!.p), 'no saved price ever moved');
   } finally { await w.close(); }
 });
+
+Deno.test('a slow supplier: the clock runs on while it answers, and the answer is of the moment it is given', async () => {
+  const CLOSE = at('2027-01-08T01:00:00Z'), url = (s: string) => new URL(`https://data.alpaca.markets/v2/stocks/${s}/quotes/latest?feed=overnight`);
+  let now = CLOSE - 2000;
+  const w = new PriceWorld(1, () => now, 'extended'), s = NAMES.find((x) => w.added.kind(x) === 'busy')!;
+  w.sleep = (ms) => { now += ms; };
+  const quoted = async () => at((await w.alpaca(url(s)).json()).quote.t);
+  assert(await quoted() < CLOSE - 10 * 3_600_000, 'at 7:59:58 PM only the quote of 4:00 AM is there');
+  w.slow = { from: CLOSE - 2000, to: CLOSE, ms: 3000, hits: 0 };
+  assert(await quoted() > CLOSE - 60_000, 'a fresh one three seconds later');
+  assertEquals([now, w.slow.hits], [CLOSE + 1000, 1]);
+  await quoted();
+  assertEquals([now, w.slow.hits], [CLOSE + 1000, 1], 'and only the requests made before the close are slow');
+});

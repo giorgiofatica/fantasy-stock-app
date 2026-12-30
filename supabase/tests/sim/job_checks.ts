@@ -20,6 +20,8 @@ import type { World } from './world.ts';
 import type { Outcome } from './scenario_faults.ts';
 
 const DAY = 86_400_000;
+/** The added hours, if a week that began then was traded on them (PriceWorld.addedFor). */
+export type AddedFor = (weekStart: number) => AddedHours | undefined;
 
 /** A game, as far as this rule needs it. `scored` is whether its gains are saved. */
 export interface JobGame { week: number; playoff: boolean; round: number | null; t1: string | null; t2: string | null; scored: boolean; winner: string | null; start: number; end: number }
@@ -33,11 +35,15 @@ export interface JobLeague {
 
 /**
  * The sessions a game's week holds: its first open and its last close, and from when every opening and closing price
- * should be there. On the 23-hour day (`added`) the week's edges are read 20 minutes after they happen, and a stock
+ * should be there. On the 23-hour day (`addedFor`) the week's edges are read 20 minutes after they happen, and a stock
  * may wait for its first trade until ten minutes past the first regular open.
  */
-export function weekSessions(g: { start: number; end: number }, added?: AddedHours): { open: number; close: number; startDue: number; endDue: number } | null {
-  const days: string[] = [];
+export function weekSessions(g: { start: number; end: number }, addedFor?: AddedFor): { open: number; close: number; startDue: number; endDue: number } | null {
+  const days: string[] = [], added = addedFor?.(g.start);
+  // a week still to come keeps the old hours' window until the first run after a change of hours writes the new one
+  const first = added?.window(etDate(g.start)), last = added?.window(etDate(g.end));
+  if (first && g.start === sessionBounds(etDate(g.start)).open) g = { ...g, start: first[0] };
+  if (last && g.end === sessionBounds(etDate(g.end)).close) g = { ...g, end: last[1] };
   const bounds = (d: string) => { const w = added?.window(d); return w ? { open: w[0], close: w[1] } : sessionBounds(d); };
   for (let t = g.start; t <= g.end + DAY; t += DAY / 2) {
     const d = etDate(t);
@@ -54,7 +60,7 @@ const ready = (g: JobGame) => g.t1 !== null && (g.t2 !== null || !g.playoff);
 const last4 = (u: string) => u.slice(-4);
 
 /** What a scoring run at `now` had to do and did not: games of closed weeks, and season steps that were due. */
-export function undoneScoring(l: JobLeague, now: number, added?: AddedHours): string[] {
+export function undoneScoring(l: JobLeague, now: number, added?: AddedFor): string[] {
   const out: string[] = [];
   if (!l.games.length) return out;
   for (const g of l.games) {
@@ -92,9 +98,9 @@ const holding = (l: JobLeague, user: string, before: number) => {
 const open = (l: JobLeague) => l.games.filter((g) => !g.scored).flatMap((g) => [g.t1, g.t2].filter((u): u is string => u !== null).map((user) => ({ g, user })));
 
 /** What a week-start run at `now` had to do and did not: an opening price for every stock held into a week that has begun. */
-export function undoneWeekStart(l: JobLeague, now: number, added?: AddedHours): string[] {
+export function undoneWeekStart(l: JobLeague, now: number, addedFor?: AddedFor): string[] {
   return open(l).flatMap(({ g, user }) => {
-    const s = weekSessions(g, added);
+    const s = weekSessions(g, addedFor), added = addedFor?.(g.start);
     if (!s || now < s.open) return [];
     const have = new Set(l.rows.filter((r) => r.user === user && r.week === g.week && !r.mid && (r.start ?? 0) > 0).map((r) => r.symbol));
     // a stock that has traded since the open is not waiting, once that trade can be read: not while the supplier leaves it out
@@ -104,9 +110,9 @@ export function undoneWeekStart(l: JobLeague, now: number, added?: AddedHours): 
 }
 
 /** What a week-end run at `now` had to do and did not: a closing price for every stock held at the close of a week. */
-export const undoneWeekEnd = (l: JobLeague, now: number, added?: AddedHours): string[] => unsavedCloses(l, now, added).map((x) => `week ${x.week}: ${last4(x.user)}'s ${x.symbol} has no closing price`);
+export const undoneWeekEnd = (l: JobLeague, now: number, added?: AddedFor): string[] => unsavedCloses(l, now, added).map((x) => `week ${x.week}: ${last4(x.user)}'s ${x.symbol} has no closing price`);
 export interface Unsaved { week: number; user: string; symbol: string }
-export function unsavedCloses(l: JobLeague, now: number, added?: AddedHours): Unsaved[] {
+export function unsavedCloses(l: JobLeague, now: number, added?: AddedFor): Unsaved[] {
   return open(l).flatMap(({ g, user }) => {
     const s = weekSessions(g, added);
     if (!s || now < s.endDue) return [];
@@ -115,7 +121,7 @@ export function unsavedCloses(l: JobLeague, now: number, added?: AddedHours): Un
   });
 }
 
-export const JUDGED: Record<string, (l: JobLeague, now: number, added?: AddedHours) => string[]> = {
+export const JUDGED: Record<string, (l: JobLeague, now: number, added?: AddedFor) => string[]> = {
   'process-week-results': undoneScoring, 'snapshot-week-start': undoneWeekStart, 'snapshot-week-end': undoneWeekEnd,
 };
 
@@ -184,8 +190,6 @@ export class JobTape {
   /** The claims job's runs, each with the row that stood after it: judged once its claims have been walked through. */
   private claimRuns: Array<{ no?: number; at: number; job: string; status?: string; message: string }> = [];
   constructor(private w: World, private r: Rubric) {}
-  /** The market outside the regular session, while its hours are in force. */
-  private get added() { return this.w.prices.hours === 'extended' ? this.w.prices.added : undefined; }
 
   /** After a job's run: whatever it left undone, its row for the day must not say `success`. */
   async after(run: JobRun) {
@@ -199,7 +203,7 @@ export class JobTape {
     const left: Array<{ league?: string; items: string[] }> = [];
     if (fn === DELETIONS) left.push({ items: await undoneDeletions(w, run.at) });
     else {
-      for (const l of await readJobLeagues(w)) left.push({ league: l.id, items: JUDGED[fn](l, run.at, this.added) });
+      for (const l of await readJobLeagues(w)) left.push({ league: l.id, items: JUDGED[fn](l, run.at, this.w.prices.addedFor) });
     }
     this.honest(run, fn, left, row?.status, row?.error_message ?? '');
     await this.repair(fn, run.at, left);
@@ -242,7 +246,7 @@ export class JobTape {
       expected: 'another run of the job in the same week', found: `retrying was its last word for the week, with ${b.left.length} undone: ${b.left.slice(0, 3).join('; ')}`,
     });
   }
-  /** J3: work still undone after its job has fired twice with no fault on and nothing before it missing. */
+  /** J3: work still undone after its job has fired twice with no fault on, nothing before it missing, and its week's own hours in force. */
   private async repair(fn: string, at: number, left: Array<{ league?: string; items: string[] }>) {
     const { r, w } = this, key = (l: string | undefined, x: string) => `${fn}|${l}|${x}`;
     const still = new Set(left.flatMap(({ league, items }) => items.map((x) => key(league, x))));
@@ -251,9 +255,14 @@ export class JobTape {
       for (const item of items) if (!this.undone.has(key(league, item))) this.undone.set(key(league, item), { fn, league, item, since: at, fired: 0, told: false });
     }
     if (!still.size || w.faultOn(at)) return;
-    const leagues = AFTER[fn] ? await readJobLeagues(w) : [];
+    const leagues = JUDGED[fn] ? await readJobLeagues(w) : [];
+    // a week's prices are not to be written while other hours are in force than those it was traded on (W2)
+    const caught = (u: { league?: string; item: string }) => {
+      const week = Number(/^week (\d+):/.exec(u.item)?.[1]), g = leagues.find((l) => l.id === u.league)?.games.find((x) => x.week === week);
+      return fn !== 'process-week-results' && !!g && w.prices.caught(g.start, at);
+    };
     for (const u of this.undone.values()) {
-      if (u.fn !== fn || (AFTER[fn] ?? []).some((f) => leagues.some((l) => l.id === u.league && JUDGED[f](l, at, this.added).length))) continue;
+      if (u.fn !== fn || caught(u) || (AFTER[fn] ?? []).some((f) => leagues.some((l) => l.id === u.league && JUDGED[f](l, at, this.w.prices.addedFor).length))) continue;
       if (++u.fired < 2 || u.told) continue;
       u.told = true;
       this.stuck(u, at, `${u.fired} runs of the job since nothing stood in its way`);
@@ -273,7 +282,7 @@ export class JobTape {
     for (const u of this.undone.values()) {
       if (u.told || this.w.faultOn(now)) continue;
       const l = leagues.find((x) => x.id === u.league);
-      if (l && JUDGED[u.fn] && !JUDGED[u.fn](l, now, this.added).includes(u.item)) { this.r.examined('J3'); continue; }
+      if (l && JUDGED[u.fn] && !JUDGED[u.fn](l, now, this.w.prices.addedFor).includes(u.item)) { this.r.examined('J3'); continue; }
       this.stuck(u, now, 'and the season is over');
     }
     this.undone.clear();

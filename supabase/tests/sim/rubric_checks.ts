@@ -67,6 +67,7 @@ export const RULES: Record<string, string> = {
   ACT: 'Every bot action ends as the scenario expects (a scenario expectation, not a RUBRIC.md rule).',
   GATE: 'The simulator could answer every request as production would (a simulator expectation, not a RUBRIC.md rule).',
   CLOSE: "A stock held at the week's close has a closing price on its snapshot row (a simulator expectation, not a RUBRIC.md rule).",
+  READ: 'The app trusts every price answer for many stocks that is as the supplier sends it (a simulator expectation, not a RUBRIC.md rule).',
 };
 export const STAGE1_RULES = ['W1', 'W4', 'J1', 'O7', 'O1'];
 
@@ -438,6 +439,18 @@ export function checkGateway(r: Rubric, rest: { calls: string[]; gaps: string[] 
   for (const [gap, n] of times) {
     r.fail({ rule: 'GATE', what: 'The simulator could not answer a request as production would.', expected: 'every request is answered', found: `${gap} (${n} time${n === 1 ? '' : 's'})` });
   }
+}
+
+// ── READ ──────────────────────────────────────────────────────────────────────────────────────
+/**
+ * READ (a simulator expectation, not a RUBRIC.md rule): the week jobs of the 23-hour day read many stocks at once, and one by
+ * one when they do not trust the answer. The prices come out the same, so only the run's own count shows it. No play sends a
+ * spoiled answer, so there is no excuse for one.
+ */
+export function checkReadsTrusted(r: Rubric, run: { job: string; fn?: string; at: number; distrusted?: number }) {
+  if (run.distrusted === undefined) return;
+  r.examined('READ');
+  if (run.distrusted) r.fail({ rule: 'READ', at: run.at, what: `Job ${run.job} (${run.fn}) did not trust a price answer for many stocks and read them one by one.`, expected: 'every answer trusted', found: `${run.distrusted} not trusted` });
 }
 
 // ── J6 ────────────────────────────────────────────────────────────────────────────────────────

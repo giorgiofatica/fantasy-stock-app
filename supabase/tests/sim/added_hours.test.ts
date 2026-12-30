@@ -5,7 +5,7 @@
  */
 import { assert, assertEquals } from 'jsr:@std/assert';
 import { PriceWorld } from './price_world.ts';
-import { judge } from './added_hours.ts';
+import { type Answers, judge } from './added_hours.ts';
 import { alpacaGetter, fetchPriceState, judgeQuote } from '../../functions/_shared/price-state.ts';
 import { fetchWeekEdgePrices, weekEndEdgeRequest, weekStartEdgeRequest } from '../../functions/_shared/week-edge-price.ts';
 
@@ -15,17 +15,18 @@ const DAYS = ['2026-12-31', '2027-01-01', '2027-01-04', '2027-01-05', '2027-01-0
 const calendar = DAYS.map((date) => ({ date, openEt: '09:30', closeEt: '16:00' }));
 const WEEK = [at('2027-01-04T02:00:00Z'), at('2027-01-09T01:00:00Z')]; // Sunday 9 PM to Friday 8 PM ET
 
-function world(seed: number) {
+function world(seed: number, answers: Answers = 'usual') {
   let now = 0;
   const w = new PriceWorld(seed, () => now, 'extended');
+  w.added.answers = answers;
   const fetcher = ((u: string | URL) => Promise.resolve(w.alpaca(new URL(String(u))))) as typeof fetch;
   return { w, fetcher, go: (t: number) => { now = t; } };
 }
 
 Deno.test('the app and the simulator read the same price, and the same "may it be traded", at every hour of the week', async () => {
   const seen = { live: 0, waiting: 0 };
-  for (const seed of [1, 2]) {
-    const { w, fetcher, go } = world(seed);
+  for (const [seed, answers] of [[1, 'usual'], [2, 'usual'], [3, 'no-night-history'], [4, 'small-quotes']] as const) {
+    const { w, fetcher, go } = world(seed, answers);
     const get = alpacaGetter('k', 's', fetcher);
     for (let t = WEEK[0] + 17_000; t < WEEK[1]; t += 97 * MIN) {
       if (!w.marketOpen(t)) continue;
@@ -103,8 +104,8 @@ Deno.test('the sizes are as they were measured: 40 to 71 shares above $250 and l
 Deno.test('the app and the simulator read the same first and last price of the week', async () => {
   const sessions = DAYS.map((sessionDate) => ({ sessionDate, openEt: '09:30', closeEt: '16:00' }));
   let late = 0;
-  for (const seed of [1, 2, 3]) {
-    const { w, fetcher, go } = world(seed);
+  for (const [seed, answers] of [[1, 'usual'], [2, 'usual'], [3, 'usual'], [4, 'no-night-history'], [5, 'small-quotes']] as const) {
+    const { w, fetcher, go } = world(seed, answers);
     const window = { open: new Date(WEEK[0]), close: new Date(WEEK[1]), openSessionDate: '2027-01-04' };
     const read = async (t: number, kind: 'start' | 'end') => {
       go(t);
@@ -132,6 +133,42 @@ Deno.test('the feeds are as they were measured: no live price from 4 AM to 9:30 
   }
 });
 
+Deno.test('a stock that trades only from 9:30 AM to 4:00 PM: no quote and no trade at any other hour, and its week runs from the morning\'s first trade to the afternoon\'s last', async () => {
+  const { w, go } = world(1), shut = NAMES.filter((s) => w.added.kind(s) === 'shut'), open = at('2027-01-04T14:30:00Z'), last = at('2027-01-08T20:59:00Z');
+  assert(shut.length > 0, 'the usual mix has none');
+  go(WEEK[1] + 25 * MIN);
+  for (const s of shut) {
+    for (let t = WEEK[0]; t < WEEK[1]; t += MIN) if (!w.added.regular(t)) assertEquals([w.added.trades(s, t).length, w.live(s, t)], [0, false], `${s} at ${new Date(t).toISOString()}`);
+    assertEquals([w.weekStartPrice(s, WEEK[0]), w.weekEndPrice(s, WEEK[0], WEEK[1])], [w.added.trades(s, open)[0].p, w.added.trades(s, last)[0].p]);
+    assertEquals(w.alpaca(new URL(`https://data.alpaca.markets/v2/stocks/${s}/quotes/latest?feed=overnight`)).status, 404);
+  }
+});
+
+Deno.test('a stock can become one of those from a moment on, and nothing before that moment changes', () => {
+  const one = world(1).w, two = world(1).w, s = NAMES.find((x) => one.added.kind(x) === 'busy')!, from = at('2027-01-06T12:00:00Z');
+  two.added.shutFrom(s, from);
+  const seen = (w: PriceWorld, a: number, b: number) => { const out = []; for (let t = a; t < b; t += 7 * MIN) out.push([w.added.trades(s, t), w.added.live(s, t)]); return out; };
+  assertEquals(seen(two, WEEK[0], from), seen(one, WEEK[0], from));
+  assertEquals([two.added.kind(s), one.added.kind(s)], ['shut', 'busy']);
+  for (let t = from; t < WEEK[1]; t += MIN) if (!two.added.regular(t)) assertEquals([two.added.trades(s, t).length, two.live(s, t)], [0, false]);
+});
+
+Deno.test('the supplier that answers the other way: no trade of the night in the history, or quotes for a handful of shares only, which are live all the same', async () => {
+  const night = at('2027-01-05T06:00:00Z'), url = (p: string) => new URL(`https://data.alpaca.markets/v2/stocks${p}`), iso = (t: number) => new Date(t).toISOString();
+  const read = async (answers: Answers) => {
+    const { w, go } = world(1, answers);
+    go(night);
+    const { bars } = await w.alpaca(url(`/bars?symbols=${NAMES.join()}&timeframe=1Min&feed=sip&start=${iso(at('2027-01-05T00:00:00Z'))}`)).json() as { bars: Record<string, Array<{ t: string }>> };
+    const late = Object.values(bars).flat().filter((b) => at(b.t) >= at('2027-01-05T01:00:00Z')).length;
+    const { quotes } = await w.alpaca(url(`/quotes/latest?symbols=${NAMES.join()}&feed=overnight`)).json() as { quotes: Record<string, { bs: number; as: number }> };
+    const first = NAMES.map((s) => w.added.firstTrade(s, WEEK[0], at('2027-01-04T09:00:00Z'))).filter(Boolean).length;
+    return { late: late > 0, deep: Object.values(quotes).some((q) => Math.max(q.bs, q.as) > 4), live: NAMES.some((s) => w.live(s, night)), first: first > 0 };
+  };
+  assertEquals(await read('usual'), { late: true, deep: true, live: true, first: true });
+  assertEquals(await read('no-night-history'), { late: false, deep: true, live: true, first: false });
+  assertEquals(await read('small-quotes'), { late: true, deep: false, live: true, first: true });
+});
+
 Deno.test('history that is not 15 minutes old is refused, and the paid feeds always are', async () => {
   const { w, go } = world(1);
   const T = at('2027-01-05T07:00:00Z');
@@ -144,4 +181,26 @@ Deno.test('history that is not 15 minutes old is refused, and the paid feeds alw
   assertEquals((await ask(`/stocks/bars?symbols=SAA&timeframe=1Min&feed=delayed_sip&start=${iso(T - H)}`))[0], 400);
   const [, bars] = await ask(`/stocks/bars?symbols=${NAMES.join()}&timeframe=1Min&feed=sip&start=${iso(T - H)}`);
   for (const list of Object.values((bars as { bars: Record<string, Array<{ t: string }>> }).bars)) assert(list.every((b) => at(b.t) <= T - 15 * MIN));
+});
+
+Deno.test('a change of hours over a weekend: every moment, day and week is answered by the hours it was traded on', () => {
+  let now = Date.parse('2027-01-09T17:00:00Z'); // Saturday noon ET
+  const w = new PriceWorld(3, () => now), ms = (s: string) => Date.parse(s), iso = (t: number) => new Date(t).toISOString();
+  const MON = ms('2027-01-11T14:30:00Z'), SUN9 = ms('2027-01-11T02:00:00Z'), OLD = ms('2027-01-04T14:30:00Z');
+  const first = w.weekStartPrice('SAA', OLD), last = w.weekEndPrice('SAA', OLD, ms('2027-01-08T21:00:00Z'));
+  assertEquals(iso(w.nextSession(now).open), iso(MON));
+  w.switchHours('extended');
+  assertEquals([w.hours, w.hoursAt(now - 1)], ['extended', 'regular']);
+  assertEquals([w.nextSession(now).date, iso(w.nextSession(now).open)], ['2027-01-11', iso(SUN9)]);
+  assertEquals(iso(w.nextSession(ms('2027-01-08T22:00:00Z')).open), iso(SUN9)); // a claim placed on Friday evening, before the change
+  assertEquals([w.marketOpen(ms('2027-01-08T00:30:00Z')), w.marketOpen(ms('2027-01-15T00:30:00Z'))], [false, true]); // 7:30 PM on a Thursday, before and after
+  assertEquals(w.sessionAt(SUN9 + 1)?.open, SUN9);
+  assertEquals([w.weekStartPrice('SAA', OLD), w.weekEndPrice('SAA', OLD, ms('2027-01-08T21:00:00Z'))], [first, last]);
+  assertEquals([!!w.addedFor(OLD), !!w.addedFor(SUN9)], [false, true]);
+  now = ms('2027-01-10T14:00:00Z'); // and back, on Sunday morning
+  w.switchHours('regular');
+  assertEquals(iso(w.nextSession(now).open), iso(MON));
+  now = ms('2027-01-12T00:30:00Z'); // Monday 7:30 PM ET: shut today, open on the 23-hour day
+  let said = ''; try { w.switchHours('extended'); } catch (e) { said = (e as Error).message; }
+  assertEquals(said.includes('only while the market is shut'), true);
 });

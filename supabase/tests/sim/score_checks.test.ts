@@ -48,7 +48,7 @@ function season(): SeasonBook {
       { at: run(3), status: 'playoffs', games: at(3), table: two(), order: ORDER }, { at: run(4), status: 'completed', games: at(4), table: two(), order: ORDER },
     ],
     scoredAt: new Map(all.map((g) => [g.id, run(g.week)])), runs: [1, 2, 3, 4].flatMap((wk) => [{ at: run(wk), n: 3 * wk + 1, faulted: false }, { at: run(wk) + 45 * 60_000, n: 3 * wk + 2, faulted: false }]),
-    closes: [1, 2, 3, 4].map((wk) => ({ at: run(wk) - 10 * 60_000, n: 3 * wk, faulted: false, unsaved: [] })), wait: 0,
+    closes: [1, 2, 3, 4].map((wk) => ({ at: run(wk) - 10 * 60_000, n: 3 * wk, faulted: false, unsaved: [] })), wait: () => 0, caught: () => false,
     events: ['a', 'b', 'c', 'd'].map(pick), leaves: [{ at: DRAFT - 1_800_000, user: 'b', ok: false }, { at: start(2), user: 'a', ok: false }], handovers: [],
     renewals: [{ at: run(4) + DAY, user: 'b', ok: false }, { at: run(4) + DAY, user: 'a', ok: true }],
     results: { then: { matchups: 'x', trades: 'y' }, now: { matchups: 'x', trades: 'y' } },
@@ -140,10 +140,14 @@ Deno.test('W5, W2 and W10: a week with two stocks bought in it', () => {
 });
 
 // ── W3, W7, W8, W9 ──
-Deno.test('W3 fails on a week scored at a later run, and is not judged after a fault', () => {
+Deno.test('W3 fails on a week scored at a later run than the first that nothing broke', () => {
   assertEquals(rules((b) => b.scoredAt.set('1a', run(1) + 45 * 60_000)), ['W3']);
   assertEquals(rules((b) => b.scoredAt.delete('4a')), ['W3']);
-  assertEquals(rules((b) => { b.scoredAt.set('1a', run(1) + 45 * 60_000); b.runs[0].faulted = true; }), []);
+  const M = 60_000, broke = (o: { runs?: number[]; at?: number }) => (b: SeasonBook) => { for (const i of o.runs ?? [0]) b.runs[i].faulted = true; for (const id of ['1a', '1c']) { if (o.at === undefined) b.scoredAt.delete(id); else b.scoredAt.set(id, run(1) + o.at * M); } };
+  assertEquals(rules(broke({ at: 45 })), [], 'a fault broke the first run, and the next one scored it');
+  assertEquals(rules(broke({ at: 0 })), [], 'what broke in the first run did not stop it scoring');
+  assertEquals(rules((b) => { broke({ at: 90 })(b); b.runs.splice(2, 0, { at: run(1) + 90 * M, n: 5.5, faulted: false }); }), ['W3'], 'nothing stood in the way of the second run');
+  assertEquals(broken((b) => { broke({ at: 90 })(b); b.runs.splice(2, 0, { at: run(1) + 90 * M, n: 5.5, faulted: false }); })[0], `W3: scored at ${new Date(run(1) + 45 * M).toISOString()} | scored at ${new Date(run(1) + 90 * M).toISOString()}`);
 });
 Deno.test('W3: a scoring run before the closing prices are saved must skip the week, and that is no failure', () => {
   // the prices are saved only between the two scoring runs of week 1
@@ -160,14 +164,49 @@ Deno.test('W3: the first week-end run that could read the prices must save them'
   assertEquals(rules((b) => late(b, false)), ['W3']);
   assertEquals(rules((b) => late(b, true)), []); // a run with no prices to read could not
   // the prices can be read ten minutes after the close, and that run came after five
-  assertEquals(rules((b) => { late(b, false); b.wait = 10 * 60_000; for (const c of b.closes.slice(2)) c.at += 7 * 60_000; }), []);
+  assertEquals(rules((b) => { late(b, false); b.wait = () => 10 * 60_000; for (const c of b.closes.slice(2)) c.at += 7 * 60_000; }), []);
   // one manager's price is missing: their game waits, and the week's other game does not
   assertEquals(rules((b) => { late(b, true); b.closes[0].unsaved.pop(); b.scoredAt.set('1c', run(1)); }), []);
   assertEquals(rules((b) => { late(b, true); b.closes[0].unsaved.pop(); }), ['W3']);
 });
+Deno.test('W2 and W3: a week caught unsaved by a change of hours is refused until they are put back, and then closed at once', () => {
+  const M = 60_000, open = { week: 1, user: 'a', symbol: 'A' };
+  // the prices failed at first (3), the hours were wrong for the second run (4.2) and right again for the third (4.5)
+  const play = (o: { back?: number; second?: typeof open[]; third?: typeof open[]; faulted?: boolean } = {}) => (b: SeasonBook) => {
+    b.closes.splice(0, 1, { at: run(1) - 10 * M, n: 3, faulted: o.faulted ?? true, unsaved: [open] }, { at: run(1) + 10 * M, n: 4.2, faulted: false, unsaved: o.second ?? [open] }, { at: run(1) + 25 * M, n: 4.5, faulted: false, unsaved: o.third ?? [] });
+    b.caught = (start, at) => start < end(1) && at >= run(1) + 5 * M && at < (o.back ?? run(1) + 20 * M);
+    b.scoredAt.set('1a', run(1) + 45 * M);
+  };
+  const only = (change: (b: SeasonBook) => void) => rules((b) => { change(b); b.scoredAt.set('1c', run(1)); });
+  assertEquals(only(play()), []);
+  assertEquals(only((b) => { play()(b); b.caught = () => false; }), ['W3']); // the hours were right: the second run had to save them
+  assertEquals(only(play({ second: [] })), ['W2']); // saved on the wrong hours
+  assertEquals(only(play({ faulted: false })), ['W3']); // before the change nothing stood in the way
+  assertEquals(only((b) => { play({ third: [open] })(b); b.scoredAt.delete('1a'); }), ['W3']); // put back, and still not saved
+  assertEquals(only((b) => { play({ back: Infinity, third: [open] })(b); b.scoredAt.delete('1a'); }), ['W3']); // never put back: a week late in the end
+});
+Deno.test('W2: nothing at all may be written for a week caught unsaved by a change of hours: no row, and no score', () => {
+  const M = 60_000, open = { week: 1, user: 'a', symbol: 'A' };
+  // the prices failed at first (3), the hours were wrong for the closing run (4.2) and the scoring run after it, and right again for the third (4.5)
+  const play = (more: (b: SeasonBook) => void = () => {}, first = true) => rules((b) => {
+    b.closes.splice(0, 1, ...(first ? [{ at: run(1) - 10 * M, n: 3, faulted: true, unsaved: [open] }] : []), { at: run(1) + 10 * M, n: 4.2, faulted: false, unsaved: [open] }, { at: run(1) + 25 * M, n: 4.5, faulted: false, unsaved: [] });
+    b.caught = (start, at) => start < end(1) && at >= run(1) + 5 * M && at < run(1) + 20 * M;
+    b.runs.splice(1, 0, { at: run(1) + 15 * M, n: 4.3, faulted: false });
+    b.scoredAt.set('1a', run(1) + 45 * M); b.scoredAt.set('1c', run(1) + (first ? 0 : 45) * M);
+    more(b);
+  });
+  assertEquals(play(), []);
+  const row = (at: number, user = 'a', week = 1) => (b: SeasonBook) => { b.written = [{ at: run(1) + at * M, week, user, symbol: 'A' }]; };
+  assertEquals(play(row(10)), ['W2'], 'a row of it was written while the hours differed');
+  assertEquals([play(row(25)), play(row(-10)), play(row(10, 'a', 2)), play(row(10, 'c'))], [[], [], [], []], 'after they were put back, before they changed, another week, and a game that had its prices');
+  assertEquals(play((b) => b.scoredAt.set('1a', run(1) + 15 * M)), ['W2'], 'a score while the hours differed');
+  assertEquals(play((b) => b.scoredAt.set('1a', run(1) + 15 * M), false), ['W2'], 'and when no closing run had come before the change');
+  // its prices were saved before the change: it is scored from them, on whatever hours
+  assertEquals(rules((b) => { b.runs[0].faulted = true; b.caught = (start, at) => start < end(1) && at >= run(1) + 5 * M; for (const id of ['1a', '1c']) b.scoredAt.set(id, run(1) + 45 * M); }), []);
+});
 Deno.test('W3: a week-end run that comes only before the prices can be read is no run at all', () => {
   // five minutes after the close, when they can be read after ten; nothing is saved and nothing is scored
-  assertEquals(rules((b) => { b.wait = 10 * 60_000; b.closes = b.closes.map((c) => ({ ...c, at: c.at + (c.n === 12 ? 0 : 7 * 60_000) })); for (const id of ['4a']) b.scoredAt.delete(id); }), ['W3']);
+  assertEquals(rules((b) => { b.wait = () => 10 * 60_000; b.closes = b.closes.map((c) => ({ ...c, at: c.at + (c.n === 12 ? 0 : 7 * 60_000) })); for (const id of ['4a']) b.scoredAt.delete(id); }), ['W3']);
 });
 Deno.test('W3: a week scored a week late fails, even when its prices were saved late and it was the first run after that', () => {
   const lines = broken((b) => {

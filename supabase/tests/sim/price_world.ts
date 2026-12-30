@@ -93,6 +93,10 @@ export function marketCap(seed: number, sym: string): number | null {
 export class PriceWorld {
   readonly requests: Array<{ at: number; url: string }> = [];
   readonly faults: Fault[] = [];
+  /** Planted: a request made from `from` to `to` takes `ms` to be answered, and the answer is of the moment it is given. */
+  slow: { from: number; to: number; ms: number; hits: number } | null = null;
+  /** Let the sim clock run on (the world says how). */
+  sleep: (ms: number) => void = () => {};
   /** Every request an injected fault broke, and the stocks it asked for (none: it was about no stock, such as the clock). */
   readonly broken: Array<{ at: number; symbols: string[]; /** The run of a job that made it. */ run?: number }> = [];
   /** How many requests a fault has broken so far (a caller compares it before and after its own call). */
@@ -130,7 +134,7 @@ export class PriceWorld {
   leftUnread(sym: string, at: number, opening: boolean, of: { run?: number; stocks?: string[] } = {}): boolean {
     const S = sym.toUpperCase(), pass = this.passes.get(of.run ?? at);
     if (!pass) return false;
-    if (opening && !this.evening) {
+    if (opening && this.hoursAt(at) === 'regular') {
       const has = pass.asked.filter((r) => r.opening && r.named.includes(S)), key = (xs: string[]) => [...new Set(xs.map((x) => x.toUpperCase()))].sort().join();
       const own = of.stocks ? has.filter((r) => key(r.named) === key(of.stocks!)) : has, reads = own.length ? own : has;
       return reads.some((r) => r.bad && r.named.length > 1) && reads.every((r) => r.failed);
@@ -148,8 +152,26 @@ export class PriceWorld {
     };
     return out(pass) && !(out(pass.before) && out(pass.before?.before));
   }
+  /** Which hours were in force from when. A question about a moment is answered by the hours of that moment, never by today's. */
+  private readonly schedules: Array<{ from: number; hours: Hours }>;
+  hoursAt(ms: number): Hours { return this.schedules.findLast((s) => s.from <= ms)!.hours; }
+  /** The hours in force now. */
+  get hours(): Hours { return this.hoursAt(this.now()); }
+  /** From now on these hours are in force (World.setHours). Only while the market is shut under both: a change inside a window is not played. */
+  switchHours(hours: Hours) {
+    const at = this.now();
+    if (this.marketOpen(at) || this.added.sessionAt(at)) throw new Error('price world: the hours change only while the market is shut under both');
+    this.schedules.push({ from: at, hours });
+  }
+  /** The hours a trading day is traded on: those in force on the evening before it, when a 23-hour day opens. */
+  private dayHours(date: string): Hours { return this.hoursAt(this.added.window(date)?.[0] ?? sessionBounds(date).open); }
+  /** The added hours, for a week that began while they were in force. */
+  readonly addedFor = (weekStart: number): AddedHours | undefined => this.hoursAt(weekStart) === 'extended' ? this.added : undefined;
+  /** A week that began under other hours than those in force at `at`: the app must write nothing for it until they are put back (RUBRIC.md, W2 to W5). */
+  readonly caught = (weekStart: number, at: number): boolean => this.hoursAt(weekStart) !== this.hoursAt(at);
   /** The clock the supplier answers by (the sim clock). */
-  constructor(readonly seed: number, private now: () => number, /** The schedule in force: `extended` is the 23-hour day (added_hours.ts). */ readonly hours: Hours = 'regular') {
+  constructor(readonly seed: number, private now: () => number, /** The schedule in force at first: `extended` is the 23-hour day (added_hours.ts). */ first: Hours = 'regular') {
+    this.schedules = [{ from: -Infinity, hours: first }];
     this.added = new AddedHours(this.seed, (s, m) => this.tape(s, m), (s, t) => this.hasPrice(s, t), (s, date) => {
       let d = addDays(date, -1);
       while (!isSession(d)) d = addDays(d, -1);
@@ -161,7 +183,7 @@ export class PriceWorld {
   readonly added: AddedHours;
   /** May the stock be traded at `ms`: has it a live price? Under today's hours any price is one. */
   live(sym: string, ms: number): boolean {
-    return this.hours === 'regular' ? this.hasPrice(sym, ms) : this.added.live(sym.toUpperCase(), ms) !== null;
+    return this.hoursAt(ms) === 'regular' ? this.hasPrice(sym, ms) : this.added.live(sym.toUpperCase(), ms) !== null;
   }
   /** Could a live trade have had a price for it then: has it one, and could it be read? */
   tradable(sym: string, ms: number): boolean { return this.live(sym, ms) && this.canPrice(sym, ms); }
@@ -169,10 +191,10 @@ export class PriceWorld {
   readonly forTrades = { priceAt: (s: string, ms: number) => this.priceAt(s, ms), hasPrice: (s: string, ms: number) => this.live(s, ms), marketOpen: (ms: number) => this.marketOpen(ms) };
   /** A stock's first and last price of a scored week. */
   weekStartPrice(sym: string, weekStart: number): number {
-    return this.hours === 'regular' ? this.dailyOpen(sym, etDate(weekStart)) : this.added.weekStart(sym.toUpperCase(), weekStart);
+    return this.hoursAt(weekStart) === 'regular' ? this.dailyOpen(sym, etDate(weekStart)) : this.added.weekStart(sym.toUpperCase(), weekStart);
   }
   weekEndPrice(sym: string, weekStart: number, weekEnd: number): number {
-    return this.hours === 'regular' ? this.dailyClose(sym, etDate(weekEnd - MIN)) : this.added.weekEnd(sym.toUpperCase(), weekStart, weekEnd);
+    return this.hoursAt(weekStart) === 'regular' ? this.dailyClose(sym, etDate(weekEnd - MIN)) : this.added.weekEnd(sym.toUpperCase(), weekStart, weekEnd);
   }
 
   /** Planned prices: a stock has this one price for the whole of [from, to). Everything reads it as it reads the tape. */
@@ -238,14 +260,14 @@ export class PriceWorld {
   }
   /** The price a stock has at `ms`: its latest trade, however old. */
   priceAt(sym: string, ms: number): number {
-    const added = this.hours === 'extended' ? this.added.now(sym.toUpperCase(), ms) : null;
+    const added = this.hoursAt(ms) === 'extended' ? this.added.now(sym.toUpperCase(), ms) : null;
     return added ? added.price : this.lastTrade(sym.toUpperCase(), ms).p;
   }
   tradeTime(ms: number): number { return this.lastSessionMinute(ms); }
   /** The stock's first real price of that day's session, or null if it has none all day (or the day has no session). */
   firstPrice(sym: string, date: string): { at: number; price: number } | null {
     if (!isSession(date)) return null;
-    if (this.hours === 'extended') { // the first live one, from 9 PM the evening before
+    if (this.dayHours(date) === 'extended') { // the first live one, from 9 PM the evening before
       const w = this.added.window(date)!, S = sym.toUpperCase(), { open } = sessionBounds(date);
       // in the regular session a trade of any age is live for a buy: one from before the open is not this day's price
       for (let at = w[0]; at < w[1]; at += MIN) { const p = this.added.live(S, at); if (p && (at < open || p.at >= open)) return { at, price: p.price }; }
@@ -283,19 +305,17 @@ export class PriceWorld {
 
   /** May stocks be traded at `ms`? (the hours in force) */
   marketOpen(ms: number): boolean {
-    if (this.hours === 'extended') return this.added.sessionAt(ms) !== null;
+    if (this.hoursAt(ms) === 'extended') return this.added.sessionAt(ms) !== null;
     const d = etDate(ms), b = sessionBounds(d);
     return isSession(d) && ms >= b.open && ms < b.close;
   }
   /** The session on at `ms`, or null. */
   sessionAt(ms: number): { date: string; open: number; close: number } | null {
-    if (this.hours === 'extended') return this.added.sessionAt(ms);
+    if (this.hoursAt(ms) === 'extended') return this.added.sessionAt(ms);
     return this.marketOpen(ms) ? { date: etDate(ms), ...this.regular(etDate(ms)) } : null;
   }
 
   // ── what a claim may be filled at, source by source (claim_model.ts puts them in order) ──────────────────
-  /** Do the hours in force open a trading day in the evening before it? */
-  get evening(): boolean { return this.hours === 'extended'; }
   regular(date: string): { open: number; close: number } { const { open, close } = sessionBounds(date); return { open, close }; }
   lastTradeAt(sym: string, ms: number): { at: number; price: number } | null {
     if (!this.hasPrice(sym, ms)) return null;
@@ -322,10 +342,13 @@ export class PriceWorld {
     for (let i = 0, d = etDate(ms); i < 10; i++, d = addDays(d, -1)) if (isSession(d) && sessionBounds(d).close <= ms) return d;
     throw new Error('price world: no session within 10 days');
   }
-  /** The first session that opens after `ms`. */
+  /** The first session that opens after `ms`, each on the hours it is traded on. */
   nextSession(ms: number): { date: string; open: number } {
-    if (this.hours === 'extended') return this.added.nextSession(ms);
-    for (let i = 0, d = etDate(ms); i < 10; i++, d = addDays(d, 1)) if (isSession(d) && sessionBounds(d).open > ms) return { date: d, open: sessionBounds(d).open };
+    for (let i = 0, d = etDate(ms); i < 10; i++, d = addDays(d, 1)) {
+      if (!isSession(d)) continue;
+      const open = this.dayHours(d) === 'extended' ? this.added.window(d)![0] : sessionBounds(d).open;
+      if (open > ms) return { date: d, open };
+    }
     throw new Error('price world: no session within 10 days');
   }
   /**
@@ -342,7 +365,7 @@ export class PriceWorld {
   }
 
   // ── faults ──────────────────────────────────────────────────────────────
-  private leftOut(sym: string, t: number): boolean {
+  leftOut(sym: string, t: number): boolean {
     return this.faults.some((f) => f.kind === 'left_out' && t >= f.from && t < f.to && f.symbols?.includes(sym.toUpperCase()));
   }
   private faultFor(url: URL, t = this.now()): Fault | undefined {
@@ -365,7 +388,7 @@ export class PriceWorld {
     const latest = ['trades', 'bars', 'quotes'].map((k) => fault(`${sym}/${k}/latest`));
     const daily = fault(`${sym}/bars`);
     const day = etDate(ms), hours = isSession(day) ? sessionBounds(day) : null;
-    if (this.hours === 'extended' && !(hours && ms >= hours.open && ms < hours.close)) {
+    if (this.hoursAt(ms) === 'extended' && !(hours && ms >= hours.open && ms < hours.close)) {
       const [trade, , quote] = latest;
       if (!trade || !failed(fault(`${sym}/trades`))) return true; // a last trade
       if (!quote && this.added.live(sym.toUpperCase(), ms)) return true;
@@ -377,6 +400,8 @@ export class PriceWorld {
 
   // ── the supplier ────────────────────────────────────────────────────────
   alpaca = (url: URL): Response => {
+    const slow = this.slow && this.now() >= this.slow.from && this.now() < this.slow.to ? this.slow : null;
+    if (slow) { slow.hits++; this.sleep(slow.ms); }
     const now = this.now();
     this.requests.push({ at: now, url: url.href });
     const fault = this.faultFor(url);

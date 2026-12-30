@@ -230,8 +230,30 @@ League lifecycle, "League size").
   claim of the same manager that filled (ruled 2026-11-23). Both are allowed only when the
   facts of that run call for them: the check works the run out on its own and compares.
   `failed` for no price, or for a price of zero or less, is never allowed, because that
-  claim keeps waiting (see the C8 note). `failed` because the run did not happen that day
-  is not ruled. A report says it was not judged and never counts it as passed.
+  claim keeps waiting (see the C8 note).
+  - **A run that did not happen** (2026-12-26; this replaces "is not ruled", which was out
+    of date). A claim whose day passed because our own run did not happen moves to the
+    next opening by itself, as an ordinary claim there (the claims plan, sections 9 and
+    10; the plan approved 2026-11-23, live since 2026-12-09). No path writes `missed_run`.
+    So when no call reaches the claims function for a whole window, every claim that was
+    due is still pending at the next opening, with its next trading day. One that ended,
+    for any reason, or is gone, fails C6. When a call arrives late inside the window, the
+    claims run then: on the regular hours at the opening's price however late, on the
+    longer hours at the price of the minute the run fills them (C8). The late-run check
+    is such a call (2026-12-28, seen by the Test Lead): 15 minutes after the opening it
+    writes the league's late row and calls the claims function itself, so stopping the
+    claims job alone gives a late run, not a carried claim. In that play a claim that
+    could fill at that minute and was carried instead fails C6.
+  - **A claim that waits while the claims job is stopped** (2026-12-28; seen by the Test
+    Lead, and in the claims-wait plan, section 6, "the stale arm"). The check also calls
+    the claims function every 5 minutes while claims wait and nobody has tried them. So
+    with the claims job stopped a waiting claim is still tried, every 5 minutes and not
+    every minute, and fills on its own day at the first call that finds a price, at that
+    minute's price (C8). C2's "every minute" is judged only while the claims job runs.
+    With it stopped: a call that found a price and did not fill the claim fails C2; so
+    does a claim carried at the close when some call that day found a price for it; a
+    fill up to about 5 minutes after the price first shows does not. A claim with no
+    price at any call is carried at the window's close as on any day.
 - **W6 and W10, a manager in cash and the percent** (2026-12-23). Raised by the Test
   Lead. Two things decided games and no rule wrote them down. First, the rules said a
   manager with no stocks loses, and did not say whether a manager who sold everything is
@@ -295,6 +317,50 @@ League lifecycle, "League size").
     then prices from the regular feed so that the draft does not stop (D2), and a report
     says the pick was not judged.
   - The Planner's reading, as the bullet it comes from is. D4 keeps "legal at its price".
+- **O6 and C1, when the market is shut on the longer hours** (2026-12-26). Raised by the
+  Orchestrator for the season on the 23-hour day. Trading day D's window runs from 9:00 PM
+  Eastern the evening before to 8:00 PM on D (the switch spec, section 1). So trading is
+  open from Sunday 9:00 PM to Friday 8:00 PM and shut in between from 8:00 to 9:00 PM. A
+  holiday has no window: the market is shut from 8:00 PM the evening before it to 9:00 PM
+  on it. A half day's window ends at 5:00 PM, a figure in the schedule's own row and not
+  measured. The close is not part of the window: a trade at 8:00:00 PM is refused.
+  - O6 fails when a trade goes through in a shut stretch, and when one inside the window
+    is refused for the hours. Between 8:00 and 9:00 PM a busy stock already has a fresh
+    overnight quote; a trade on it is still refused, and for the hours, not for the price
+    (O4: a refusal names what truly stopped the trade).
+  - Inside the window and outside 9:30 AM to 4:00 PM a trade also needs a live price, and
+    that refusal is O4's. On the simulator's supplier no stock has one from 4:00 to 8:00
+    PM or from 4:00 to 9:30 AM, so every trade then is refused for the price. That is
+    right, and it is not O6's business.
+  - C1's "closed" is the same stretches: a claim can be placed between 8:00 and 9:00 PM,
+    and runs at 9:00 PM that evening (C2).
+- **W2 to W5, W10 and J3, a change of hours with a season running** (2026-12-26). Raised
+  by the Planner in the scope for the 23-hour season; the reading is the Planner's, agreed
+  by the Orchestrator, and not put to Giorgio (Rules, Trading, "A week is scored on the
+  hours it was traded on"). The hours are changed only while the market is shut under both
+  sets, from Friday 8:00 PM to Sunday 9:00 PM Eastern.
+  - **Each week is judged on the hours in force while it was traded.** Its first and last
+    price, and which buys are mid-week, come from that week's own window. O6 and C1 are
+    judged at each moment on the hours in force then.
+  - A claim placed before the change runs at the next opening under the hours in force
+    when that opening comes. One that ends for a missed day fails C6.
+  - A week whose closing prices were saved before the change is scored after it from those
+    prices, at the first scoring run. That is W3 as written.
+  - **A week caught unsaved by the change is refused, and that is right.** Its window is
+    stored with its games, the hours in force give another, and the jobs must write
+    nothing for it: no row, no score. A row or a score written for that week while the
+    hours differ fails W2. The run that refused it left work undone, so it must not end as
+    a success (J2). For J5 and J6 the change itself is the planted fault.
+  - It clears when the hours are put back. From then J3 judges it: the closing prices,
+    those of the week's own hours, are written within two firings of the week-end job, and
+    the week is scored within two firings of the scoring job. Put back before Sunday
+    14:35Z, that is the weekend repair run and Sunday's 15:00Z scoring run, and W3 is
+    judged as written: the week is not a week late. Put back after Sunday's jobs, the week
+    waits for Monday's repair run and Friday's scoring. Only then is "never a week late"
+    not judged for that one week, and the report says how late it was scored.
+  - Not played, so not judged: a week with no saved row at all and no scored game when
+    the hours change. The app moves that week to the new hours and closes it on them.
+    Accepted, because the switch's checklist asks that no finished week is unscored.
 - **J2, a scoring run that refused everything** (2026-12-23). Raised by the Test Lead. By
   its reading, `process-week-results` ends as `success` when a closed week had matchups
   to score and every one was refused by the eligibility guards. J2 fails that: the job
