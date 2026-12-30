@@ -119,10 +119,23 @@ export function standings(games: Game[], members: ClaimBook['members'], throughW
 /** A claim that waited, from the run that left it waiting to the one that did not. */
 export interface Wait { claim: Claim; why: Why; from: number; to: number }
 /**
- * One firing of the claims job. `able`: nothing injected kept it from doing its work. `no`: its place among all the runs of all
- * jobs. `wrote`: the last change to a claim before it, and the last once it was over; what came in between is its own.
+ * One firing of the claims job. `able`: nothing injected kept it from doing its work. `refused`: it turned the call away, and nothing
+ * injected made it: it is judged like any run, and it settled and tried nothing. `no`: its place among all the runs of all jobs.
+ * `wrote`: the last change to a claim before it, and the last once it was over; what came in between is its own.
  */
-export interface ClaimRun { at: number; able: boolean; no?: number; wrote?: [number, number] }
+export interface ClaimRun { at: number; able: boolean; refused?: boolean; no?: number; wrote?: [number, number] }
+/**
+ * How long a claim that was tried at `from` may go untried (C2's note): until the claims job next fires, or until its check calls the
+ * function, which it does once nobody has tried for five minutes. `stops`: what a scenario kept still, and when; for that long and no longer.
+ */
+export function untriedFor(stops: Array<{ job?: string; fn?: string; from: number; to: number }>): (from: number) => number {
+  const fires = (job: string, t: number) => {
+    let at = Math.ceil(t / MIN) * MIN;
+    for (let s; (s = stops.find((x) => x.job === job && at >= x.from && at < x.to));) at = Math.ceil(s.to / MIN) * MIN;
+    return at;
+  };
+  return (from) => Math.max(MIN, Math.min(fires('claims_run', from + 1), fires('claims_run_check', from + 5 * MIN)) - from);
+}
 /** What the walk through a league's claims found out, for the rules of live trades (C9, O4) and of the job (J2, J3). */
 export interface Walk {
   leagueId: string;
@@ -141,7 +154,7 @@ export interface Walk {
 export function checkClaims(
   r: Rubric, B: ClaimBook, calls: ClaimCall[], tape: ClaimTape,
   /** Every firing of the claims job (default: one a minute, each able). */ runs?: ClaimRun[],
-  /** How long a waiting claim may go untried between these two moments: a minute, and longer while the job stands still (C2's note). */ every: (from: number, to: number) => number = () => MIN,
+  /** How long a waiting claim that was tried at this moment may go untried: a minute, and longer while the job stands still (C2's note). */ every: (from: number) => number = () => MIN,
 ): Walk {
   const league = B.leagueId;
   const fail = (rule: string, at: number, what: string, expected: string, found: string, user?: string) => r.fail({ rule, league, user, at, what, expected, found });
@@ -265,11 +278,11 @@ export function checkClaims(
     const close = tape.sessionAt(w.from)?.close;
     if (close === undefined || slow.has(w.claim.id)) continue;
     r.examined('C2');
-    const to = Math.min(w.to, close, B.end), tries = [w.from, ...runs.map((x) => x.at).filter((at) => at > w.from && at < to), to];
-    const k = tries.findIndex((at, n) => n > 0 && at - tries[n - 1] > every(tries[n - 1], at));
+    const to = Math.min(w.to, close, B.end), tries = [w.from, ...runs.filter((x) => !x.refused && x.at > w.from && x.at < to).map((x) => x.at), to];
+    const k = tries.findIndex((at, n) => n > 0 && at - tries[n - 1] > every(tries[n - 1]));
     if (k < 0) continue;
     slow.add(w.claim.id);
-    fail('C2', tries[k], `The claim on ${w.claim.symbol} waited longer than it may for its next try.`, `a try within ${every(tries[k - 1], tries[k]) / MIN} minutes of ${iso(tries[k - 1])}`, `none until ${iso(tries[k])}`, w.claim.user);
+    fail('C2', tries[k], `The claim on ${w.claim.symbol} waited longer than it may for its next try.`, `a try within ${every(tries[k - 1]) / MIN} minutes of ${iso(tries[k - 1])}`, `none until ${iso(tries[k])}`, w.claim.user);
   }
 
   // what the managers asked for, against what was kept
@@ -368,15 +381,16 @@ export function checkClaims(
       // any other run goes on: only a claim whose own stock could not be read waits for it, and keeps its place
       ({ verdicts } = judged(at, due, (x) => got(x) ? price(x)?.price ?? null : null));
     }
-    ran.add(s.date);
+    if (!x.refused) ran.add(s.date);
     r.examined('C2');
     if (early) return;
-    if (opening) walk.settled.set(s.date, at);
+    if (opening && !x.refused) walk.settled.set(s.date, at);
     const v = verdicts.find((x) => x.status !== 'waiting');
     if (v && !told.has(s.date)) {
       told.add(s.date);
       fail(v.status === 'won' ? 'C2' : 'C6', at, `The claim on ${v.claim.symbol} was still waiting after a run that had to end it.`, `${v.status} at ${iso(at)}: ${v.why}`, 'still waiting', v.claim.user);
-    } else if (opening && x.wrote && began !== x && !told.has(s.date)) {
+    } else if (x.refused) return; // it looked at no claim: what waited still waits for its next try
+    else if (opening && x.wrote && began !== x && !told.has(s.date)) {
       // every claim has to wait, and nothing holds the opening back: from now on they wait one by one, and the league trades again
       told.add(s.date);
       fail('C2', at, 'The opening did not settle its claims, though nothing held it back.', `every claim left waiting for itself at ${iso(at)}`, 'the whole league still waits');
@@ -414,9 +428,10 @@ export function checkClaims(
     }
     line = next;
   }
-  /** Its day passed without a run. Nobody has ruled how such a claim ends (C6's note), so its ending is not judged; the run that never came is C2's. */
+  /** It ended because its day passed without a run. Such a claim moves to the next opening, whatever kept the run away (C6's note); the run that never came is C2's. */
   function missed(at: number, c: Claim) {
-    notJudged(at, c);
+    r.examined('C6');
+    fail('C6', at, `The claim on ${c.symbol} ended because its day passed with no run.`, 'moved to the next opening', `${c.status}: ${c.reason}`, c.user);
     r.examined('C2');
     const s = tape.nextSession(Date.parse(`${c.runDate}T00:00:00Z`));
     if (!told.has(c.runDate) && !broken([c], s.open, s.open + HOLD)) fail('C2', at, `The claim on ${c.symbol} did not run on its day.`, `run at the opening on ${c.runDate}`, 'no run that day', c.user);
