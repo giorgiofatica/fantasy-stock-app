@@ -178,24 +178,22 @@ export function reportDateLabel(filledOn: Record<string, string>, runDate: strin
 
 export interface ReportRow {
   userId: string;
-  /** The place in the waiver order the manager was served from; null if the server had none. */
-  position: number | null;
   buy: TradeLine;
   sell: TradeLine | null;
 }
 
-/** One day's filled claims, in the server's order (the order served). Null on any malformed row. */
+/** One day's filled claims, in the server's order (the order served). Null on any malformed row. The reply's `position` (the manager's place in
+ * the waiver order at that fill) is not read: a winner moves to the back at once, so two winners in one run can both be 1st. */
 export function parseReport(data: unknown): ReportRow[] | null {
   if (!Array.isArray(data)) return null;
   const out: ReportRow[] = [];
   const num = (v: unknown) => (v == null || !Number.isFinite(Number(v)) ? null : Number(v));
   for (const raw of data) {
     if (!raw || typeof raw !== 'object') return null;
-    const r = raw as { user_id?: unknown; position?: unknown; symbol?: unknown; price?: unknown; sell_symbol?: unknown; sell_price?: unknown };
+    const r = raw as { user_id?: unknown; symbol?: unknown; price?: unknown; sell_symbol?: unknown; sell_price?: unknown };
     if (typeof r.user_id !== 'string' || typeof r.symbol !== 'string') return null;
     out.push({
       userId: r.user_id,
-      position: typeof r.position === 'number' ? r.position : null,
       buy: { symbol: r.symbol, price: num(r.price) },
       // A claim paid from cash names no stock: it has no Sold line.
       sell: typeof r.sell_symbol === 'string' && r.sell_symbol ? { symbol: r.sell_symbol, price: num(r.sell_price) } : null,
@@ -206,21 +204,14 @@ export function parseReport(data: unknown): ReportRow[] | null {
 
 export interface ReportCard {
   userId: string;
-  /** "1st", from the manager's FIRST fill of the day; null when the server named no place. */
-  place: string | null;
-  fills: { buy: TradeLine; sell: TradeLine | null }[];
+  /** "1st": the card's place in the day's list, so no number repeats and none is skipped. */
+  place: string;
+  fill: { buy: TradeLine; sell: TradeLine | null };
 }
 
-/** One card per manager, in the order they were first served; a second fill by the same manager joins their card. */
+/** One card per filled claim, in the order served, as ESPN's report does (Giorgio, 2026-12-30: "let's do B"). A manager who won twice has two cards. */
 export function reportCards(rows: readonly ReportRow[]): ReportCard[] {
-  const cards: ReportCard[] = [];
-  for (const r of rows) {
-    const fill = { buy: r.buy, sell: r.sell };
-    const card = cards.find((c) => c.userId === r.userId);
-    if (card) card.fills.push(fill);
-    else cards.push({ userId: r.userId, place: r.position === null ? null : ordinal(r.position), fills: [fill] });
-  }
-  return cards;
+  return rows.map((r, i) => ({ userId: r.userId, place: ordinal(i + 1), fill: { buy: r.buy, sell: r.sell } }));
 }
 
 /** The days listed under the date when it opens in place: every report day the server named, except the one shown (it is the list's first row). */
