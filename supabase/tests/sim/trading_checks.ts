@@ -32,7 +32,7 @@ export interface Ledger {
   rows: LedgerRow[];
 }
 /** A call to record-trade that a manager's own client made. */
-export interface TradeCall { at: number; user?: string; action: string; symbol: string; sellSymbol?: string; status: number; ok: boolean; reason?: string }
+export interface TradeCall { at: number; user?: string; action: string; symbol: string; sellSymbol?: string; /** The sale a buy names to pay for it, by trade id. */ sale?: string; status: number; ok: boolean; reason?: string }
 /** What the checks ask of the price world. */
 export interface Tape { priceAt(symbol: string, ms: number): number; hasPrice(symbol: string, ms: number): boolean; marketOpen(ms: number): boolean }
 
@@ -83,7 +83,7 @@ export function tradeCalls(w: World, leagueId: string): TradeCall[] {
     const b = (c.req ?? {}) as Record<string, unknown>;
     if (c.fn !== 'record-trade' || b.league_id !== leagueId || !['buy', 'sell', 'swap'].includes(String(b.action))) continue;
     const r = (c.res ?? {}) as { ok?: boolean; reason?: string };
-    out.push({ at: c.at, user: c.user, action: String(b.action), symbol: String(b.symbol), sellSymbol: b.sell_symbol as string | undefined, status: c.status, ok: r.ok === true, reason: r.reason });
+    out.push({ at: c.at, user: c.user, action: String(b.action), symbol: String(b.symbol), sellSymbol: b.sell_symbol as string | undefined, sale: b.sold_trade_id as string | undefined, status: c.status, ok: r.ok === true, reason: r.reason });
   }
   return out;
 }

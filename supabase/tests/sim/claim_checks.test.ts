@@ -30,6 +30,7 @@ const tapeWith = (over: Partial<ClaimTape> = {}): ClaimTape => {
     lastTradeAt: (s, t) => { const x = (over.firstPrice ?? ((y: string, d: string) => ({ at: openOn(d), price: PRICE[y] })))(s, day(t)); return x && x.at <= t ? x : { at: openOn(day(t)) - DAY, price: PRICE[s] }; },
     middle: () => null, minuteClose: () => null, liveQuote: () => null,
     savedPrice: (s) => PRICE[s],
+    priceAt: (s) => PRICE[s],
     readBroken: () => false,
     ...over,
   };
@@ -188,10 +189,29 @@ const failsFirst = (reason: string, offList?: Map<string, number>) => {
   checkClaims(r, c.book, c.calls, c.tape);
   return { broke: r.violations.map((v) => `${v.rule}: ${v.expected} | ${v.found}`), notes: r.notes.length, c6: r.counts.get('C6') };
 };
-Deno.test('C6: a reason this check cannot verify is not judged, and the claims after it are', () => {
-  const whole = new Rubric(), g = good();
-  checkClaims(whole, g.book, g.calls, g.tape);
-  for (const why of ['draft_not_completed', 'season_completed']) assertEquals(failsFirst(why), { broke: [], notes: 1, c6: whole.counts.get('C6')! - 1 });
+Deno.test('C6: a claim that ends because the league is not in a season is a fault in mid-season', () => {
+  for (const why of ['draft_not_completed', 'season_completed']) {
+    assertEquals(failsFirst(why).broke, [`C6: won: first in line who could have it | failed: ${why}`]);
+    assertEquals(extra(why).broke, [`C6: failed: the roster is full | failed: ${why}`], 'also for a claim that had to fail');
+  }
+});
+Deno.test('C6: once the season is over every claim ends for that, and for nothing else', () => {
+  const play = (over: number, end: (c: Claim) => Claim = (x) => ends(x, 'failed', 'season_completed')) => {
+    const c = good();
+    c.tape = lateX(30); c.calls = []; c.book.end = RUN + 5 * MIN; c.book.over = over; c.runs = everyMinute();
+    c.book.ledger.rows = c.book.ledger.rows.slice(0, 3);
+    c.book.events = [...c.book.events.slice(0, 4), ...[c1, c2, c3].map((x) => ({ at: MON, claim: end(x), was: x })).filter((e) => e.claim.status !== 'pending')];
+    return found(c);
+  };
+  assertEquals(play(SUN + 60 * MIN), [], 'it ended after they were placed, and no price is waited for');
+  assertEquals(play(MON), play(Infinity), 'at the very end of the last week it is not over yet');
+  assertEquals(rulesOf(play(Infinity)), ['C2', 'C6']);
+  const over = 'C6: failed: the season is over | ';
+  // a listed reason, ones no rule lists, a server error's, and none at all
+  for (const why of ['roster_full', 'league_not_found', 'not_a_member', 'unhandled', 'a_new_reason']) assertEquals(play(SUN + 60 * MIN, (x) => ends(x, 'failed', why)), [`${over}failed: ${why}`], why);
+  for (const why of ['', null]) assertEquals(play(SUN + 60 * MIN, (x) => ends(x, 'failed', why)), [`${over}failed`], 'no reason');
+  assertEquals(play(SUN + 60 * MIN, (x) => (x.id === 'c1' ? x : ends(x, 'failed', 'season_completed')))[0], `${over}still waiting`);
+  assertEquals(play(SUN + 60 * MIN, (x) => x)[0], `C6: failed at ${new Date(MON).toISOString()}: the season is over | still waiting`);
 });
 Deno.test('C6: a claim fails as not_draftable only once its stock has left the list, and then it has to', () => {
   const said = ['C6: won: first in line who could have it | failed: not_draftable'];
@@ -456,16 +476,34 @@ Deno.test('C2: an opening settled too early is a fault also when it ended nothin
   assertEquals(play(5, 'waiting', down), [`C2: nothing before ${new Date(MON + 10 * MIN).toISOString()}: X could not be read | every claim was left waiting`]);
   assertEquals(play(10, 'waiting', down), []);
 });
-Deno.test('C2: claims that end because the season is over wait for no price', () => {
-  const play = (why: string) => {
+Deno.test('C2: an opening in which every claim has to wait settles at 9:33, and is not put off again', () => {
+  // each run says what it wrote: `m` minutes after 9:30 one leaves the claim waiting (none: every run puts the opening off)
+  const play = (m: number | null, over: Partial<ClaimTape> = {}, off: Array<{ from: number; to: number }> = []) => {
     const c = good();
-    c.tape = lateX(30); c.calls = []; c.book.end = RUN + MIN;
+    c.tape = lateX(30, over); c.calls = []; c.book.end = MON + 20 * MIN;
     c.book.ledger.rows = c.book.ledger.rows.slice(0, 3);
-    c.book.events = [...c.book.events.slice(0, 4), ...[c1, c2, c3].map((x) => ({ at: RUN, claim: ends(x, 'failed', why), was: x }))];
-    return rulesOf(found(c));
+    c.book.events = [{ ...c.book.events[0], id: 1 }, { id: 2, at: SUN, claim: c1, was: null }, ...(m === null ? [] : [{ id: 3, at: MON + m * MIN, claim: { ...c1, stage: 'waiting' }, was: { ...c1, stage: 'queued' } }])];
+    c.runs = Array.from({ length: 20 }, (_, i) => ({ at: MON + i * MIN, no: i, able: !off.some((o) => i >= o.from && i < o.to), wrote: m === null || i < m ? [2, 2] : i === m ? [2, 3] : [3, 3] }));
+    return found(c);
   };
-  assertEquals(play('season_completed'), []);
-  assertEquals(play('roster_full').slice(0, 1), ['C2']);
+  const late = (m: number) => [`C2: every claim left waiting for itself at ${new Date(MON + m * MIN).toISOString()} | the whole league still waits`];
+  assertEquals(play(3), []);
+  assertEquals(play(4), late(3));
+  assertEquals(play(null), late(3), 'it never settled');
+  // a read that failed may hold it for ten minutes, and a run that could not save anything for as long as that lasts
+  const down: Partial<ClaimTape> = { readBroken: (s, a) => s === 'X' && a < MON + 20 * MIN };
+  assertEquals([play(10, down), play(11, down)], [[], late(10)]);
+  assertEquals([play(8, {}, [{ from: 0, to: 8 }]), play(9, {}, [{ from: 0, to: 8 }])], [[], late(8)]);
+});
+Deno.test('C2: a claim that ended in no run of the job is a fault', () => {
+  const play = (wrote: [number, number], at = RUN) => {
+    const c = good();
+    c.book.events = c.book.events.map((e, i) => ({ ...e, id: i + 1 })); c.book.end = RUN + 2 * MIN;
+    c.runs = [{ at: MON, no: 1, able: false, wrote: [4, 4] }, { at, no: 2, able: true, wrote }];
+    return found(c);
+  };
+  assertEquals(play([4, 8]), []);
+  assertEquals(play([8, 8])[0], 'C2: a claim ends in a run of the claims job | X won, X lost, Y void', 'something else wrote it before the run began');
 });
 /** u3, first in line, claims Y for C and then X, or X with the place they have free. */
 const two = (second: Partial<Claim>, change: (c: Case) => void = () => {}) => {
@@ -563,6 +601,33 @@ Deno.test('C9: nobody buys a stock a claim waits on for its price, and its manag
   assertEquals(play({ reason: 'stock_claimed' }), [`${blind}stock_claimed`], 'a word no other rule has');
   assertEquals(play({ reason: undefined }), [`${blind}HTTP 200`], 'and no word at all');
   assertEquals(play({ reason: 'symbol_owned' }), [`${blind}symbol_owned`], 'nobody owns it');
+  // every other word it could borrow has to be true as well: the market is open, X is on the list, the season runs, nothing else was written
+  const borrowed = ['market_closed', 'not_draftable', 'trade_conflict', 'season_completed', 'draft_not_completed', 'league_not_found', 'not_a_member', 'over_budget', 'no_eligible_slot', 'no_proceeds', 'proceeds_unavailable', 'invalid_price'];
+  for (const reason of borrowed) assertEquals(play({ reason }), [`${blind}${reason}`], reason);
+  for (const reason of ['unknown_symbol', 'budget_reserve', 'would_strand_slot', 'price_unavailable']) assertEquals(play({ reason }), [`${blind}${reason}`], `${reason}: only a draft pick is told that`);
+  assertEquals(play({ action: 'swap', sellSymbol: 'C', reason: 'roster_full' }), [`${blind}roster_full`], 'the sale makes the place');
+  assertEquals(play({ reason: 'trade_conflict' }, { symbol: 'Y' }), [], 'another trade got in between');
+  assertEquals(play({ user: 'stranger', reason: 'not_a_member' }), []);
+  // each word it could borrow is let through where it is true
+  assertEquals(play({ reason: 'symbol_owned' }, { t: SUN, kind: 'pick', user: 'u2' }), [], 'somebody drafted it');
+  c.book.over = T - MIN;
+  assertEquals(play({ reason: 'season_completed' }).filter((x) => x.startsWith('C3')), [], 'the season is over');
+  delete c.book.over;
+  // the money of a sale: only for a sale the manager named and does not have, or one their own buy of that moment took
+  c.book.ledger.mode = 'fixed_notional';
+  const money = (call: Partial<TradeCall>, row?: Partial<LedgerRow>) => play({ reason: 'proceeds_unavailable', ...call }, row), sold = { t: T - 5 * MIN, kind: 'sell' as const, symbol: 'C' }, lie = [`${blind}proceeds_unavailable`];
+  assertEquals([money({}), money({}, { symbol: 'Y', user: 'u2' }), money({ sale: 'z' }, sold)], [lie, lie, lie], 'none named, another manager bought, and theirs to spend');
+  assertEquals([money({}, { symbol: 'Y' }), money({ sale: 'gone' }), money({ sale: 'z' }, { ...sold, user: 'u2', symbol: 'B' })], [[], [], []], 'their own buy took it, no such sale, and another manager\'s');
+  assertEquals(money({ sale: 'gone', action: 'swap', sellSymbol: 'C' }), lie, 'a swap pays for itself');
+  c.book.ledger.mode = 'budget_cap';
+  assertEquals([money({ sale: 'gone' }), money({}, { symbol: 'Y' })], [lie, lie], 'only Equal stakes spends a sale');
+  c.book.offList = new Map([['X', T - MIN]]);
+  assertEquals(play({ reason: 'not_draftable' }).filter((x) => x.startsWith('C3')), [], 'it has left the list');
+  delete c.book.offList;
+  c.book.ledger.budget = 200;
+  assertEquals([play({ action: 'swap', sellSymbol: 'C', reason: 'over_budget' }), play({ reason: 'over_budget' })], [[`${blind}over_budget`], []], 'C pays for it, and without that sale there is not enough');
+  c.book.ledger.budget = 400;
+  assertEquals([play({ status: 429, reason: 'rate_limited' }), play({ status: 503, reason: 'calendar_unavailable' }), play({ reason: 'rate_limited' })], [[], [], [`${blind}rate_limited`]], 'answers given before the stock is looked at');
   assertEquals(play({ action: 'swap', sellSymbol: 'C', reason: 'not_owned' }), [`${blind}not_owned`], 'it is theirs');
   assertEquals(play({ action: 'swap', sellSymbol: 'B', reason: 'not_owned' }), [], 'it is not');
   assertEquals(play(null, {}), ['C9: refused | it went through']);
@@ -589,16 +654,20 @@ Deno.test('C9 counts as tried only where a claim stood in the way, and gave the 
   const c = good();
   c.tape = lateX(9999); c.runs = everyMinute(); c.calls = []; c.book.end = MON + 60 * MIN;
   c.book.ledger.rows = c.book.ledger.rows.slice(0, 3);
+  let stopped = { buys: 0, sales: 0 };
   const tried = (claims: Claim[], call: Partial<TradeCall>, row: Partial<LedgerRow> = {}) => {
     c.book.events = [c.book.events[0], ...claims.map((x) => ({ at: SUN, claim: x, was: null }))];
     const r = new Rubric(), t = MON + 30 * MIN;
-    checkBlocks(r, { ...c.book.ledger, rows: [...c.book.ledger.rows, { id: 'z', t, user: 'u3', symbol: 'Y', kind: 'buy', qty: 1, price: 125, slot: null, ...row }] }, [{ at: t, user: 'u3', action: 'buy', symbol: 'X', status: 200, ok: false, ...call }], checkClaims(new Rubric(), c.book, [], c.tape, c.runs), c.tape);
+    stopped = checkBlocks(r, { ...c.book.ledger, rows: [...c.book.ledger.rows, { id: 'z', t, user: 'u3', symbol: 'Y', kind: 'buy', qty: 1, price: 125, slot: null, ...row }] }, [{ at: t, user: 'u3', action: 'buy', symbol: 'X', status: 200, ok: false, ...call }], checkClaims(new Rubric(), c.book, [], c.tape, c.runs), c.tape);
     return r.counts.get('C9') ?? 0;
   };
   assertEquals(tried([], { reason: 'no_price' }), 0, 'no claim waits');
   assertEquals(tried([c1], { reason: 'no_price' }), 1);
   assertEquals(tried([c1], { reason: 'roster_full' }), 0, 'another rule answered');
   assertEquals(tried([c1], { reason: 'no_price' }, { symbol: 'X' }), 2, 'and a buy that went through');
+  // buys and sales are told apart, and one that another rule stopped is neither
+  const by = (call: Partial<TradeCall>) => { tried([c1], call); return [stopped.buys, stopped.sales]; };
+  assertEquals([by({ reason: 'no_price' }), by({ user: 'u1', action: 'sell', symbol: 'A', reason: 'claim_locked' }), by({ reason: 'roster_full' })], [[1, 0], [0, 1], [0, 0]]);
   // a stock without a price is refused whoever claimed it
   for (const [none, n] of [['X', 0], ['C', 0], ['Y', 1]] as const) {
     c.tape = lateX(9999, { tradable: (s) => s !== none });

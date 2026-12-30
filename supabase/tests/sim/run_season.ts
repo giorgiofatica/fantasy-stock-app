@@ -65,7 +65,7 @@ export async function runSeason(seed: number, outDir = '', keep?: (k: Kept) => v
   const w = await World.create({ seed, outDir, hours, include: wholeSeason(scenario) || scenario === 'claims' || scenario === 'waits' || scenario === 'outage' || scenario === 'access' ? SEASON_JOBS : scenario === 'faults' ? FAULT_JOBS : WEEK_JOBS });
   const hoursUnread = (t: number) => w.prices.hours === 'extended' && w.dbFaults.some((f) => t >= f.from && t < f.to && f.match.test('/rest/v1/rpc/trading_window_status'));
   const rubric = new Rubric(), jobs = new JobTape(w, rubric), tape = new ScoreTape(w), met = new Set<Met>(), judged = new Set<string>(), traded = new Set<string>();
-  const walks: Walk[] = [];
+  const walks: Walk[] = [], stopped = { buys: 0, sales: 0 };
   const claimRuns = () => w.scheduler.runs.filter((r) => r.kind === 'handler' && r.fn === 'claims-run').map((r) => ({ at: r.at, no: r.no, wrote: r.wrote, able: r.status! < 300 && !(r.faulted && w.dbFaults.some((f) => r.at >= f.from && r.at < f.to)) }));
   const judgeTrades = async (league: string) => {
     const l = await readLedger(w, league), trades = tradeCalls(w, league);
@@ -75,7 +75,8 @@ export async function runSeason(seed: number, outDir = '', keep?: (k: Kept) => v
     const claims = await readClaims(w, l, gone, clock.now());
     const walk = checkClaims(rubric, claims, claimCalls(w, league), w.prices, claimRuns());
     walks.push(walk);
-    checkBlocks(rubric, l, trades, walk, w.prices);
+    const by = checkBlocks(rubric, l, trades, walk, w.prices);
+    stopped.buys += by.buys; stopped.sales += by.sales;
     checkOneTradeEach(rubric, l, claims, trades);
     return claims;
   };
@@ -142,6 +143,9 @@ export async function runSeason(seed: number, outDir = '', keep?: (k: Kept) => v
     if (scenario === 'scoring' || scenario === 'faults') for (const L of facts.leagueIds!) await checkSeasonEnded(w, rubric, L);
     const never = (facts.mustMeet ?? []).filter((m) => !met.has(m));
     if (never.length) facts.missing = [...(facts.missing ?? []), ...never.map((m) => `the situation "${m}"`)];
+    // C9 has two halves, and one count for both: a refused sale must not hide that no buy was ever tried
+    if (scenario === 'waits') facts.missing = [...(facts.missing ?? []), ...(stopped.buys ? [] : ['a live buy that only a waiting claim stopped']), ...(stopped.sales ? [] : ['a live sale that only a waiting claim stopped'])];
+    else if (stopped.sales && !stopped.buys) rubric.notes.push('C9 was tried on sales only: no live buy was refused for nothing but a claim that waited.');
     // last, so that a rule broken on the way there is named too: a situation nobody met is not a pass
     for (const m of facts.notPlayed ?? []) rubric.notes.push(`Not played: ${m}.`);
     for (const m of facts.missing ?? []) rubric.fail({ rule: 'RUN', what: `The season never had ${m}, so that rule was not played.`, expected: m, found: 'none' });

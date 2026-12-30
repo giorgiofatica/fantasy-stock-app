@@ -137,3 +137,59 @@ test('--check: a generator change that does not change the map stays current', (
   const r = gen(root, '--check');
   assert.equal(r.status, 0, `output-neutral edit should stay current:\n${r.stderr}`);
 });
+
+// architecture.html is the second generated file: the viewer template with the map inlined.
+// Comparing architecture.json alone left the page unexamined, so an edit to the template, or
+// a merge that took one side's JSON and the other side's page, passed as "current"
+// (STATUS item 90). The page must be what the template and the committed map produce.
+test('--check: stale after a viewer-template-only change, current again after regenerating', (t) => {
+  const root = scratchRoot();
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  assert.equal(gen(root).status, 0);
+  assert.equal(gen(root, '--check').status, 0);
+
+  const tpl = join(root, 'scripts/architecture-viewer.html');
+  writeFileSync(tpl, readFileSync(tpl, 'utf8') + '\n<!-- probe: a template edit -->\n');
+
+  const stale = gen(root, '--check');
+  assert.equal(stale.status, 1, `a template-only change must make --check exit 1:\n${stale.stdout}${stale.stderr}`);
+  assert.match(stale.stderr, /architecture\.html is STALE/);
+
+  assert.equal(gen(root).status, 0);
+  assert.equal(gen(root, '--check').status, 0, 'regenerating must make the page current again');
+});
+
+test('--check: stale when the page was hand-edited or is missing', (t) => {
+  const root = scratchRoot();
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  assert.equal(gen(root).status, 0);
+  const page = join(root, 'docs/architecture/architecture.html');
+  const built = readFileSync(page, 'utf8');
+
+  writeFileSync(page, built.replace('</body>', '<p>probe</p></body>'));
+  assert.notEqual(readFileSync(page, 'utf8'), built, 'probe did not change the page; update this test');
+  const edited = gen(root, '--check');
+  assert.equal(edited.status, 1, `a hand-edited page must make --check exit 1:\n${edited.stdout}`);
+  assert.match(edited.stderr, /architecture\.html is STALE/);
+
+  rmSync(page);
+  const missing = gen(root, '--check');
+  assert.equal(missing.status, 1, `a missing page must make --check exit 1:\n${missing.stdout}`);
+  assert.match(missing.stderr, /architecture\.html does not exist/);
+});
+
+test('--check: line endings alone do not make the page stale', (t) => {
+  const root = scratchRoot();
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  assert.equal(gen(root).status, 0);
+  const page = join(root, 'docs/architecture/architecture.html');
+  writeFileSync(page, readFileSync(page, 'utf8').replace(/\r\n/g, '\n').replace(/\n/g, '\r\n'));
+  const r = gen(root, '--check');
+  assert.equal(r.status, 0, `line endings alone must not make the page stale:\n${r.stderr}`);
+
+  // The template too: the page's GENERATED banner is placed by matching the template's first lines.
+  const tpl = join(root, 'scripts/architecture-viewer.html');
+  writeFileSync(tpl, readFileSync(tpl, 'utf8').replace(/\r\n/g, '\n').replace(/\n/g, '\r\n'));
+  const r2 = gen(root, '--check');
+  assert.equal(r2.status, 0, `a CRLF template must not make the page stale:\n${r2.stderr}`);
+});

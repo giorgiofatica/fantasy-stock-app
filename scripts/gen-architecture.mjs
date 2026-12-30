@@ -1308,6 +1308,27 @@ function mapDiff(prevDoc, nextDoc) {
   return out;
 }
 
+// --- viewer: inline the JSON so the page works over file:// with no fetch ---
+const TEMPLATE = join(ROOT, 'scripts/architecture-viewer.html');
+const OUT_HTML = join(OUT_DIR, 'architecture.html');
+
+/** The viewer page for a map, or null when the template is missing. Used to write it and to check it. */
+function renderPage(map) {
+  if (!existsSync(TEMPLATE)) return null;
+  // Escape `<` as \u003c. Still valid JSON, but makes it impossible for a string in
+  // the data (a code snippet, a policy name) to terminate the <script> block early.
+  const inline = JSON.stringify(map).replace(/</g, '\\u003c');
+  const PLACEHOLDER = '__ARCHITECTURE_JSON__';
+  // LF, so the banner below is placed whatever the checkout's line endings are.
+  const tpl = read(TEMPLATE).replace(/\r\n/g, '\n');
+  if (!tpl.includes(PLACEHOLDER)) {
+    fail(`scripts/architecture-viewer.html has no ${PLACEHOLDER} placeholder — refusing to write a data-less viewer.`);
+  }
+  return tpl
+    .replace('<!doctype html>\n<!--', '<!doctype html>\n<!-- GENERATED — do not hand-edit. Edit scripts/architecture-viewer.html and run node scripts/gen-architecture.mjs. -->\n<!--')
+    .replace(PLACEHOLDER, () => inline);
+}
+
 if (CHECK_ONLY) {
   // Self-check (PR #706 review): the guarantee that an edit INSIDE a migration makes the map stale is enforced HERE, by
   // the `--check` CI already runs on every PR, not only by scripts/gen-architecture.check.test.mjs. The migration index is
@@ -1348,7 +1369,27 @@ if (CHECK_ONLY) {
       console.error('\nRun: node scripts/gen-architecture.mjs');
       process.exit(1);
     }
+    // The page is the template with the map inlined. Rebuild it from the COMMITTED map, not
+    // the one just built: that one carries a new build time, so it could never match. This
+    // catches a template-only edit, a hand-edited page, and a merge that took the two
+    // generated files from different sides.
+    const page = renderPage(prev);
+    if (page === null) {
+      console.error(`${rel(TEMPLATE)} is missing, so architecture.html cannot be checked or rebuilt.`);
+      process.exit(1);
+    }
+    if (!existsSync(OUT_HTML)) {
+      console.error('architecture.html does not exist.\n\nRun: node scripts/gen-architecture.mjs');
+      process.exit(1);
+    }
+    const lf = (t) => t.replace(/\r\n/g, '\n');
+    if (lf(read(OUT_HTML)) !== lf(page)) {
+      console.error('architecture.html is STALE: it is not what scripts/architecture-viewer.html and the');
+      console.error('committed architecture.json produce.\n\nRun: node scripts/gen-architecture.mjs');
+      process.exit(1);
+    }
     console.log(`architecture.json is current (${sourceHash}).`);
+    console.log('  architecture.html matches it.');
     // "Current" is a statement about the map matching the sources it can SEE. Say what it cannot.
     const blind = prev.callSiteScan?.unattributed?.length ?? 0;
     console.log(blind
@@ -1372,21 +1413,8 @@ if (CHECK_ONLY) {
 
 writeFileSync(OUT_JSON, JSON.stringify(doc, null, 2) + '\n');
 
-// --- viewer: inline the JSON so the page works over file:// with no fetch ---
-const TEMPLATE = join(ROOT, 'scripts/architecture-viewer.html');
-const OUT_HTML = join(OUT_DIR, 'architecture.html');
-if (existsSync(TEMPLATE)) {
-  // Escape `<` as <. Still valid JSON, but makes it impossible for a string in
-  // the data (a code snippet, a policy name) to terminate the <script> block early.
-  const inline = JSON.stringify(doc).replace(/</g, '\\u003c');
-  const PLACEHOLDER = '__ARCHITECTURE_JSON__';
-  const tpl = read(TEMPLATE);
-  if (!tpl.includes(PLACEHOLDER)) {
-    fail(`scripts/architecture-viewer.html has no ${PLACEHOLDER} placeholder — refusing to write a data-less viewer.`);
-  }
-  const html = tpl
-    .replace('<!doctype html>\n<!--', '<!doctype html>\n<!-- GENERATED — do not hand-edit. Edit scripts/architecture-viewer.html and run node scripts/gen-architecture.mjs. -->\n<!--')
-    .replace(PLACEHOLDER, () => inline);
+const html = renderPage(doc);
+if (html !== null) {
   writeFileSync(OUT_HTML, html);
 } else {
   console.error(`warning: ${rel(TEMPLATE)} is missing — architecture.html not written.`);

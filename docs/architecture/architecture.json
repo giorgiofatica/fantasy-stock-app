@@ -2,29 +2,38 @@
   "_comment": "GENERATED — do not hand-edit. Run node scripts/gen-architecture.mjs.",
   "schemaVersion": 1,
   "generated": {
-    "commit": "8c8a069dbf3eea47fc7532799944df0c9c00852e",
-    "commitShort": "8c8a069d",
+    "commit": "1833ab74455d0bfebbe01002065dbab17746aea0",
+    "commitShort": "1833ab74",
     "commitMeaning": "The source state this map describes. The map is committed on top of it, so this is the PARENT of the commit containing this file.",
     "branch": "feat/claims-report-day",
-    "dirty": false,
-    "dirtyPaths": [],
-    "timestamp": "2026-12-27T07:15:27Z",
-    "sourceHash": "sha256:d10fb3bc867a46d46126453db709b3ecfaf20e97dd4bf9a1def043085fdc3e87",
+    "dirty": true,
+    "dirtyPaths": [
+      {
+        "code": "M",
+        "path": "docs/architecture/db-snapshot.json"
+      },
+      {
+        "code": "M",
+        "path": "scripts/gen-architecture.mjs"
+      }
+    ],
+    "timestamp": "2026-12-30T06:23:49Z",
+    "sourceHash": "sha256:7e53aeaebd39cd0bc7c718c60a719fa31b92b46b6be8b2c2fc70033ad00552cb",
     "command": "node scripts/gen-architecture.mjs",
     "generatorVersion": 1
   },
   "dbSnapshot": {
     "present": true,
-    "capturedAt": "2026-12-26T01:14:47Z",
-    "ageHours": 30,
-    "ageDays": 1.3,
+    "capturedAt": "2026-12-30T03:21:40Z",
+    "ageHours": 3,
+    "ageDays": 0.1,
     "staleAfterDays": 14,
     "stale": false,
-    "hash": "sha256:37480bcbfb6586d6d1a47bc8ebb1d03402e7592ce3f88532289900c90ccedb16",
+    "hash": "sha256:bb5bcc8f683a8323ccd656a94234605b4c36f8ce72c07e40aafb874727dd961c",
     "database": "postgres",
     "postgresVersion": "17.4",
     "counts": {
-      "functions": 206,
+      "functions": 208,
       "tables": 57,
       "cronJobs": 25
     }
@@ -3206,7 +3215,25 @@
     {
       "layer": "db",
       "facts": {},
-      "db": null,
+      "db": {
+        "securityDefiner": false,
+        "searchPath": "public, pg_temp",
+        "grants": [
+          {
+            "role": "postgres",
+            "privileges": [
+              "EXECUTE"
+            ]
+          }
+        ],
+        "grantsRaw": [
+          "postgres=X/postgres"
+        ],
+        "anonCallable": false,
+        "authenticatedCallable": false,
+        "owner": "postgres",
+        "volatility": "stable"
+      },
       "declared": {
         "definedIn": [
           "supabase/migrations/20270103000000_claims_wait_at_open.sql:681"
@@ -3214,20 +3241,12 @@
         "latestDefinition": "supabase/migrations/20270103000000_claims_wait_at_open.sql",
         "redefinitions": 1
       },
-      "drift": [
-        {
-          "field": "existence",
-          "declared": "created by migration",
-          "live": "ABSENT from prod snapshot",
-          "severity": "high",
-          "note": "A migration creates this function but it is not in the live catalog. Either the migration was never pushed, or it was later dropped."
-        }
-      ],
+      "drift": [],
       "annotation": null,
-      "verified": false,
+      "verified": true,
       "id": "pg._claims_wait_stale_leagues",
-      "label": "_claims_wait_stale_leagues()",
-      "sublabel": "not in snapshot",
+      "label": "_claims_wait_stale_leagues(p_now timestamp with time zone)",
+      "sublabel": "owner only",
       "kind": "pg-function",
       "source": {
         "path": "supabase/migrations/20270103000000_claims_wait_at_open.sql",
@@ -5808,7 +5827,32 @@
     {
       "layer": "db",
       "facts": {},
-      "db": null,
+      "db": {
+        "securityDefiner": true,
+        "searchPath": "public, pg_temp",
+        "grants": [
+          {
+            "role": "postgres",
+            "privileges": [
+              "EXECUTE"
+            ]
+          },
+          {
+            "role": "service_role",
+            "privileges": [
+              "EXECUTE"
+            ]
+          }
+        ],
+        "grantsRaw": [
+          "postgres=X/postgres",
+          "service_role=X/postgres"
+        ],
+        "anonCallable": false,
+        "authenticatedCallable": false,
+        "owner": "postgres",
+        "volatility": "stable"
+      },
       "declared": {
         "definedIn": [
           "supabase/migrations/20270103000000_claims_wait_at_open.sql:787"
@@ -5816,20 +5860,12 @@
         "latestDefinition": "supabase/migrations/20270103000000_claims_wait_at_open.sql",
         "redefinitions": 1
       },
-      "drift": [
-        {
-          "field": "existence",
-          "declared": "created by migration",
-          "live": "ABSENT from prod snapshot",
-          "severity": "high",
-          "note": "A migration creates this function but it is not in the live catalog. Either the migration was never pushed, or it was later dropped."
-        }
-      ],
+      "drift": [],
       "annotation": null,
-      "verified": false,
+      "verified": true,
       "id": "pg.claims_trade_hold",
-      "label": "claims_trade_hold()",
-      "sublabel": "not in snapshot",
+      "label": "claims_trade_hold(p_league_id uuid, p_user_id text, p_buy_symbol text, p_sell_symbol text)",
+      "sublabel": "SECURITY DEFINER · service_role",
       "kind": "pg-function",
       "source": {
         "path": "supabase/migrations/20270103000000_claims_wait_at_open.sql",
@@ -35493,26 +35529,6 @@
   ],
   "drift": [
     {
-      "node": "pg._claims_wait_stale_leagues",
-      "label": "_claims_wait_stale_leagues()",
-      "groupKey": "existence",
-      "field": "existence",
-      "declared": "created by migration",
-      "live": "ABSENT from prod snapshot",
-      "severity": "high",
-      "note": "A migration creates this function but it is not in the live catalog. Either the migration was never pushed, or it was later dropped."
-    },
-    {
-      "node": "pg.claims_trade_hold",
-      "label": "claims_trade_hold()",
-      "groupKey": "existence",
-      "field": "existence",
-      "declared": "created by migration",
-      "live": "ABSENT from prod snapshot",
-      "severity": "high",
-      "note": "A migration creates this function but it is not in the live catalog. Either the migration was never pushed, or it was later dropped."
-    },
-    {
       "node": "tbl.categories",
       "label": "categories",
       "groupKey": "authenticated-role-policies-ungated",
@@ -36113,7 +36129,7 @@
     },
     {
       "node": "pg._claims_wait_stale_leagues",
-      "label": "_claims_wait_stale_leagues()",
+      "label": "_claims_wait_stale_leagues(p_now timestamp with time zone)",
       "kind": "pg-function",
       "source": "supabase/migrations/20270103000000_claims_wait_at_open.sql:681",
       "outbound": [
@@ -37249,18 +37265,6 @@
   },
   "unverified": [
     {
-      "scope": "pg._claims_wait_stale_leagues",
-      "claim": "function exists in prod",
-      "reason": "Present in migrations, absent from db-snapshot.json.",
-      "resolve": "Re-capture the snapshot, or confirm the migration was applied."
-    },
-    {
-      "scope": "pg.claims_trade_hold",
-      "claim": "function exists in prod",
-      "reason": "Present in migrations, absent from db-snapshot.json.",
-      "resolve": "Re-capture the snapshot, or confirm the migration was applied."
-    },
-    {
       "scope": "tbl.broker_credentials",
       "claim": "table exists in prod",
       "reason": "Referenced in code or migrations, absent from db-snapshot.json.",
@@ -37338,10 +37342,10 @@
     "nodes": 472,
     "edges": 1099,
     "flows": 7,
-    "drift": 53,
-    "driftHigh": 2,
+    "drift": 51,
+    "driftHigh": 0,
     "deadCode": 96,
-    "unverified": 14
+    "unverified": 12
   },
   "sourceIndex": {
     "edgeFunctions": [
@@ -38122,7 +38126,7 @@
       "ticker-quotes=false",
       "validate-and-record-pick=false"
     ],
-    "dbSnapshot": "sha256:37480bcbfb6586d6d1a47bc8ebb1d03402e7592ce3f88532289900c90ccedb16",
+    "dbSnapshot": "sha256:bb5bcc8f683a8323ccd656a94234605b4c36f8ce72c07e40aafb874727dd961c",
     "indexClaims": [
       "apps/mobile/lib/pushTokenStore.ts:63 on_conflict push_tokens (user_id)",
       "apps/mobile/lib/pushTokenStore.ts:66 on_conflict push_tokens (user_id)",
