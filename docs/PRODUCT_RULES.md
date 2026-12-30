@@ -2595,6 +2595,18 @@ building anything, and don't reopen a rule without him.
         cover the next 8 days, and when a claim is still being processed. A game with
         one side scored counts as not finished. He has been asked to run it once as
         practice and has not sent a result yet (the Orchestrator's account).
+      - Since (Wed 2026-12-30, 11:07 AM Pacific): he ran it once as practice, in
+        production, and it said stop, as it should at that hour (the cell he pasted,
+        by the Orchestrator's account; not seen by the Planner). `ok_to_switch` false,
+        the hours in force regular. Three reasons and no others: the longer hours are
+        not marked `price_ready`, the market is open, and a week is not finished with.
+        Three weeks were named, in three leagues, each "still being played"; none
+        needed a person. No claim was unfinished.
+        - All three weeks end Thursday 2026-12-31 at 1:00 PM Pacific. So production
+          treats Friday 2027-01-01 as a holiday and closes that week on Thursday, which
+          the Planner had read in the code and not seen in production.
+        - What this shows: the check says stop on real data. It has not yet said yes in
+          production.
     - If it happens anyway, putting the hours back lets the ordinary jobs close and score
       that week. Put back before Sunday 14:35Z, it is closed by that morning's repair run
       and scored at 15:00Z the same Sunday, and the switch can be made again that evening
