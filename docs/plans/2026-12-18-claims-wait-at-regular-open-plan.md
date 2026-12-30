@@ -1,10 +1,11 @@
 # Claims wait for a price, at both openings: implementation plan
 
-Status: PLAN, **approved to build 2026-12-25. The server part is BUILT AND MERGED, NOT
-LIVE** (pull requests 800, 801 and 802, all merged by Giorgio that evening; main
-`02faa5a0`; nothing is pushed or deployed, and the push and the three deploys are his,
-planned for Tue 2026-12-29, 1 to 5 PM Pacific). The app part is built and waits for
-his merge (pull request 806; in no build yet). The report by fill date is built and
+Status: PLAN, **approved to build 2026-12-25. The server part is LIVE since Tue
+2026-12-29, 10:08 PM Pacific** (pull requests 800, 801 and 802, merged by Giorgio on
+12-25; pushed and deployed by him on 12-29 from main `363c76f8`, the Orchestrator's
+account, section 13). **Not proven yet:** the first real opening with it is Wed
+2026-12-30, 6:30 AM Pacific. The app part is merged (pull request 806, `35c3bfa0`); no
+build with it is recorded here. The report by fill date is built and
 held on a local branch. **Section 13
 is the as-built note: read it first.** Docs only. **Revision 10
 (2026-12-25, the Planner).** Base:
@@ -1081,8 +1082,29 @@ same new columns, and splitting them leaves a stage nothing clears.
 under `extended` with claims at the evening opening; the two measuring lines of section
 11.
 
-**Giorgio's steps** (Tue to Thu only; after the 1:00 PM PT close and before 5:00 PM PT;
-never near an opening, the claims run, or the Friday close and Saturday heal):
+**Giorgio's steps** (Tue to Thu only, with the market closed under the schedule in
+force; never near an opening, the claims run, or the Friday close and Saturday heal.
+Under `regular` that is any time after the 1:00 PM PT close: no opening and no claims
+run comes before 6:30 AM PT the next trading day):
+
+- **Corrected 2026-12-29 (the Planner).** This line used to end "and before 5:00 PM
+  PT". The Planner wrote that limit on 2026-12-18 and gave no reason for it. Read
+  against main `363c76f8` and the cron list of the 2026-12-26 snapshot: under `regular`
+  nothing happens at 5:00 PM PT. No claims pass can start (the `claims_run` job posts
+  only when `claims_run_day()` says open, and it says `open: false` until the next
+  9:30 ET), no week-start, week-end or scoring job runs between the close and midnight
+  Pacific on a Tuesday to Thursday, and the every-minute jobs run as they do from 1 to
+  5 PM. 5:00 PM PT is 8:00 PM ET, an
+  edge of the trading day under `extended` only. The limit is dropped, not replaced.
+  The header of `20270103000000` still carries the old wording; an applied migration
+  is not rewritten.
+- **One clock trap, part 2 of the checks SQL**
+  (`docs/security/2027-01-03-claims-wait-checks.sql`). It makes its own "open all day"
+  calendar row for today's Eastern date (00:00 to 23:59) and later sets the close to
+  "one minute ago" as a time of day. Do not start it within two minutes of midnight
+  Eastern (8:58 to 9:02 PM PT): just before, the setup stops with SETUP FAIL; just
+  after, "one minute ago" is a time late on the day before, and it reports a false
+  `FAIL g:after-close`. Any other minute is the same. It rolls back either way.
 
 1. `supabase db push --dry-run` from `local/deploy` (EXPECT exactly `20270103000000`,
    `20270103000001`), then `supabase db push`. Run the checks SQL; refresh
@@ -1416,7 +1438,8 @@ live price, and are read by `price-state.ts`, which this does not change.
 
 ## 13. As built (2026-12-25, main `02faa5a0`)
 
-**The server part is built and merged. Nothing is pushed or deployed.** Giorgio merged
+**The server part is built and merged.** (When this was written, nothing was pushed or
+deployed. Since Tue 2026-12-29 it is live: "Live since", further down.) Giorgio merged
 each pull request himself that evening: his typed lines in the Orchestrator's chat are
 "merged 800", "merged 801" and "merged 802" (read by the Planner in that chat's
 transcript).
@@ -1507,8 +1530,22 @@ claim's "Fills" row keeps its opening time after that time has passed.
   from its documentation. Section 11's two measuring lines and the supplier checks that
   wait on Giorgio's own runs are still open.
 
-**Going live is Giorgio's, in this order** (planned Tue 2026-12-29, after the 1:00 PM
-Pacific close and before 5:00 PM; section 8 has the commands and the checks):
+**Live since Tue 2026-12-29, 10:08 PM Pacific** (the Orchestrator's account; the
+Planner ran nothing and saw no output). Giorgio ran all ten of the Orchestrator's steps
+that evening from `local/deploy` at main `363c76f8`: both migrations pushed; the checks
+SQL part 1 `"pass": true` and part 2 PASS, rolled back; the snapshot re-captured,
+showing only the intended changes; `record-trade`, `draft-order-notify`, `claims-run`
+and `snapshot-week-end` (pull request 808) deployed in that order, each byte-equal to
+main. Before `claims-run`, the price check the Planner had read (`check.ts` sha256
+`04d3aec0...b6e0cf44`, `run.sh` `7194b01c...bbab51a`) ended ALL FINE on a saved key
+pair; in its real opening read, IX had no bar in the first minute of 12-29.
+
+- **Not proven yet.** No real opening has run on it. The first is Wed 2026-12-30,
+  6:30 AM Pacific; the Orchestrator reads its data with Giorgio later that morning.
+- It ran in the evening, not in the 1 to 5 PM window first planned. The Planner ruled
+  that evening that the 5:00 PM limit had no reason under `regular` (section 8).
+
+**The order it went live in** (Giorgio's; section 8 has the commands and the checks):
 
 1. The database: `db push`, the checks SQL, the snapshot.
 2. `record-trade`, then `draft-order-notify`.

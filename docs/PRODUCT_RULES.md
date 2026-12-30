@@ -3529,6 +3529,16 @@ building anything, and don't reopen a rule without him.
           - Since (2026-12-25, late evening): built, as pull request 806, open with its
             checks green and waiting for his merge. It is in no build yet. See "The
             app's part, as built", below. Claims are still not live.
+        - Since (2026-12-29, 10:08 PM Pacific): the server part is live. He pushed the
+          two migrations and deployed `record-trade`, `draft-order-notify`,
+          `claims-run` and `snapshot-week-end` that evening, in that order, from main
+          `363c76f8` (the Orchestrator's account: every check passed and each function
+          is byte-equal to main; the Planner ran nothing). Pull request 806 is merged.
+          Not proven yet: the first real opening with it is Wed 2026-12-30, 6:30 AM
+          Pacific. It ran in the evening, not between 1 and 5 PM: the "before 5 PM"
+          limit was the Planner's own wording of 2026-12-18 with no reason behind it
+          under the regular hours, and the Planner dropped it that evening (the claims
+          plan, section 8). Not a ruling of his.
         - Not yet tested: a whole simulated season with a claim that waits, and real
           replies from the price supplier.
       - A go to build, not a go to ship. Every merge, `db push` and deploy is his. It is
