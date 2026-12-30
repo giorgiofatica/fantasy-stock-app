@@ -3626,6 +3626,8 @@ building anything, and don't reopen a rule without him.
         - The server change is built and held (the Planner read it): a local branch,
           `feat/claims-report-day`, one migration. It stays off main until after the
           2026-12-29 push, so that push carries only the two claims migrations.
+          - Since (2026-12-30): on main as pull request 818 (`b18508fc`). The push of
+            its one migration is his; whether it is applied is not recorded here.
       - **The app's part, as built** (2026-12-25, late evening; pull request 806, read
         by the Planner; open, not merged, in no build). The claim's "Fills" row, the
         "Claimed" line on Top movers and Watching, and the short line for a sale, a

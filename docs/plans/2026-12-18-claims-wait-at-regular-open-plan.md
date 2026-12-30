@@ -5,8 +5,8 @@ Status: PLAN, **approved to build 2026-12-25. The server part is LIVE since Tue
 12-25; pushed and deployed by him on 12-29 from main `363c76f8`, the Orchestrator's
 account, section 13). **Not proven yet:** the first real opening with it is Wed
 2026-12-30, 6:30 AM Pacific. The app part is merged (pull request 806, `35c3bfa0`); no
-build with it is recorded here. The report by fill date is built and
-held on a local branch. **Section 13
+build with it is recorded here. The report by fill date is on main (pull request 818,
+`b18508fc`, 2026-12-30); whether its migration is pushed is not recorded here. **Section 13
 is the as-built note: read it first.** Docs only. **Revision 10
 (2026-12-25, the Planner).** Base:
 `origin/main` @ `d5e525ed`. One design for the regular 9:30 opening and the evening opening
@@ -1321,6 +1321,11 @@ items for the Design Lead. No new words.
     Orchestrator's account). **Held off main until after the 12-29 push, so that push
     stays at two files**: its own header says that a push made while the two claims
     migrations are still pending would apply all three.
+  - **On main since 2026-12-30:** pull request 818, merge `b18508fc`, the same one
+    migration with its checks file and test (read on main by the Planner). Its push is
+    Giorgio's and, by its header, can be made at any time; whether it is applied is not
+    recorded here. The simulator's rules for it are C11 and C12, written for the Test
+    Lead (`planner/rubric-c11-claims-report-1230`), not on main yet.
   - **One card per manager for a day, whatever the run** (a Design Lead reading, not a
     pick by Giorgio; relayed by the Orchestrator). When one manager has fills on Monday
     morning and on Monday evening, the report shows one card for that manager for that
