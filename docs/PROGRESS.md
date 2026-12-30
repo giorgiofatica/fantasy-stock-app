@@ -29,7 +29,8 @@ Entries begin with the Recorder's first pass.
 - **The nightly PASSED on `fb408d4c`** (the Test Lead's account; I read the run): 9:33 to 9:52 AM PT, all four jobs, 21 of 21 seasons, no rule broken. It does not check the Claims report's date or lines, nor the 23-hour hours.
 - **Later the same morning (the Orchestrator's verified notes; I ran nothing):** #818's migration was pushed and its checks pass (no claim has yet filled on another date, so the new behaviour is unseen on real data); #819's two functions (`snapshot-week-start`, `snapshot-week-end`) are deployed from `3456089f` and compared, with no real run on the new code yet. Items 91 and 92 closed.
 - **The first open with the claims release had no claims due** (every counter 0): nothing went wrong and nothing was proven. Next chance Thu 12-31, 6:30 AM PT, if claims are placed before then.
-- Waiting: #820's seven deploys (planned after 1 PM PT today), and #821.
+- **The night price rule (#820) is deployed**, seven functions at 1:43 PM PT from `a69374af`, each compared with 0 different (the Orchestrator's verified note; I ran nothing). No effect on today's hours, and no live night price has been read, so it is not proven at night.
+- Merged (read on GitHub): #821, the pre-switch check (a practice run at 11:07 AM PT said not ok to switch, as it should); #822, a reworded line on the Stocks first-visit card (in no build; reaches phones with build 19); #823, simulator seasons on the 23-hour day (test code; not in the nightly yet).
 
 ## 2026-12-29
 
