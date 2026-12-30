@@ -15,8 +15,7 @@
  *     state `live_trade`. The age limit inside the regular hours stays HELD for his ruling.
  *   - otherwise (the window under another schedule, outside the regular hours): the latest
  *     two-sided quote, `overnight` then `iex`. Live when both sides have size, it is not crossed,
- *     it is no older than Q_AGE_MS, its spread is no more than Q_SPREAD of the midpoint and both
- *     sides show at least Q_MIN_SIZE shares (quoteDeepEnough; PROVISIONAL, security review F2): then
+ *     it is no older than Q_AGE_MS and its spread is no more than Q_SPREAD of the midpoint: then
  *     `from_quotes` at the midpoint, `as_of` the quote's time. Else `waiting`: the newest real
  *     trade across `overnight`, `iex` (latest endpoints) and `sip` (history, at least 16 minutes
  *     old), then the last daily close, each with its own time. `waiting` ALWAYS carries a price
@@ -66,18 +65,9 @@ const BASE = 'https://data.alpaca.markets/v2';
 export const Q_AGE_MS = 60_000;
 /** Q_SPREAD: the widest gap between bid and ask, as a fraction of the midpoint. */
 export const Q_SPREAD = 0.01;
-/**
- * Q_MIN_SIZE: the fewest SHARES each side of a quote must show for its midpoint to be a live price
- * (security review F2, 2026-12-18: a one-share quote is too easy to place to move a fill). A GUESS: no
- * measurement has printed quote sizes yet (the run of Sun 2026-12-20 will). Its UNIT may change: a dollar
- * floor (size x price) may replace it, so the whole check is quoteDeepEnough and only it reads this.
- * Units (Alpaca's latest-quotes reference, read 2026-12-18): `bs`/`as` are SHARES from 2025-11-03 (round lots
- * before), with no per-feed difference stated; it is not measured on `overnight` or `iex` yet. Under the
- * round-lot rule of Nov 2025 a stock above $250 has a round lot under 100 shares, so a share floor is
- * stricter for high-priced stocks than one round lot: that is one reason the unit is open.
- * Never read under `regular` (today's method has no size test): pinned by price-state-parity.test.ts.
- */
-export const Q_MIN_SIZE = 100;
+// There is NO floor on a quote's size, on purpose (Giorgio, 2026-12-28: "yes, drop the $1,000 check"): any size above
+// zero on both sides will do. Accepted with it (security review F2): on a rarely traded stock at night, somebody with
+// a real brokerage account could set the midpoint with a one-share bid and offer.
 
 /** The quote feeds asked outside the regular hours, in order. */
 export const QUOTE_FEEDS = ['overnight', 'iex'] as const;
@@ -164,13 +154,6 @@ const positive = (v: unknown): number | null => {
   const n = Number(v);
   return v !== null && v !== undefined && v !== '' && Number.isFinite(n) && n > 0 ? n : null;
 };
-/**
- * THE DEPTH TEST (Q_MIN_SIZE): both sides show at least the floor. PURE. The one place the floor is read,
- * so a change of unit (shares -> dollars) is an edit here and nowhere else: bid and ask are passed for that.
- */
-export function quoteDeepEnough(_bid: number, _ask: number, bidSize: number, askSize: number): boolean {
-  return bidSize >= Q_MIN_SIZE && askSize >= Q_MIN_SIZE;
-}
 
 const iso = (ms: number | null): string | null => (ms === null ? null : new Date(ms).toISOString());
 
@@ -397,14 +380,13 @@ export async function fetchRegularPrice(symbol: string, now: Date, get: HttpGet)
 /** Why a quote is not a live price, or the live price it is. */
 export type QuoteVerdict =
   | { live: true; price: number; asOfMs: number }
-  | { live: false; why: 'none' | 'one_sided' | 'crossed' | 'undated' | 'old' | 'future' | 'wide' | 'thin' };
+  | { live: false; why: 'none' | 'one_sided' | 'crossed' | 'undated' | 'old' | 'future' | 'wide' };
 
 /**
- * One latest quote against the four tests. PURE. Both sides need a positive price AND a positive
- * size (a lone bid or ask is never a price); not crossed (a locked quote, bid = ask, is not
+ * One latest quote against the tests. PURE. Both sides need a positive price AND a positive size,
+ * however small (a lone bid or ask is never a price); not crossed (a locked quote, bid = ask, is not
  * crossed); a readable time no older than Q_AGE_MS (and not ahead of this clock past
- * CLOCK_SKEW_MS); a spread no more than Q_SPREAD of the midpoint; and both sides at least Q_MIN_SIZE deep
- * (quoteDeepEnough; else `thin`, and the next source is tried).
+ * CLOCK_SKEW_MS); and a spread no more than Q_SPREAD of the midpoint. Else the next source is tried.
  */
 export function judgeQuote(quote: unknown, nowMs: number): QuoteVerdict {
   if (!quote || typeof quote !== 'object') return { live: false, why: 'none' };
@@ -419,7 +401,6 @@ export function judgeQuote(quote: unknown, nowMs: number): QuoteVerdict {
   if (nowMs - t > Q_AGE_MS) return { live: false, why: 'old' };
   const mid = (bid + ask) / 2;
   if ((ask - bid) / mid > Q_SPREAD) return { live: false, why: 'wide' };
-  if (!quoteDeepEnough(bid, ask, bidSize, askSize)) return { live: false, why: 'thin' };
   return { live: true, price: mid, asOfMs: t };
 }
 

@@ -26,10 +26,12 @@ export const DRAFTERS = [1, 2, 3, 4, 5].map((i) => ({ id: `00000000-0000-4000-80
 const PICK_SECONDS = 30;
 const day = (hhmm: string) => `2027-01-03T${hhmm}:00Z`; // a Sunday
 
-const QUOTE_TESTS: Array<{ test: QuoteTest; name: string }> = [
+/** Quotes that fail one test only, and one that passes though it is for a handful of shares. */
+const QUOTE_TESTS: Array<{ test: QuoteTest | 'handful'; name: string }> = [
   { test: 'wide', name: 'a night pick of a stock whose quote is only too wide' },
   { test: 'old', name: 'a night pick of a stock whose quote is only too old' },
-  { test: 'thin', name: 'a night pick of a stock whose quote is only for too few shares' },
+  { test: 'empty', name: 'a night pick of a stock whose quote has nothing on one side' },
+  { test: 'handful', name: 'a night pick of a stock whose quote is for a handful of shares' },
 ];
 
 export interface DraftFacts {
@@ -298,8 +300,12 @@ export async function playDrafts(w: World): Promise<DraftFacts> {
   say(`${boss.name} sets a new time`);
   await until(next + 10_000);
   // at night, a stock whose quote fails one test only is wanted before any other, once for each test: its price is its
-  // last trade, and the middle of that quote is another one (D10 tells them apart)
-  const misses = (test: QuoteTest, free: string[], t: number) => free.filter((s) => { const x = w.prices.added.failsOnly(s, t); return x?.test === test && Math.round(x.price * 100) !== Math.round(w.prices.priceAt(s, t) * 100); });
+  // last trade, and the middle of that quote is another one (D10 tells them apart). A quote for a handful of shares is
+  // the other way round: its middle is the price, and its last trade another one
+  const misses = (test: QuoteTest | 'handful', free: string[], t: number) => free.filter((s) => {
+    const added = w.prices.added, x = added.failsOnly(s, t), middle = test === 'handful' ? (added.handful(s, t) ? added.live(s, t) : null) : x?.test === test ? x : null;
+    return !!middle && Math.round(middle.price * 100) !== Math.round((added.lastReal(s, t)?.price ?? NaN) * 100);
+  });
   const wanted = (free: string[]) => (long ? QUOTE_TESTS : []).filter((q) => !met.has(q.name)).flatMap((q) => misses(q.test, free, clock.now()));
   const seen = async () => { for (const p of (await readDraft(w, short.id)).picks) for (const q of long ? QUOTE_TESTS : []) if (misses(q.test, [p.symbol], p.at).length) met.add(q.name); };
   await play(short, [], (m, free) => [...wanted(liking(m, free)), ...liking(m, free)], async (_n, _m, end) => {

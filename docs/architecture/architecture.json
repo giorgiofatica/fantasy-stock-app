@@ -2,10 +2,10 @@
   "_comment": "GENERATED — do not hand-edit. Run node scripts/gen-architecture.mjs.",
   "schemaVersion": 1,
   "generated": {
-    "commit": "34a9efa06f3a12500f7aea7f754bb17ac67981fd",
-    "commitShort": "34a9efa0",
+    "commit": "7e806e901e6d1aabc11dff944380f7a88a1dd392",
+    "commitShort": "7e806e90",
     "commitMeaning": "The source state this map describes. The map is committed on top of it, so this is the PARENT of the commit containing this file.",
-    "branch": "fix/edge-batch-key-order",
+    "branch": "feat/night-quote-two-checks",
     "dirty": true,
     "dirtyPaths": [
       {
@@ -13,19 +13,27 @@
         "path": "docs/architecture/db-snapshot.json"
       },
       {
+        "code": "M",
+        "path": "supabase/functions/_shared/week-edge-price.test.ts"
+      },
+      {
+        "code": "M",
+        "path": "supabase/functions/_shared/week-edge-price.ts"
+      },
+      {
         "code": "A",
         "path": "supabase/migrations/20270104000000_claims_report_fill_day.sql"
       }
     ],
-    "timestamp": "2026-12-30T16:06:21Z",
-    "sourceHash": "sha256:7e53aeaebd39cd0bc7c718c60a719fa31b92b46b6be8b2c2fc70033ad00552cb",
+    "timestamp": "2026-12-30T16:17:15Z",
+    "sourceHash": "sha256:20034f13988331a243a435665e284d4b94e894103720debeba25140e91808e70",
     "command": "node scripts/gen-architecture.mjs",
     "generatorVersion": 1
   },
   "dbSnapshot": {
     "present": true,
     "capturedAt": "2026-12-30T03:21:40Z",
-    "ageHours": 12.7,
+    "ageHours": 12.9,
     "ageDays": 0.5,
     "staleAfterDays": 14,
     "stale": false,
@@ -37743,7 +37751,7 @@
       "supabase/functions/_shared/job-status-io.ts:99 -> cron_job_status.upsert",
       "supabase/functions/_shared/notice-delivery.ts:46 -> league_notifications.update",
       "supabase/functions/_shared/notice-delivery.ts:70 -> league_notifications.update",
-      "supabase/functions/_shared/price-state.ts:259 -> market_calendar.select",
+      "supabase/functions/_shared/price-state.ts:242 -> market_calendar.select",
       "supabase/functions/_shared/push.ts:51 -> user_profiles.select",
       "supabase/functions/_shared/push.ts:56 -> push_tokens.select",
       "supabase/functions/_shared/push.ts:62 -> user_profiles.select",
