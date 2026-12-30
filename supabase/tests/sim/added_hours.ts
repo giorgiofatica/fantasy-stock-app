@@ -325,8 +325,9 @@ export class AddedHours {
       return out.slice(0, limit);
     };
     if (h[1]) { const s = decodeURIComponent(h[1]).toUpperCase(); const r = rows(s); return send({ symbol: s, [h[2]]: h[2] === 'bars' && !r.length ? null : r, next_page_token: null }); }
-    // many stocks: sorted by name, and a stock with nothing in the range is left out
-    const all = names().map((s) => [s, rows(s)] as const);
+    // many stocks: one with nothing in the range is left out, and the rest come in no order by name (seen live
+    // 2026-12-28: AMZN after SPY). Backwards here: a reader that leans on the order throws the reply away.
+    const all = names().reverse().map((s) => [s, rows(s)] as const);
     return send({ [h[2]]: Object.fromEntries(all.filter(([, r]) => r.length)), next_page_token: null });
   }
 }

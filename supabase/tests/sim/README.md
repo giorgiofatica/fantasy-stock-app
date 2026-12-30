@@ -140,8 +140,8 @@ The same seed and the same code give the same season, line for line (`SIM_DETERM
 - Claims asked for at one instant have no "first": `scenario_claims.ts` lets three seconds go by between
   two claims, or an app that serves whoever asked first would pass C4.
 - C6 asks whether a failed claim's reason was TRUE when its turn came, not only whether the claim had to fail. A
-  claim that ended `missed_run`, or for a reason claim_checks.ts does not work out, is reported as "not judged" and
-  not counted. A reason no rule names does not excuse a claim that should have won: that is a finding.
+  claim that ended for a reason claim_checks.ts does not work out is reported as "not judged" and not counted; one
+  that ended `missed_run` is a finding. A reason no rule names does not excuse a claim that should have won: that is a finding.
 - The ranking rule is worked out once, `rank` in `score_checks.ts`; C4 and W8 both use it. A game's winner comes
   from its stored result: a week level on dollars and won on percent is a win, not a tie.
 - S3's order is made on the phone, so the check runs the phone's own code (`apps/mobile/lib/game/`) on what the

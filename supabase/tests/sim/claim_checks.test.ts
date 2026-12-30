@@ -7,10 +7,10 @@
  * nearer the front, so X is theirs and they go to the back; u1 loses and keeps A; u2's second claim is
  * void, because B already paid for the first.
  */
-import { assertEquals } from 'jsr:@std/assert';
+import { assert, assertEquals } from 'jsr:@std/assert';
 import { Rubric } from './rubric_checks.ts';
 import type { LedgerRow, TradeCall } from './trading_checks.ts';
-import { checkBlind, checkBlocks, checkClaims, checkOneTradeEach, type Claim, type ClaimBook, type ClaimCall, type ClaimRun, type ClaimTape, type Game, standings } from './claim_checks.ts';
+import { checkBlind, checkBlocks, checkClaims, checkOneTradeEach, type Claim, type ClaimBook, type ClaimCall, type ClaimRun, type ClaimTape, type Game, standings, untriedFor } from './claim_checks.ts';
 
 const MIN = 60_000, DAY = 86_400_000;
 const SUN = Date.parse('2027-01-03T23:00:00Z'), MON = Date.parse('2027-01-04T14:30:00Z'), RUN = MON + MIN;
@@ -261,22 +261,28 @@ Deno.test('C6: with no sale to pay for it a claim fails as no_proceeds, never as
 Deno.test('C6: no price, or a price of zero, is a fault even for a claim that could not have been filled', () => {
   for (const why of ['no_price', 'invalid_price']) assertEquals(extra(why).broke, [`C6: failed: the roster is full | failed: ${why}`]);
 });
-Deno.test('a claim whose day passed with no run: C2 fails, C6 is not judged', () => {
+Deno.test('C6: a claim may not end because its day passed with no run, whatever kept the run away', () => {
   const c = good(), x = claim('c9', 'u3', 'Y', 'C', 1);
   // the claim was for the Friday before, and nothing ran it
   x.runDate = '2027-01-01';
   c.book.events.splice(1, 0, { at: MON - 4 * DAY + 8 * 60 * MIN, claim: x, was: null });
   c.book.events.splice(5, 0, { at: RUN, claim: ends(x, 'failed', 'missed_run'), was: x });
-  const r = new Rubric();
-  checkClaims(r, c.book, c.calls, c.tape, everyMinute([{ from: MON - 4 * DAY, to: MON - DAY }], false));
-  assertEquals(r.violations.map((v) => `${v.rule}: ${v.expected} | ${v.found}`), ['C2: run at the opening on 2027-01-01 | no run that day']);
-  assertEquals(r.notes.map((n) => n.slice(0, 21)), ['C6 was not judged for']);
+  const play = (tape: ClaimTape) => {
+    const r = new Rubric();
+    checkClaims(r, c.book, c.calls, tape, everyMinute([{ from: MON - 4 * DAY, to: MON - DAY }], false));
+    assertEquals(r.notes, []);
+    return r.violations.map((v) => `${v.rule}: ${v.expected} | ${v.found}`);
+  };
+  const ended = 'C6: moved to the next opening | failed: missed_run';
+  assertEquals(play(c.tape), [ended, 'C2: run at the opening on 2027-01-01 | no run that day']);
+  assertEquals(play(tapeWith({ readBroken: (_s, from) => from < MON })), [ended], 'no price could be read that morning: no fault of the job, and still no way for a claim to end');
 });
 Deno.test('C4: an order that moves by itself fails also at the moment a missed claim ends', () => {
   const missedAt = RUN + DAY, x = { ...claim('c9', 'u3', 'Y', 'C', 1), runDate: '2027-01-05' };
   const at = (line: string[]) => { const c = good(); c.runs = everyMinute([{ from: RUN + 10 * MIN, to: missedAt + DAY }], false); c.book.events.push({ at: RUN + 10 * 60 * MIN, claim: x, was: null }, { at: missedAt + DAY, claim: ends(x, 'failed', 'missed_run'), was: x }, { at: missedAt + DAY, line }); return found(c); };
-  assertEquals(at(['u3', 'u1', 'u2']), ['C2: run at the opening on 2027-01-05 | no run that day']);
-  assertEquals(at(['u2', 'u3', 'u1']), ['C2: run at the opening on 2027-01-05 | no run that day', 'C4: u3, u1, u2 | u2, u3, u1']);
+  const ended = 'C6: moved to the next opening | failed: missed_run';
+  assertEquals(at(['u3', 'u1', 'u2']), [ended, 'C2: run at the opening on 2027-01-05 | no run that day']);
+  assertEquals(at(['u2', 'u3', 'u1']), [ended, 'C2: run at the opening on 2027-01-05 | no run that day', 'C4: u3, u1, u2 | u2, u3, u1']);
 });
 Deno.test('C7 fails on a sixth waiting claim', () => {
   assertEquals(broken((c) => {
@@ -595,6 +601,41 @@ Deno.test('C2: a claim is moved without a run on its day only when every request
   assertEquals(play([lost(0), lost(15)], '2027-01-06'), ['C2: the next opening, 2027-01-05 | 2027-01-06']);
   assertEquals(play([], '2027-01-05'), ['C2: run at the opening on 2027-01-04 | moved to 2027-01-05'], 'nobody even tried');
   assertEquals(play([{ ...lost(-60) }], '2027-01-05'), ['C2: run at the opening on 2027-01-04 | moved to 2027-01-05'], 'tried only before the opening');
+});
+Deno.test('C2: a claims job that refuses its calls through a fault of its own is excused for nothing', () => {
+  const close = MON + 390 * MIN, refused = (at: number): ClaimRun => ({ at, able: true, refused: true, wrote: [0, 0] }), all = everyMinute().filter((x) => x.at >= MON && x.at < close);
+  const play = (runs: ClaimRun[], tape?: ClaimTape) => {
+    const c = good();
+    c.runs = [...runs, { at: MON + DAY, able: true }]; c.calls = []; if (tape) c.tape = tape;
+    c.book.end = MON + DAY - MIN;
+    c.book.ledger.rows = c.book.ledger.rows.slice(0, 3);
+    c.book.events = [c.book.events[0], { at: SUN, claim: c1, was: null }, { at: close + MIN, claim: { ...c1, runDate: '2027-01-05' }, was: c1 }];
+    return found(c);
+  };
+  const unrun = 'C2: run at the opening on 2027-01-04 | moved to 2027-01-05';
+  const ready = play(all.map((x) => refused(x.at)));
+  assertEquals([ready.length, ready[1]], [2, unrun], 'its claim could be filled at the opening, and the day went by');
+  assert(ready[0].startsWith('C2: won at '), ready[0]);
+  // a stock with no price all day: the claim is moved as on any day, but only by a job that looked
+  assertEquals(play(all.map((x) => refused(x.at)), lateX(9999)), [unrun]);
+  assertEquals(play(all.map((x) => (x.at < MON + 60 * MIN ? { at: x.at, able: false } : refused(x.at))), lateX(9999)), [unrun], 'an hour of it was planted, the rest was not');
+  assertEquals(play(all.map((x) => ({ at: x.at, able: true })), lateX(9999)), []);
+  // it looked at the opening and refused from 10:30 to 11:30: a claim that waits is not tried by a refusal
+  const gap = play(all.map((x) => (x.at >= MON + 60 * MIN && x.at < MON + 120 * MIN ? refused(x.at) : { at: x.at, able: true })), lateX(9999));
+  assertEquals(gap, [`C2: a try within 1 minutes of ${new Date(MON + 59 * MIN).toISOString()} | none until ${new Date(MON + 120 * MIN).toISOString()}`]);
+});
+Deno.test('C2: how long a waiting claim may go untried is worked out from what stood still, minute by minute', () => {
+  const at = (m: number) => MON + m * MIN, stop = (job: string, from: number, to: number) => ({ job, from: at(from), to: at(to) });
+  const may = (stops: Parameters<typeof untriedFor>[0], from: number) => untriedFor(stops)(at(from)) / MIN;
+  assertEquals(may([], 0), 1);
+  // the job stands still from minute 10 to 30, and its check calls every five minutes
+  const job = [stop('claims_run', 10, 30)];
+  assertEquals([5, 8, 9, 12, 25, 27, 29, 30].map((m) => may(job, m)), [1, 1, 5, 5, 5, 3, 1, 1], 'before it, in it, and up to the minute it is back');
+  assertEquals(may([{ fn: 'claims-run', from: at(0), to: at(60) }], 9), 1, 'the job fires; its calls are lost, which is not this rule\'s');
+  // with the check still too, nobody calls until the first of the two is back
+  assertEquals([9, 12, 29].map((m) => may([...job, stop('claims_run_check', 0, 60)], m)), [21, 18, 1]);
+  assertEquals([9, 20].map((m) => may([...job, stop('claims_run_check', 12, 17)], m)), [8, 5], 'the check is back first');
+  assertEquals(untriedFor(job)(at(5) + 40_000), MIN, 'a job that started late in its minute');
 });
 Deno.test('C2 and J2: a stock the supplier leaves out of its answers looks like one with no price, so its claim may wait', () => {
   const out = (until: number) => {

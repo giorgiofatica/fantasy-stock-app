@@ -264,10 +264,11 @@ day's regular hours are that day's `open_et` and `close_et` in `market_calendar`
   latest quote for hours. The age test refuses it; the gap test alone would not have
   refused AAPL's (0.5%). Both tests are needed, and the age test is the one that cannot be
   dropped. The numbers are never shown on screen.
-- **Q_MIN_SIZE (added 2026-12-18, from the review of the first build; the Orchestrator's
-  reading, agreed by the Planner; not a question for him).** "Both sides have size" above
-  becomes a floor: each side of the quote must show at least Q_MIN_SIZE. A quote under it
-  is not a live price; the next source is tried, then `waiting`. Why: on a thin book at
+- **Q_MIN_SIZE: a size floor, added 2026-12-18 and DROPPED 2026-12-28 (below). There is
+  none.** As added, from the review of the first build (the Orchestrator's reading, agreed
+  by the Planner): "Both sides have size" above became a floor, each side of the quote
+  to show at least Q_MIN_SIZE; a quote under it was not a live price, the next source was
+  tried, then `waiting`. Why: on a thin book at
   night one person can post a one-share bid and ask and so set the midpoint. No "midpoint
   near the last trade" test is added, because a real move after news would trip it.
   The build started at 100 shares as a guess, to be set from a run that prints sizes.
@@ -697,7 +698,8 @@ Items 1 and 3 are offered to him for Mon 2026-12-21 (5:00 to 6:30 AM Pacific) an
 2026-12-20 (after 6:15 PM Pacific). Item 4 can be run at once.
 
 For each: the age and the gap of every quote (they set Q_AGE and Q_SPREAD), the size on
-each side of every quote (it sets Q_MIN_SIZE, section 4; added 2026-12-18), and each feed's
+each side of every quote (added 2026-12-18 to set a size floor; the floor was dropped
+2026-12-28, section 4, so the sizes now set nothing), and each feed's
 daily bar close for the same day side by side (`closes` must be the official close; which
 feed's daily bar is that, is not yet shown).
 

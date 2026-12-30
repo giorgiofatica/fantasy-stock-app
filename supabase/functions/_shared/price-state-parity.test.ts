@@ -137,18 +137,22 @@ for (const [name, table] of Object.entries(SCENARIOS)) {
   });
 }
 
-// The data rule's quote tests (Q_AGE, Q_SPREAD) are NEVER read under `regular`: the recorded midpoint scenario's
-// quote, asked for once it is past Q_AGE, is too old for the data rule, and the regular chain still prices it at
-// its midpoint, as today's does (equal above). Pinned here so a change that lets the data rule's tests reach the
-// regular path fails a named test.
-Deno.test('parity: the data rule\'s quote tests are never read under `regular`', async () => {
-  const table = SCENARIOS['trade 500, bar 500 -> sane midpoint'];
-  const quote = (table.find(([re]) => re.test('/quotes/latest?feed=iex'))![1] as { quote: Record<string, unknown> }).quote;
-  const late = Date.parse(String(quote.t)) + Q_AGE_MS + 1;
-  assertEquals(judgeQuote(quote, late), { live: false, why: 'old' }, 'the data rule refuses this quote as old');
-  const r = await fetchRegularPrice('SYM', new Date(late), alpacaGetter('k', 's', fakeFetch(table).f));
-  assert(r.ok && r.value.source === 'quote.mid' && r.value.state === 'live_trade', 'the regular rule prices it, as today');
-});
+// The data rule's quote tests (Q_AGE, Q_SPREAD) are NEVER read under `regular`: two quotes that each fail one of
+// them, and the regular chain, like today's, prices both at the midpoint (its own limit on the gap is 2%). Pinned
+// here so a change that lets either test reach the regular path fails a named test.
+for (const [why, quote] of [
+  ['old', { t: new Date(NOW.getTime() - Q_AGE_MS - 1).toISOString(), bp: 738.84, bs: 1, ap: 738.91, as: 2 }],
+  ['wide', { t: NOW.toISOString(), bp: 99.25, bs: 100, ap: 100.75, as: 100 }], // 1.5%
+] as const) {
+  Deno.test(`parity: a quote too ${why} for the data rule is still a price under \`regular\``, async () => {
+    assertEquals(judgeQuote(quote, NOW.getTime()), { live: false, why });
+    const table: Table = [[/trades\/latest/, { status: 500 }], [/bars\/latest/, { status: 500 }], [/quotes\/latest\?feed=iex/, { quote }]];
+    const old = await withGlobalFetch(fakeFetch(table).f, () => fetchFillPrice('SYM', 'k', 's', NOW));
+    const neu = await fetchRegularPrice('SYM', NOW, alpacaGetter('k', 's', fakeFetch(table).f));
+    assert(neu.ok && neu.value.source === 'quote.mid' && neu.value.state === 'live_trade');
+    assertEquals(neu.value.price, old.price, 'the same price as today');
+  });
+}
 
 // ── 2. The replies: today's handler bodies (verbatim) vs quote-answer.ts ───────────────────────
 

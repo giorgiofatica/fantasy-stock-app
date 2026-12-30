@@ -143,6 +143,8 @@ export class World {
   phase: 'draft' | 'season' = 'draft';
   /** Callbacks run after every job run, once its handler has answered and its background work finished. */
   afterJob: Array<(r: import('./scheduler.ts').JobRun) => Promise<void>> = [];
+  /** Callbacks run just before the hours change with a season running. */
+  beforeHours: Array<() => Promise<void>> = [];
   scheduler!: Scheduler;
   private restore: (() => void) | null = null;
   /** Direct SQL as the table owner, queued behind every gateway request (one connection, one role at a time). */
@@ -297,7 +299,7 @@ export class World {
     this.prices.noteSaved(new Map(SYMBOLS.map((s) => [s, this.prices.priceAt(s, clock.now())])));
   }
   /** Change the hours with a season running, by the two statements Giorgio would make (in this throwaway database only). */
-  async setHours(hours: Hours) { this.prices.switchHours(hours); await this.writeHours(hours); }
+  async setHours(hours: Hours) { for (const f of this.beforeHours) await f(); this.prices.switchHours(hours); await this.writeHours(hours); }
   private async writeHours(hours: Hours) {
     if (hours === 'extended') await this.db.query(`update trading_schedules set price_ready = true where name = 'extended'`);
     await this.db.query(`update trading_schedule_in_force set schedule = $1`, [hours]);
