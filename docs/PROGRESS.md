@@ -27,7 +27,9 @@ Entries begin with the Recorder's first pass.
 
 - **Merged, not confirmed live (read on GitHub):** #818 (the Claims report lists a claim under the date it filled; one migration to push), #819 (week-price read: stock order inside a page no longer matters; two functions to deploy), #820 (night prices: no smallest-size check, by Giorgio's 12-28 ruling; seven functions to deploy before the hours switch). #817, the 12-29 record with the new database snapshot, merged at 10:23 PM PT on 12-29. #821, a ready check for the hours switch, is open.
 - **The nightly PASSED on `fb408d4c`** (the Test Lead's account; I read the run): 9:33 to 9:52 AM PT, all four jobs, 21 of 21 seasons, no rule broken. It does not check the Claims report's date or lines, nor the 23-hour hours.
-- Waiting: the data from the first real open with waiting claims (6:30 AM PT today).
+- **Later the same morning (the Orchestrator's verified notes; I ran nothing):** #818's migration was pushed and its checks pass (no claim has yet filled on another date, so the new behaviour is unseen on real data); #819's two functions (`snapshot-week-start`, `snapshot-week-end`) are deployed from `3456089f` and compared, with no real run on the new code yet. Items 91 and 92 closed.
+- **The first open with the claims release had no claims due** (every counter 0): nothing went wrong and nothing was proven. Next chance Thu 12-31, 6:30 AM PT, if claims are placed before then.
+- Waiting: #820's seven deploys (planned after 1 PM PT today), and #821.
 
 ## 2026-12-29
 
