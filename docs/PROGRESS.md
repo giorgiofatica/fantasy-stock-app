@@ -34,6 +34,8 @@ Entries begin with the Recorder's first pass.
 - **The Test Lead on #823 (I ran no test):** 230 simulator tests passed and nine seasons broke no rule on the merged code. Not done yet: all 40 seasons on one commit of `main` (running now). The nightly still plays today's hours only; the new stricter checks first run in it on 12-31. CI on `98c4aebc` was not finished when I read it.
 - **About 2:04 PM PT:** CI on `98c4aebc` finished `success` (all eight checks, read by me). #824 (more simulator test code; nothing to deploy) merged at 2:03 PM PT, `main` `336481da`, its CI still running. The Test Lead: 18 of 40 seasons on `98c4aebc` played, all passed; the rest are not done.
 - **About 2:13 PM PT:** CI on `336481da` finished `success` (all eight checks, read by me). The Test Lead: 20 of 40 season plays done, all passed.
+- **About 3:53 PM PT, the 23-hour season plan passed whole** (the Test Lead ran it; I read the four reports): 40 of 40 seasons on the 23-hour hours or over a change of hours, and 21 of 21 on today's hours, all on `98c4aebc`, no rule broken. The price supplier is made up, so it says nothing about real night prices. The nightly still plays today's hours only.
+- #825 (the earlier part of this record, and a new rule with its plan: one card per claim on the Claims report, not built) merged at 3:09 PM PT, its CI green. #826 (simulator checks of that report) was open.
 
 ## 2026-12-29
 
