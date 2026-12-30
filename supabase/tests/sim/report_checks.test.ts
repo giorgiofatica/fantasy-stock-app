@@ -1,4 +1,4 @@
-/** C11, C12 and P2's part of the Claims report, on made-up reports: a right one passes, and each way of being wrong is named by its rule. */
+/** C11, C12, C13 and P2's part of the Claims report, on made-up reports: a right one passes, and each way of being wrong is named by its rule. */
 import { assertEquals } from 'jsr:@std/assert';
 import { checkReport, type Reading, type ReportRow, type Won } from './report_checks.ts';
 import { Rubric } from './rubric_checks.ts';
@@ -23,7 +23,7 @@ const broken = (change: (x: Reading) => void, won = WON) => { const x = right();
 Deno.test('a right report passes: each claim under the New York date it filled, two runs on one date', () => {
   const r = judge([right()]);
   assertEquals(r.violations, []);
-  assertEquals([r.counts.get('C11')! > 0, r.counts.get('C12'), r.counts.get('P2')], [true, 4, undefined]);
+  assertEquals([r.counts.get('C11')! > 0, r.counts.get('C12'), r.counts.get('C13'), r.counts.get('P2')], [true, 4, 2, undefined]);
 });
 
 Deno.test('C11: a claim under the wrong date, missing, twice, or one that was not won', () => {
@@ -61,11 +61,29 @@ Deno.test("C12: each line is what the claim's own trades record", () => {
   for (const x of [{ buy: null }, { sale: null }, { buy: { ...WON[0].buy!, symbol: 'SQQ' } }]) assertEquals(broken(() => {}, [{ ...WON[0], ...x }, ...WON.slice(1)]), ['C12']);
 });
 
-Deno.test('one stock won twice on one date by one manager: each claim has its own line, in any order', () => {
+Deno.test('C13: a date lists its claims in the order they were filled', () => {
+  const monday = (x: Reading) => x.rows.get(MONDAY)!;
+  const cases: Array<[string, (x: Reading) => void]> = [
+    ['last first', (x) => { monday(x).reverse(); }],
+    ["the evening run's before the morning's", (x) => { monday(x).unshift(monday(x).pop()!); }],
+    ['two of one run changed about', (x) => { monday(x).splice(0, 2, monday(x)[1], monday(x)[0]); }],
+  ];
+  for (const [what, change] of cases) assertEquals(broken(change), ['C13'], what);
+  // a line that is missing or wrong is that rule's own fault, and says nothing about the order of the others
+  assertEquals(broken((x) => { monday(x).splice(1, 1); }), ['C11']);
+  assertEquals(broken((x) => { monday(x)[1].price = 1; }), ['C12']);
+  // and it does not hide a wrong order
+  assertEquals(broken((x) => { monday(x).reverse()[1].price = 1; }), ['C12', 'C13']);
+  // one line alone has no order to judge
+  const one = judge([{ user: 'cal', member: true, days: [SUNDAY], rows: new Map([[SUNDAY, [line(WON[0])]]]) }], [WON[0]]);
+  assertEquals([one.violations.length, one.counts.get('C13')], [0, undefined]);
+});
+
+Deno.test('one stock won twice on one date by one manager: each claim has its own line, the first before the second', () => {
   const won = [win('1', 'ann', 'SAA', MIDNIGHT), win('2', 'ann', 'SAA', EVENING, { buy: { symbol: 'SAA', qty: 1, price: 80 } })];
   const shown = (rows: ReportRow[]) => judge([{ user: 'cal', member: true, days: [MONDAY], rows: new Map([[MONDAY, rows]]) }], won).violations.map((v) => v.rule);
   assertEquals(shown(won.map(line)), []);
-  assertEquals(shown(won.map(line).reverse()), []);
+  assertEquals(shown(won.map(line).reverse()), ['C13']);
   assertEquals(shown([line(won[0])]), ['C11']);
   assertEquals(shown([line(won[0]), line(won[0])]), ['C12']);
 });

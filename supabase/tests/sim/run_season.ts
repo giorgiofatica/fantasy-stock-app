@@ -121,7 +121,7 @@ export async function runSeason(seed: number, outDir = '', keep?: (k: Kept) => v
     checkReadsTrusted(rubric, r);
     await jobs.after(r);
   });
-  // C11, C12 and P2 while claims still wait: after each run of the claims job that ended one, by what everybody is shown then
+  // C11, C12, C13 and P2 while claims still wait: after each run of the claims job that ended one, by what everybody is shown then
   const told = new Set<string>();
   w.afterJob.push(async (r) => {
     if (r.fn !== 'claims-run' || !r.wrote || r.wrote[1] <= r.wrote[0]) return;

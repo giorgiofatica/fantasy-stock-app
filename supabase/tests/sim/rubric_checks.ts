@@ -35,6 +35,7 @@ export const RULES: Record<string, string> = {
   C10: "While a manager's earlier claim waits, no later claim of theirs costs it its fill. The later one runs when it leaves the manager's holdings, slots, cash and unspent proceeds no worse for the claims that wait, or when there is clearly room for every one of them as well. Otherwise it waits, and it is not failed.",
   C11: 'The Claims report lists every claim that was won, once, under the New York date of the moment it filled, and lists no other claim. A date is offered only if a claim filled on it.',
   C12: "What the Claims report shows for a claim, the stock and shares it bought and their price, and the same for a stock it sold, is what that claim's own trades record.",
+  C13: "The Claims report lists a date's claims in the order they were served: within one run the order the run filled them, and an earlier run before a later one.",
   W2: 'Every manager is scored on their whole portfolio, never on part of it.',
   W3: "A week's closing prices are saved by the first week-end run that can read them, and the week is scored at the first scoring run after that. Never a week late.",
   W5: "A stock bought mid-week counts once in that week's score.",
