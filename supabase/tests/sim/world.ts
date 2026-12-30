@@ -154,6 +154,7 @@ export class World {
   private clients = new Map<string, SupabaseClient>();
   constructor(readonly opts: WorldOpts) {
     this.prices = new PriceWorld(opts.seed, () => clock.now(), opts.hours);
+    this.prices.listed = new Set(SYMBOLS);
     this.prices.sleep = (ms) => clock.set(clock.now() + ms);
     this.prices.added.answers = opts.answers ?? 'usual';
     this.log = new SimLog(opts.outDir, () => clock.now());

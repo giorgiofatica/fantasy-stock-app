@@ -49,7 +49,7 @@ so nothing else would show it).
 |---|---|
 | `boot.ts` | Import FIRST. Installs the one clock (deterministic), the fake env, and `seedRandom`. |
 | `sim_clock.ts` | Swaps `globalThis.Date` (`new Date()` and `Date.now()`); PGlite's `now()` follows it. |
-| `price_world.ts` | The price supplier: every stock's trades and quotes from the seed, served as Alpaca's replies. Faults (`timeout` answers at once, never sleeps); `unpriced` stocks have no price at all for a while. |
+| `price_world.ts` | The price supplier: every stock's trades and quotes from the seed, served as Alpaca's replies. Faults (`timeout` answers at once, never sleeps); `unpriced` stocks have no price at all for a while, and a name that is not one of the world's stocks never has one. |
 | `harness.ts` | The gateway: PostgREST over PGlite (as `anon` / `authenticated` with the caller's claims / `service_role`), GoTrue's user lookup, password proof and admin delete, `/functions/v1/<name>` served in-process by the real handler. |
 | `world.ts` | One world: database, clock, price world, gateway, scheduler. |
 | `scheduler.ts` | Reads `cron.job` (retry jobs created at run time included) and fires it. The 2-second sweep runs on its real cadence while a draft is open, and once at every other step otherwise; the every-minute claim jobs likewise, on their real minute only while a claim is waiting at or near an open. |
