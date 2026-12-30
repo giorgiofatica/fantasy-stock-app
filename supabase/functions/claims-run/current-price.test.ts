@@ -286,14 +286,14 @@ Deno.test('night: a live quote is the price, at its midpoint; overnight first, t
 const DULL: Array<[string, unknown]> = [
   ['stale', deepQuote(100, 100.5, '2026-12-18T01:58:59.999Z')],
   ['wide', deepQuote(100, 101.1, NIGHT)],
-  ['thin', { ...deepQuote(100, 100.5, NIGHT), as: 99 }],
+  ['for no shares', { ...deepQuote(100, 100.5, NIGHT), as: 0 }],
   ['one-sided', { bp: 0, ap: 100, bs: 0, as: 500, t: NIGHT }],
   ['crossed', deepQuote(100.5, 100, NIGHT)],
   ['without sizes', { bp: 100, ap: 100.5, t: NIGHT }],
   ['undated', { bp: 100, ap: 100.5, bs: 500, as: 500 }],
 ];
 
-Deno.test('night: a stale, wide, thin, one-sided or crossed quote waits', async () => {
+Deno.test('night: a stale, wide, one-sided or crossed quote waits', async () => {
   for (const [what, q] of DULL) {
     const sup = new FakeSupplier();
     sup.quotes = { overnight: { X: q }, iex: { X: q } };

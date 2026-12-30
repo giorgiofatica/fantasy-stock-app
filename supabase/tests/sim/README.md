@@ -132,8 +132,16 @@ The same seed and the same code give the same season, line for line (`SIM_DETERM
   anywhere else stops the check with an error.
 - `PriceWorld.pin` gives a stock one price for a time still to come, never for one that has begun: a price
   somebody has read must not change.
-- Not played: a claimed stock with no price for more than ten minutes after the open. The rules say the
-  claim keeps waiting; today's code ends it as `no_price` after three. C6 reports that when it is met.
+- A live buy that a waiting claim stops may be told only what a stock nobody claimed would be told, and it has to be
+  TRUE. `checkBlocks` works that out as if the trade were a claim of that moment. A new word in record-trade is a C3
+  finding until it is added to `REFUSALS` with the test of its truth (`so`). One word is not fully checked: `trade_conflict`
+  passes when anything at all was traded in the league within a second. The app compares every trade of the league, so
+  anyone's may be the cause, but it gives up only after losing three times, or to a change of the rules, and neither is looked for.
+- C9 counts blocked buys and blocked sales apart: `waits` says `RUN` when no buy, or no sale, was stopped by a claim alone.
+- Not played: a claim still waiting when the season ends. By hand only (`claim_checks.test.ts`): once the last playoff
+  week is over every claim ends `season_completed` at once, whatever its price, and before that none may.
+- Of a run's requests for one stock, `leftUnread` counts to the cap only those made because a shared request that named
+  the stock was refused. An opening's own request for a lone stock spends no cap.
 - The trading and claims weeks must be playable on ANY seed. `PriceWorld.spreadPrices` gives every price range
   enough stocks (left to chance, the app rightly postpones the price-tier draft on some seeds: it counts only the
   stocks 10% inside a range). Who makes a planned move is whoever can, in the scenario's order of preference. A
@@ -143,4 +151,6 @@ The same seed and the same code give the same season, line for line (`SIM_DETERM
   the scenario has to make it the ONLY thing in the way (`scenario_trading.ts`, "buy a stock too many").
 - `week_snapshots` has one row per manager, week and stock. A stock sold and bought back in one week
   keeps its week-start row and gets no mid-week row; that is right, its trades are scored.
+- The overnight quotes made here are never crossed (the bid above the ask), dated ahead of the clock or without a time, so the simulator's
+  own rule (`judge` in `added_hours.ts`) does not say what those are; the app's tests in `_shared/price-state.test.ts` do.
 - `index.md` has one line format, `indexLine` in `report.ts`; the Test Lead's tool rebuilds the same list.

@@ -264,18 +264,55 @@ day's regular hours are that day's `open_et` and `close_et` in `market_calendar`
   latest quote for hours. The age test refuses it; the gap test alone would not have
   refused AAPL's (0.5%). Both tests are needed, and the age test is the one that cannot be
   dropped. The numbers are never shown on screen.
-- **Q_MIN_SIZE (added 2026-12-18, from the review of the first build; the Orchestrator's
-  reading, agreed by the Planner; not a question for him).** "Both sides have size" above
-  becomes a floor: each side of the quote must show at least Q_MIN_SIZE. A quote under it
-  is not a live price; the next source is tried, then `waiting`. Why: on a thin book at
+- **Q_MIN_SIZE: a size floor, added 2026-12-18 and DROPPED 2026-12-28 (below). There is
+  none.** As added, from the review of the first build (the Orchestrator's reading, agreed
+  by the Planner): "Both sides have size" above became a floor, each side of the quote
+  to show at least Q_MIN_SIZE; a quote under it was not a live price, the next source was
+  tried, then `waiting`. Why: on a thin book at
   night one person can post a one-share bid and ask and so set the midpoint. No "midpoint
   near the last trade" test is added, because a real move after news would trip it.
-  **The value is not known.** The build starts at 100 shares, but no run so far printed a
-  quote's sizes, so nobody knows whether the heavy stocks' overnight quotes pass it. A
-  floor set too high would quietly make every stock wait at night, the opposite of what
-  the work is for. So the next live run prints both sizes for every quote (section 9), and
-  the floor is set from that before `price_ready`. To check then: a floor in shares treats
-  a $5 stock and a $700 stock very differently, and a floor in dollars may fit better.
+  The build started at 100 shares as a guess, to be set from a run that prints sizes.
+  - **DROPPED 2026-12-28, by Giorgio: there is no size floor.** Asked by the Orchestrator
+    "Do you want me to drop the $1,000 check and accept that small risk?", his words:
+    "yes, drop the $1,000 check" (PRODUCT_RULES, Trading, "A night price needs a real
+    offer on both sides"). The rule is step 1 above, as first written: both sides have a
+    price and a size above zero, not crossed, no older than Q_AGE, no further apart than
+    Q_SPREAD. `quoteDeepEnough`, its constant and the `thin` verdict go; the `one_sided`
+    test (a side with no size is no quote) stays.
+  - **The risk he accepted,** as it was put to him: on a rarely traded stock at night,
+    someone with a real brokerage account could set our price by offering to buy and sell
+    a single share. That is the review's finding F2. It is now a known, accepted risk and
+    not an open finding. His reason, in his words: "this is all simulated and not real
+    money".
+  - **How it got here, the same evening.** His run (Mon 2026-12-28, 9:00 to 9:05 PM
+    Eastern; 20 stocks on the `overnight` feed every 10 seconds, each reading judged by
+    the app's own `judgeQuote`; 36 requests, none refused, every quote carried sizes)
+    showed the 100-share guess was wrong: of 600 readings, 269 were live and 401 were
+    good apart from size, and the 132 refused for size alone were AAPL, TSLA, AMZN and
+    AMD in all 30 readings each, and by the totals MSFT 9 and SPY 3. Their typical
+    smaller side was 45 to 71 shares, worth $13,000 to $24,000. The Planner then set the
+    floor at $1,000 on each side (commit `3636dab8`, about 6:14 PM Pacific). He read
+    that, asked why the app checks who is buying and selling at all, and dropped it at
+    about 6:39 PM Pacific.
+  - **What the run says about dropping it.** The size test at $1,000 refused none of the
+    401 readings that passed the age and gap tests. The two junk quotes in the run were
+    refused by the gap test (UTMD 120%, PLPC 113%, with 1 to 45 shares). No stock under
+    $10 was measured.
+  - **If a floor is ever wanted again,** two things were learned. Use dollars on each
+    side, not shares: 40 shares is one round lot above $250 and a $200 quote at $5. And
+    do not read a round lot from today's price: the exchanges set a stock's lot twice a
+    year from its average close in March and in September (Rule 600(b)(93), in force
+    since 2025-11-03), so a stock that has since crossed $250 would be asked for the
+    wrong lot.
+  - **Q_AGE and Q_SPREAD: no change** (the Orchestrator's proposal, agreed; they are not
+    touched by his answer, which was told to him as keeping both). The same run is the
+    first to show readings near both lines: RIVN's gap was 1.75% (never live), WMT's
+    about 1% (live in 13 of 30), and F and KO were often older than 60 seconds (live in 8
+    and 21 of 30). So "nothing measured sits near either line", above, was true of the
+    first four runs only. Five minutes at the very start of a session, when quotes are at
+    their widest, is not enough to move either number. No further run is asked for: if
+    stocks are seen waiting at night after the switch for their gap or their age, they
+    are measured then.
 - A failed request is never an answer: a quote request that fails is `waiting` only if the
   trade request succeeded; if both fail the reply is the existing error, not a price.
 
@@ -653,11 +690,16 @@ runs so far were, and keep the output with `tee` into `local/`.
    by side. It answers which history covers the night (section 7) and which daily bar is
    the official close (section 3, `closes`).
 
+5. **Withdrawn the day it was added (2026-12-28).** A later-night run with four stocks
+   under $10 was asked for to tune the size floor of section 4. The floor is gone, so the
+   run goes too. Nothing in this spec waits for another night run.
+
 Items 1 and 3 are offered to him for Mon 2026-12-21 (5:00 to 6:30 AM Pacific) and Sun
 2026-12-20 (after 6:15 PM Pacific). Item 4 can be run at once.
 
 For each: the age and the gap of every quote (they set Q_AGE and Q_SPREAD), the size on
-each side of every quote (it sets Q_MIN_SIZE, section 4; added 2026-12-18), and each feed's
+each side of every quote (added 2026-12-18 to set a size floor; the floor was dropped
+2026-12-28, section 4, so the sizes now set nothing), and each feed's
 daily bar close for the same day side by side (`closes` must be the official close; which
 feed's daily bar is that, is not yet shown).
 

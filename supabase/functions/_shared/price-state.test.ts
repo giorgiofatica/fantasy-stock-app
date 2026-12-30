@@ -29,9 +29,7 @@ import {
   officialCloses,
   type PriceContext,
   Q_AGE_MS,
-  Q_MIN_SIZE,
   Q_SPREAD,
-  quoteDeepEnough,
   readPriceContext,
   type TradeRead,
   WINDOW_READ_ATTEMPTS,
@@ -95,13 +93,16 @@ Deno.test('judgeQuote: WIDE — a spread past Q_SPREAD of the midpoint is not li
   assertEquals(judgeQuote(liveQuote({ bp: 60, ap: 80 }), NOW_MS), { live: false, why: 'wide' });
 });
 
-Deno.test('judgeQuote: THIN — a side under Q_MIN_SIZE shares is not live; at it, is (security review F2)', () => {
-  assertEquals(Q_MIN_SIZE, 100);
-  assert(judgeQuote(liveQuote({ bs: 100, as: 100 }), NOW_MS).live);
-  assertEquals(judgeQuote(liveQuote({ bs: 99 }), NOW_MS), { live: false, why: 'thin' });
-  assertEquals(judgeQuote(liveQuote({ as: 1 }), NOW_MS), { live: false, why: 'thin' });
-  // the depth rule is one function, so its unit can change in one place
-  assertEquals([quoteDeepEnough(10, 10.01, 100, 100), quoteDeepEnough(10, 10.01, 100, 99)], [true, false]);
+Deno.test('judgeQuote: SIZE — any size above zero on both sides is live; none on either side is not (2026-12-28)', () => {
+  assert(judgeQuote(liveQuote({ bs: 1, as: 1 }), NOW_MS).live, 'one share on each side');
+  assert(judgeQuote(liveQuote({ bp: 1.5, ap: 1.51, bs: 1, as: 1 }), NOW_MS).live, 'however little it is worth');
+  assert(judgeQuote(liveQuote({ bp: 343, ap: 343.4, bs: 40, as: 71 }), NOW_MS).live, 'the sizes the busiest stocks showed that night');
+  for (const none of [{ bs: 0 }, { as: 0 }, { bs: undefined }, { as: undefined }]) {
+    assertEquals(judgeQuote(liveQuote(none), NOW_MS), { live: false, why: 'one_sided' });
+  }
+  // a small quote still has to pass the other two
+  assertEquals(judgeQuote(liveQuote({ bp: 60, ap: 80, bs: 1, as: 1 }), NOW_MS), { live: false, why: 'wide' });
+  assertEquals(judgeQuote(liveQuote({ bs: 1, as: 1, t: ago(Q_AGE_MS + 1) }), NOW_MS), { live: false, why: 'old' });
 });
 
 // ── classify ───────────────────────────────────────────────────────────────────────────────────
@@ -400,15 +401,15 @@ Deno.test('fetchDataPrice: the FIRST source fails and a later one has the price:
   }
 });
 
-Deno.test('fetchDataPrice: a THIN overnight quote is passed over for the iex quote; both thin -> waiting at the last trade', async () => {
+Deno.test('fetchDataPrice: a ONE-SIDED overnight quote is passed over for the iex quote; both one-sided -> waiting at the last trade', async () => {
   {
-    const { get } = fakeGet({ 'quotes/latest?feed=overnight': { quote: liveQuote({ bs: 1, as: 1 }) }, 'quotes/latest?feed=iex': { quote: liveQuote() } });
+    const { get } = fakeGet({ 'quotes/latest?feed=overnight': { quote: liveQuote({ bs: 0 }) }, 'quotes/latest?feed=iex': { quote: liveQuote() } });
     const r = await fetchDataPrice('AAPL', NOW, get);
     assert(r.ok && r.value.state === 'from_quotes' && r.value.source === 'iex.quote.mid');
   }
   {
     const { get } = fakeGet({
-      'quotes/latest': { quote: liveQuote({ bs: 5, as: 300 }) },
+      'quotes/latest': { quote: liveQuote({ bs: 0, as: 300 }) },
       'trades/latest?feed=iex': trade(350.5, 600_000), 'trades/latest?feed=overnight': fail(404), 'trades?feed=sip': { trades: [] },
     });
     const r = await fetchDataPrice('AAPL', NOW, get);

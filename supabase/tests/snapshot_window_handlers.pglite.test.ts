@@ -363,8 +363,8 @@ const THIN = /^TH/;
 const BAD = /^BAD/;
 /** When BAD stocks fail: 'all' reads, or only the END edge's (sort=desc) reads, so a league can open and then fail every close. */
 let badFails: 'all' | 'end' = 'all';
-/** When true, the batch's reply lists its symbols in REVERSE (out of the documented order): the batch must distrust it. */
-let batchReversed = false;
+/** When true, the batch's reply carries a stock nobody asked for: the batch must distrust it. */
+let batchStranger = false;
 const minuteOf = (ms: number) => new Date(Math.floor(ms / 60_000) * 60_000).toISOString();
 /**
  * A stock with NO TRADE until `noTradeUntilMs` (NT...): a thin stock on Sunday night. Its first
@@ -403,8 +403,9 @@ function alpaca(url: URL): Response {
     return new Response(JSON.stringify({ bars: [bar], symbol: history[1], next_page_token: null }), { status: 200, headers: JSON_H });
   }
   if (url.pathname === '/v2/stocks/bars' && url.searchParams.get('timeframe') === '1Min') {
-    // The multi-symbol read (sort=asc, symbol first): every non-thin stock has a bar at the
-    // window's first minute (open 101, close 999) and at its last (open 999, close 110).
+    // The multi-symbol read (sort=asc, one page): every non-thin stock has a bar at the
+    // window's first minute (open 101, close 999) and at its last (open 999, close 110). The stocks come
+    // out of name order, as the supplier sends them (seen live 2026-12-28); that is never a reason to distrust it.
     const symbols = [...new Set((url.searchParams.get('symbols') ?? '').split(',').filter(Boolean))].sort();
     // A BADB stock fails the multi-symbol read too (a 500 for the whole read), so its single read,
     // which also fails, is what answers for it: a failed read, never "no trade".
@@ -412,9 +413,10 @@ function alpaca(url: URL): Response {
     const from = minuteOf(Date.parse(url.searchParams.get('start')!));
     const to = minuteOf(Date.parse(url.searchParams.get('end')!));
     const bars: Record<string, unknown[]> = {};
-    for (const sym of (batchReversed ? [...symbols].reverse() : symbols).filter((x) => !THIN.test(x) && !BAD.test(x) && !NO_TRADE.test(x))) {
+    for (const sym of [...symbols].reverse().filter((x) => !THIN.test(x) && !BAD.test(x) && !NO_TRADE.test(x))) {
       bars[sym] = [{ t: from, o: 101, h: 999, l: 101, c: 999, v: 100 }, ...(to !== from ? [{ t: to, o: 999, h: 999, l: 110, c: 110, v: 100 }] : [])];
     }
+    if (batchStranger) bars.NOTASKED = [{ t: from, o: 1, h: 1, l: 1, c: 1, v: 1 }];
     return new Response(JSON.stringify({ bars, next_page_token: null }), { status: 200, headers: JSON_H });
   }
   if (url.pathname === '/v2/stocks/bars') {
@@ -1046,12 +1048,12 @@ Deno.test({ ...OPTS, name: '5: a batch that distrusts its reply falls to single 
   const db = await freshDb();
   try {
     await seed(db, { schedule: 'extended', holderU1: true, holderU2: true });
-    batchReversed = true;
+    batchStranger = true;
     let ws: { body: Row; errors: string[] };
     try {
       ws = await fire(db, 'snapshot-week-start');
     } finally {
-      batchReversed = false;
+      batchStranger = false;
     }
     assertEquals(await prices(db), [[U1, 'AAA', 101, null], [U2, 'BBB', 101, null]], 'priced by single reads');
     assertEquals(paths().sort(), ['/v2/stocks/bars', '/v2/stocks/{symbol}/bars']);

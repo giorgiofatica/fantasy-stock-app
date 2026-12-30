@@ -236,7 +236,12 @@ Deno.test('one name the supplier does not take spoils a shared request, and only
   const opening = (names: string) => x.ask(`bars?symbols=${names}&timeframe=1Min&feed=iex&start=${iso(OPEN)}&end=${iso(T)}`);
   await opening('SAA,SBB,SCC');
   assertEquals([x.w.leftUnread('SBB', T, true), x.w.leftUnread('SBB', T, false)], [true, false]);
-  for (const s of NAMES.filter((n) => !['SAA', 'SBB', 'SCC'].includes(n)).slice(0, 30)) await x.ask(`trades/latest?symbols=${s}&feed=iex`);
+  const others = NAMES.filter((n) => !['SAA', 'SBB', 'SCC'].includes(n)).slice(0, 30);
+  // thirty requests for one stock that nobody had to make are a league's own at its opening, and spend no cap
+  for (const s of others) await x.ask(`trades/latest?symbols=${s}&feed=iex`);
+  assertEquals(x.w.leftUnread('SCC', T, false), false);
+  await x.ask(`trades/latest?symbols=SAA,${others.join()}&feed=iex`);
+  for (const s of others) await x.ask(`trades/latest?symbols=${s}&feed=iex`);
   assertEquals([x.w.leftUnread('SCC', T, false), x.w.leftUnread('SDD', T, false)], [true, false]);
   // SBB's trade was asked for alone, and it has traded today: that is its price, so no cap left it out
   assertEquals(x.w.leftUnread('SBB', T, false), false);
@@ -291,6 +296,7 @@ Deno.test('the caps are counted run by run: not over another run of the same min
   x.w.faults.push({ kind: 'bad', from: T, to: T + MIN, symbols: [NAMES[40]] });
   const singles = async (no: number, bars: number, alone: number) => {
     x.w.during({ no, fn: 'claims-run' });
+    await x.ask(`bars?symbols=${NAMES.join()}&timeframe=1Min&feed=iex&start=${iso(OPEN)}&end=${iso(T)}`);
     for (let i = 0; i < bars; i++) await x.ask(`bars?symbols=${NAMES[i]}&timeframe=1Min&feed=iex&start=${iso(OPEN)}&end=${iso(T)}`);
     await x.ask(`trades/latest?symbols=${NAMES.join()}&feed=iex`);
     for (let i = 0; i < alone; i++) await x.ask(`trades/latest?symbols=${NAMES[i]}&feed=iex`);
