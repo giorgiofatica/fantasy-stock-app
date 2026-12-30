@@ -2614,6 +2614,16 @@ building anything, and don't reopen a rule without him.
       later, it waits for Monday's repair run and Friday's scoring. From the migration's
       text, not seen in a run; the simulator's switch play is to show it
       (`plans/2026-12-26-simulated-season-on-the-23-hour-hours-scope.md`).
+      - Since (2026-12-30, about 3:40 PM Pacific): seen in the simulator, not in
+        production. The play `switch-caught` (seed 33) passed on main `98c4aebc`, with
+        the 39 other seasons of the 23-hour set and no rule broken (the Test Lead's
+        account; the Planner ran nothing). In it the hours change on Saturday at 8:00
+        AM Eastern with Friday's closing prices unsaved, that day's closing and scoring
+        runs write nothing for the week, the hours are put back on Sunday at 8:00 AM,
+        the week is closed and scored that morning, and the hours change again that
+        evening (read by the Planner at the top of `scenario_switch.ts`). The plan's
+        section 8 has the whole account. The simulator's prices are made up, so this
+        shows the app's jobs and says nothing of the real supplier at night.
     - **Accepted, not fixed:** a week with no saved row at all and no scored game (every
       holding bought in the week, or a week whose start never ran) is moved to the new
       hours and closed on them (`snapshot-week-end/index.ts`). By the reading above that
@@ -4053,6 +4063,14 @@ building anything, and don't reopen a rule without him.
         (`plans/2026-12-30-claims-report-one-card-per-claim.md`). Not built; it reaches
         phones with the build that carries it. Until then the app shows one card per
         manager with the place at the moment of the fill.
+        - Since (2026-12-30, afternoon): built on a branch, not on main.
+          `feat/claims-report-one-card` @ `20532b8b`, local. Read there by the Planner:
+          `reportCards` returns one card per row with its place in the list as the
+          number, the screen keys each card by that place, the reply's `position` is no
+          longer read, and the fixture has one manager winning twice with another
+          served in between. All app checks passed on it, 4,947 tests (the
+          Orchestrator's account). It waits for the Design Lead's gate on the captures,
+          and so for his OK to start the iPhone simulator.
       - His second paragraph is the rule as built and changes nothing: while the market
         is open a buy goes through at once, first come first served, and moves nobody in
         the order; while it is closed a claim waits for the opening, and the order

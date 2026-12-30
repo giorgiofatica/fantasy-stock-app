@@ -9,6 +9,9 @@ still Giorgio's.
 6, which are now written in. The Test Lead's order: the morning nightly, the last claims
 round (A to G), then this.
 
+**Played and passed, 2026-12-30**, on main `98c4aebc` (pull request 823): section 8, as
+built. Still open there: the nightly's 23-hour part, and the Claims report rules.
+
 Facts are from `origin/main` @ `98726e05`. The Planner read the files named and ran nothing.
 Times are Eastern, the market's clock.
 
@@ -325,3 +328,105 @@ None went to Giorgio.
 - Many leagues at once on the long day (the edge-read cap), and random seasons.
 - The app's screens. The simulator plays the server.
 - The real supplier, any key, and anything in production.
+
+## 8. As built (2026-12-30)
+
+Written by the Planner after pull request 823 (`98c4aebc`, `sim/season-23h-tighter`).
+What is on main the Planner read there. What ran and what it showed is the Test Lead's
+account, from its message of 2026-12-30 after a run from 1:46 to 3:36 PM Pacific; the
+Planner saw no report and ran nothing.
+
+**Against section 4, on one commit of main, `98c4aebc`.**
+
+1. **Every play ran on that commit: 40 seasons, no rule broken.**
+
+   | Play (section 1) | Seeds | Result |
+   |---|---|---|
+   | The nightly's 21 plays with `--hours extended` | season 1 to 4, trading 5 to 8, claims 9 to 12, scoring 13 and 14, draft 15 and 16, access 17, faults 18, waits 19 and 20, outage 21 | passed |
+   | `winter`, `spring`, `autumn` | 61 and 62 each | passed |
+   | The switch | clean 31 and 35, in the playoffs 32, caught 33, back to today's hours 34 | passed |
+   | The night outages and the claims jobs that do not fire (`night`) | 41 to 43 | passed |
+   | The two suppliers that answer the other way | 46 (no night history), 47 (small quotes) | passed |
+   | Added: `evening` | 51, 53, 54 | passed |
+
+   The reports are in the one reports place and on the dashboard, as four entries:
+   main-23h (36 seasons), main-23h-spring, main-23h-autumn, main-todays-hours.
+2. **All 53 rules were checked under `extended`, and every situation of 1a to 1f came
+   up.** How the Test Lead knows: it mapped the situations in the full set of 28 and 29
+   December, and the 40 season logs on main have the same lines as that set's. The
+   thinnest: a starting price taken from the last regular close (1a.3) happened once
+   only, in outage 21, week 1.
+3. **No rule is broken and the list of known failures is empty** (read by the Planner:
+   `known_failures.ts`, `KNOWN = []`).
+4. **The lines the reports print that sections 6 and 7 and the rubric's notes did not
+   name.** By item 4 each was a finding until named. They are named here, with the
+   Planner's reading that none holds the switch:
+   - Two access doors with nothing behind them to test: `check_usernames`,
+     `get_real_user_ids`.
+   - Four scheduled jobs that never fire in the simulator: `enrich_symbols_10min`,
+     `rank_top_movers`, `refresh_market_calendar_daily`, `refresh_symbols_daily`. They
+     fill the stock list and the calendar from outside; the simulator seeds both.
+   - Two stocks of outage 21 (first trade at 9:31 AM; first trade as the history
+     requests run out) do not exist on the longer hours, because the claims have run
+     the evening before.
+   - Six waiting-claim situations were missing from one kind of league in waits 19, 20
+     or outage 21. Under `extended` each came up in that kind of league in another of
+     the three. **On today's hours one did not:** "a second choice that waits, won by a
+     manager behind" came up in no budget league, only in the other kinds. Open, small,
+     and the Test Lead's to close with a seed or a planted case. It is a gap of the
+     plays on today's hours, not of this scope.
+   - Jobs that keep no status row are not judged by J1 and J2. The report names each
+     and the rule or test that holds it. For `draft_order_notify`, sending the phone
+     notices is held by its own tests only.
+   - Already named by the rubric: in faults 18, J4 and W8's order after a standings
+     save that failed.
+5. **The nightly's 21 plays on today's hours passed on the same commit.**
+6. **Each new check fails on broken data, shown on the branch and not on `98c4aebc`.**
+   Ten seasons with a planted mistake on 2026-12-29: nine caught (three on the switch,
+   four on the night outages and the claims job, two of three on the evening). The
+   tenth is harmless: the app cuts those trades in two places and the planted mistake
+   removed one. The checks tightened on 2026-12-30 (`3e18ce6b`) caught five more. All
+   of this ran on the branch's code before the merge.
+7. **The same seed gave the same season twice** for all five switch plays (31 to 35)
+   on `98c4aebc`, logs included.
+8. **Reported** to the Orchestrator and to the Planner.
+
+**Built differently from this plan.**
+
+- The night outages are a play of their own, `night` (two weeks), not the `outage` week
+  with its breaks moved. `outage` also runs under `extended`, with its breaks timed
+  from the opening in force. `night` also holds the three cases of a claims job that
+  does not fire (section 5).
+- `evening` is added: three weeks at the hard minutes of 1a to 1d (7:59:58, 8:30,
+  8:59:30 and 9:00:03 PM).
+- **The second other-way supplier changed with his ruling on quote size** (2026-12-28,
+  "yes, drop the $1,000 check"). Section 3 says "No overnight quote shows 100 shares a
+  side. Every stock then waits at night." With no size floor that no longer follows.
+  `--supplier small-quotes` now answers every overnight quote for one to four shares,
+  or with nothing on one side, and the small ones are as good as any other
+  (`added_hours.ts`). So it plays that small quotes trade, not that every stock waits.
+- The three switch plays are `switch`, `switch-playoffs` and `switch-caught`; going
+  back is `switch` or `switch-playoffs` started with `--hours extended`.
+- Not built, as agreed: the price request that hangs (section 5).
+
+**What the 23-hour plays changed in the app.** Three faults, all found before the
+season's own branch and fixed in the app: pull request 793 (a draft pick is priced as a
+trade is), 794 (the weekend repair jobs), 808 (a buy at the exact instant the week
+opens). Pull request 819 came from the supplier's real reply and a review, not from a
+play. The season's own plays found no fault in the app.
+
+**Still open.**
+
+- **The nightly holds no 23-hour play** (question 3 of section 6). Read by the Planner:
+  `nightly.ts` lists the 21 plays and `simulator-nightly.yml` passes no
+  `--hours extended`. The full set has now passed, so the small 23-hour part is due.
+  The Test Lead's.
+- **"Owed later" in section 2 stays.** The Claims report rules C11 to C13 are written
+  and built (`sim/claims-report-note` @ `39702a2e`) and not on main; main's rubric ends
+  at C10.
+- The price request that hangs: its own piece of work.
+
+**What this does not show.** That the real supplier behaves at night as the made-up one
+does. Every report says what is measured, what is assumed and what is invented, and the
+measuring runs stay open (price spec, section 9). Nothing here is the switch: the
+setting in production stays `regular`, and the day is Giorgio's.

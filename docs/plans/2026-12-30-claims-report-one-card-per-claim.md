@@ -1,6 +1,8 @@
 # Claims report: one card per claim, numbered in the order served
 
-Status: the Planner's plan, 2026-12-30, from Giorgio's pick the same day. Not built.
+Status: the Planner's plan, 2026-12-30, from Giorgio's pick the same day. Built the same
+day on `feat/claims-report-one-card` @ `20532b8b` (local, not on main; read by the
+Planner and as planned), waiting for the Design Lead's gate on the captures.
 For the Orchestrator. The app only: no migration, no function, no deploy.
 
 ## What he ruled
