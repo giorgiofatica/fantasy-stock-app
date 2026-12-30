@@ -52,6 +52,7 @@ async function baseDb(): Promise<File | Blob> {
       execute function public.sim_audit_matchup_fn();
     -- and every change to a claim, and every state of the claim order (the app overwrites both in place)
     create table public.sim_audit_claims (id bigserial primary key, at timestamptz default now(), kind text, league_id uuid, now jsonb, was jsonb, line text[]);
+    create index sim_audit_claims_ended on public.sim_audit_claims (league_id) where now->>'status' <> 'pending';
     create function public.sim_audit_claim_fn() returns trigger language plpgsql security definer set search_path = public, pg_temp as $f$ begin
       insert into public.sim_audit_claims (kind, league_id, now, was) values ('claim', coalesce(new.league_id, old.league_id), to_jsonb(new), to_jsonb(old)); return null; end $f$;
     create trigger sim_audit_claim after insert or update or delete on public.claims for each row execute function public.sim_audit_claim_fn();
