@@ -23,6 +23,7 @@ import { playSwitch, type Way } from './scenario_switch.ts';
 import { playNight } from './scenario_night.ts';
 import { playEvening } from './scenario_evening.ts';
 import { Doors } from './access_checks.ts';
+import { untriedFor } from './claim_checks.ts';
 import type { Answers, Hours } from './added_hours.ts';
 import { checkDraft, type DraftBook, readDraft } from './draft_checks.ts';
 import { checkScores, type Met, ScoreTape } from './score_checks.ts';
@@ -74,19 +75,18 @@ export async function runSeason(seed: number, outDir = '', keep?: (k: Kept) => v
   const hoursUnread = (t: number) => w.prices.hoursAt(t) === 'extended' && w.dbFaults.some((f) => t >= f.from && t < f.to && f.match.test('/rest/v1/rpc/trading_window_status'));
   const rubric = new Rubric(), jobs = new JobTape(w, rubric), tape = new ScoreTape(w), met = new Set<Met>(), judged = new Set<string>(), traded = new Set<string>();
   const walks: Walk[] = [], stopped = { buys: 0, sales: 0 };
-  const claimRuns = () => w.scheduler.runs.filter((r) => (r.kind === 'handler' || r.kind === 'lost') && r.fn === 'claims-run').map((r) => ({ at: r.at, no: r.no, wrote: r.kind === 'lost' ? [0, 0] as [number, number] : r.wrote, able: r.kind !== 'lost' && r.status! < 300 && !(r.faulted && w.dbFaults.some((f) => r.at >= f.from && r.at < f.to)) }));
-  // while a scenario keeps the claims job still, its late-run check calls the function every five minutes; with that still too, nobody does
-  const triedEvery = (from: number, to: number) => {
-    const still = (job: string) => w.scheduler.stops.some((x) => x.job === job && x.from < to && x.to > from);
-    return !still('claims_run') ? 60_000 : still('claims_run_check') ? Infinity : 300_000;
-  };
+  const claimRuns = () => w.scheduler.runs.filter((r) => (r.kind === 'handler' || r.kind === 'lost') && r.fn === 'claims-run').map((r) => {
+    // only what the scenario planted excuses a run: its call was lost, or a planted fault hit it. A call the function turned away by itself is `refused`
+    const no = r.status! >= 300, planted = r.kind === 'lost' || (r.faulted === true && (no || w.dbFaults.some((f) => r.at >= f.from && r.at < f.to)));
+    return { at: r.at, no: r.no, wrote: r.kind === 'lost' ? [0, 0] as [number, number] : r.wrote, able: !planted, refused: no && !planted };
+  });
   const judgeTrades = async (league: string) => {
     const l = await readLedger(w, league), trades = tradeCalls(w, league);
     traded.add(league);
     checkTrading(rubric, l, trades, w.prices.forTrades);
     const gone = (await w.sqlOwner.query<{ u: string }>(`select m.user_id::text u from league_members m left join auth.users u on u.id::text = m.user_id::text where m.league_id = $1 and u.id is null`, [league])).rows.map((x) => x.u);
     const claims = await readClaims(w, l, gone, clock.now());
-    const walk = checkClaims(rubric, claims, claimCalls(w, league), w.prices, claimRuns(), triedEvery);
+    const walk = checkClaims(rubric, claims, claimCalls(w, league), w.prices, claimRuns(), untriedFor(w.scheduler.stops));
     walks.push(walk);
     const by = checkBlocks(rubric, l, trades, walk, w.prices);
     stopped.buys += by.buys; stopped.sales += by.sales;
