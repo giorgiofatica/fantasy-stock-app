@@ -3994,6 +3994,27 @@ building anything, and don't reopen a rule without him.
         (2026-12-30) what the number on ESPN's card is and when ESPN's order resets. No
         rule for the label, and no change to the app, until that is back and he has seen
         it. The simulator judges the order of the report (C13) and not the label.
+      - **The research is back the same day** (the Researcher's note
+        `docs/research/2026-12-30-espn-waiver-report-number.md`, local branch
+        `research/espn-waiver-report-number` at `3f582b8b`; the Planner looked at the
+        screenshot too). No ESPN page describes the report or its number. His own
+        screenshot of 2026-11-23 is the only example: six cards reading "Priority: 1st"
+        to "6th" from top to bottom, no number twice, and one team on two cards, 4th (an
+        add and a drop) and 6th (an add only). So ESPN's number is not a place in the
+        waiver order: one team cannot hold two places before a run, and with a winner
+        moving to the bottom at once the place at the moment does not fit either. What
+        fits all six is a count of the day's filled claims in the order served (the
+        Researcher's inference, from one day in one league). ESPN states two settings
+        for the order's reset, each Monday by reverse standings or never, and none daily.
+      - **The Planner's reading of his instruction, told to him 2026-12-30; he can
+        overrule it:** the number counts the day's filled claims in the order they were
+        served, 1st, 2nd, 3rd, as his screenshot reads. It is not the place in the
+        waiver order, which stays on the Claims tab ("Waiver order", "3rd of 6"). No
+        number repeats on one day. Not built; a plan goes to the Orchestrator once the
+        cards are settled.
+      - **Open, put to him 2026-12-30:** ESPN draws a manager's two wins as two cards,
+        each with its own number. The app draws one card per manager with every Bought
+        and Sold line (the Design Lead's reading of 2026-12-25, above, not his pick).
       - His second paragraph is the rule as built and changes nothing: while the market
         is open a buy goes through at once, first come first served, and moves nobody in
         the order; while it is closed a claim waits for the opening, and the order
