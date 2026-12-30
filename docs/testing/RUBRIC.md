@@ -286,8 +286,10 @@ League lifecycle, "League size").
     `20261212500000_claims_order_fixes.sql`: an active seat). P2's check should try
     both reads. C4 judges who wins.
 - **C13, the order of the Claims report** (2026-12-30). Raised by the Test Lead, who
-  read the code and found the order can be judged from the simulator's own replay of
-  who is served when (the one C4 uses), without reading the report's own numbers.
+  read the code and found the order can be judged without reading the report's own
+  numbers. As built, it is judged against the simulator's record of the order in which
+  the run saved each win. So C13 asks whether the report tells the truth about what the
+  run did, and C4 stays the rule for whether the run served the right manager.
   - **What is judged.** The order of the rows the server returns for a date. Within one
     run a claim served earlier comes before one served later, and the count goes on
     through the later passes of that run, so a claim that waited and filled at 9:50
@@ -297,18 +299,19 @@ League lifecycle, "League size").
     next opening and takes that run's day (the move changes only the day it is due), so
     the order of the rows is also the order in which the claims filled.
   - **A manager with two fills.** The second fill is served after the first, from the
-    back of the order (C4), so its row comes later. The app then puts both on the
-    manager's one card, at the place of the first (a Design Lead reading of 2026-12-25,
-    not his pick). That grouping is the screen's and is not judged here.
-  - **Not judged yet: the priority shown beside a manager.** His approved words are
-    "Priority: 1st" (2nd, 3rd, and so on) beside each manager served. They do not say
-    which place the number is: the manager's place in the claim order when the run
-    began, or their place at the moment their claim filled. The server records the
-    second (`claims-run/plan.ts`, `placeOf` at the win, read by the Planner on main
-    `fb408d4c`), and the app shows it from the manager's first fill. The two differ
-    whenever a manager ahead has already won in the same run: A is 1st and wins, B was
-    2nd and wins next, and B's card reads "Priority: 1st" too. Asked of Giorgio
-    2026-12-30; no rule until he answers.
+    back of the order (C4), so its row comes later. Since his pick of 2026-12-30 (B,
+    "One card per claim, as ESPN draws it") the screen draws each row as its own card,
+    so the manager has two cards. Not built yet: until it is, the app joins both on the
+    manager's first card. Either way the grouping is the screen's and is not judged
+    here.
+  - **The number beside a manager needs no rule of its own.** Settled 2026-12-30: he
+    asked that the report follow ESPN's, whose number counts the day's filled claims in
+    the order served, and picked one card per claim. So "Priority: 1st" (2nd, 3rd...)
+    is the card's place in the date's list, which the app works out from the order of
+    the rows. C13 judges that order, so nothing further is read from the server. The
+    reply still carries `position`, the manager's place in the claim order at the
+    moment of the fill (`claims-run/plan.ts`, `placeOf` at the win); once the app
+    change is built no screen shows it, and no rule judges it.
 - **W6 and W10, a manager in cash and the percent** (2026-12-23). Raised by the Test
   Lead. Two things decided games and no rule wrote them down. First, the rules said a
   manager with no stocks loses, and did not say whether a manager who sold everything is
