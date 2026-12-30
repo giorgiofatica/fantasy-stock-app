@@ -36,6 +36,7 @@ Entries begin with the Recorder's first pass.
 - **About 2:13 PM PT:** CI on `336481da` finished `success` (all eight checks, read by me). The Test Lead: 20 of 40 season plays done, all passed.
 - **About 3:53 PM PT, the 23-hour season plan passed whole** (the Test Lead ran it; I read the four reports): 40 of 40 seasons on the 23-hour hours or over a change of hours, and 21 of 21 on today's hours, all on `98c4aebc`, no rule broken. The price supplier is made up, so it says nothing about real night prices. The nightly still plays today's hours only.
 - #825 (the earlier part of this record, and a new rule with its plan: one card per claim on the Claims report, not built) merged at 3:09 PM PT, its CI green. #826 (simulator checks of that report) was open.
+- **Later that afternoon (the Orchestrator's account):** the one-card-per-claim change is built and the Design Lead passed it; not on `main`. #826 is green and not merged (read by me). For Thursday's 6:30 AM PT open, Giorgio was asked to place two claims; not yet confirmed.
 
 ## 2026-12-29
 
