@@ -23,6 +23,12 @@ verified by query, build number with its commit).
 
 Entries begin with the Recorder's first pass.
 
+## 2026-12-29
+
+- **THE CLAIMS RELEASE WENT LIVE, finished 10:08 PM PT, from `main` `363c76f8`** (the Orchestrator's verified note; I ran nothing): migrations `20270103000000` and `20270103000001` pushed, checks file pass; a new database snapshot (03:21:40Z on 12-30) differs from the 12-26 one only in claims, `repair_log`, the `claims_run` job and two new functions; `record-trade`, `draft-order-notify`, `claims-run`, then `snapshot-week-end` deployed, each byte-equal to `main`; a read-only supplier check before `claims-run` was fine. The plan's window had been 1 to 5 PM PT.
+- **Not yet proven:** the first real open with waiting claims is Wed 12-30 at 6:30 AM PT, and its data is read later that morning. **Not measured:** how the overnight feed answers for a stock with no night quote.
+- Closed: item 87 (the week-open scoring bug; #808 is now deployed). Still open: item 86 until a waiting claim is seen to fill or carry in a real league; item 91 (its hold has passed; no pull request yet).
+
 ## 2026-12-26
 
 - **The first scheduled simulator nightly on the split PASSED** (the Test Lead's account; I read the run on GitHub): Sat 12-26 on `main` `9bb689a2`, 8:10:57 to 8:32:17 AM PT (21 min 20 s); the longest job took 20 min 49 s of 45. 18 seasons on today's hours and 51 of 51 rules checked with none broken are the Test Lead's count from the run's report; the "same seed, same season" job passed too. Not covered: the 23-hour day, claims that wait for a price, and four scheduled jobs it never fires. STATUS item 83 is CLOSED. The run started 6 h 11 min after its cron slot (item 82, no cause).
