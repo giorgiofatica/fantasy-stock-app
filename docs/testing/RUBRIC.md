@@ -61,6 +61,7 @@ League lifecycle, "League size").
 | C10 | While a manager's earlier claim waits, no later claim of theirs costs it its fill. The later one runs when it leaves the manager's holdings, slots, cash and unspent proceeds no worse for the claims that wait, or when there is clearly room for every one of them as well. Otherwise it waits, and it is not failed. | Rules, Trading, "A manager's first choice comes first"; "Go to build claims"; the claims plan, section 2.4 |
 | C11 | The Claims report lists every claim that was won, once, under the New York date of the moment it filled, and lists no other claim. A date is offered only if a claim filled on it. | Rules, Trading, "What went through is shown on two screens, as ESPN does (A)" and "The Claims report lists each claim under the Eastern date it filled" |
 | C12 | What the Claims report shows for a claim, the stock and shares it bought and their price, and the same for a stock it sold, is what that claim's own trades record. | *consistency* |
+| C13 | The Claims report lists a date's claims in the order they were served: within one run the order the run filled them, and an earlier run before a later one. | Rules, Trading, "What went through is shown on two screens, as ESPN does (A)": "in the order they were served" |
 
 ## Weeks and scores
 
@@ -283,8 +284,31 @@ League lifecycle, "League size").
     and a manager who left it or whose account is deleted, gets no rows from either
     report read (the Planner's ruling, stocks plan point 12, in the header of
     `20261212500000_claims_order_fixes.sql`: an active seat). P2's check should try
-    both reads. The priority shown beside a manager and the order of the cards are not
-    judged by any rule yet; C4 judges who wins.
+    both reads. C4 judges who wins.
+- **C13, the order of the Claims report** (2026-12-30). Raised by the Test Lead, who
+  read the code and found the order can be judged from the simulator's own replay of
+  who is served when (the one C4 uses), without reading the report's own numbers.
+  - **What is judged.** The order of the rows the server returns for a date. Within one
+    run a claim served earlier comes before one served later, and the count goes on
+    through the later passes of that run, so a claim that waited and filled at 9:50
+    comes after every claim that filled at 9:30. When a date holds two runs (the longer
+    hours: Monday morning's late fills and Monday evening's run) the run that was due
+    earlier comes first. A claim still waiting at its window's close is carried to the
+    next opening and takes that run's day (the move changes only the day it is due), so
+    the order of the rows is also the order in which the claims filled.
+  - **A manager with two fills.** The second fill is served after the first, from the
+    back of the order (C4), so its row comes later. The app then puts both on the
+    manager's one card, at the place of the first (a Design Lead reading of 2026-12-25,
+    not his pick). That grouping is the screen's and is not judged here.
+  - **Not judged yet: the priority shown beside a manager.** His approved words are
+    "Priority: 1st" (2nd, 3rd, and so on) beside each manager served. They do not say
+    which place the number is: the manager's place in the claim order when the run
+    began, or their place at the moment their claim filled. The server records the
+    second (`claims-run/plan.ts`, `placeOf` at the win, read by the Planner on main
+    `fb408d4c`), and the app shows it from the manager's first fill. The two differ
+    whenever a manager ahead has already won in the same run: A is 1st and wins, B was
+    2nd and wins next, and B's card reads "Priority: 1st" too. Asked of Giorgio
+    2026-12-30; no rule until he answers.
 - **W6 and W10, a manager in cash and the percent** (2026-12-23). Raised by the Test
   Lead. Two things decided games and no rule wrote them down. First, the rules said a
   manager with no stocks loses, and did not say whether a manager who sold everything is
