@@ -117,7 +117,7 @@ Deno.test('every version the picker can return has pages on its screen (and an i
 // ── The pages and their words ────────────────────────────────────────────────────────────────
 
 const STOCKS_BUY = 'While the market’s open, tap + to buy.';
-const STOCKS_CLAIM = 'After the close, + makes a claim. Claims fill at the next open, in waiver order.';
+const STOCKS_CLAIM = 'While the market’s closed, + makes a claim. Claims fill when it opens, in waiver order.';
 const SELL_OPEN = 'Sell any time the market’s open.';
 
 Deno.test('the nine new lines are exactly as on the board', () => {
