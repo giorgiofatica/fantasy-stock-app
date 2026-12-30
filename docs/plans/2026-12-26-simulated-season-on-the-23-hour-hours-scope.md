@@ -385,8 +385,11 @@ Planner saw no report and ran nothing.
    Ten seasons with a planted mistake on 2026-12-29: nine caught (three on the switch,
    four on the night outages and the claims job, two of three on the evening). The
    tenth is harmless: the app cuts those trades in two places and the planted mistake
-   removed one. The checks tightened on 2026-12-30 (`3e18ce6b`) caught five more. All
-   of this ran on the branch's code before the merge.
+   removed one. Five more were planted on 2026-12-30 and the checks tightened that
+   day (`3e18ce6b`) caught all five. The older checks caught two of them as well (a
+   claims function that refuses for a whole window; a Sunday scoring run that is
+   skipped), so the tightening adds three. All of this ran on the branch's code before
+   the merge.
 7. **The same seed gave the same season twice** for all five switch plays (31 to 35)
    on `98c4aebc`, logs included.
 8. **Reported** to the Orchestrator and to the Planner.
