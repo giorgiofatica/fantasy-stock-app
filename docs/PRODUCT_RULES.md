@@ -2585,6 +2585,16 @@ building anything, and don't reopen a rule without him.
     - So the switch's checklist has one more line: no finished week is unscored, checked
       by a query before the statement (added by the Orchestrator, by its account). If one
       is, the switch waits for it.
+      - Since (2026-12-30, about 11 AM Pacific): that query is on main as pull request
+        821 (`bb5bc483`), `docs/security/hours-switch-ready-check.sql`. Read there by the
+        Planner: one `WITH ... SELECT` that writes nothing and answers one cell, with
+        `ok_to_switch` and a `stop` list. Besides a week that is not finished with, it
+        stops when the hours in force are not the regular ones, when the longer hours
+        are not marked `price_ready`, when the market is open under either set of hours,
+        when the next opening is less than 60 minutes away or not known, when the calendar does not
+        cover the next 8 days, and when a claim is still being processed. A game with
+        one side scored counts as not finished. He has been asked to run it once as
+        practice and has not sent a result yet (the Orchestrator's account).
     - If it happens anyway, putting the hours back lets the ordinary jobs close and score
       that week. Put back before Sunday 14:35Z, it is closed by that morning's repair run
       and scored at 15:00Z the same Sunday, and the switch can be made again that evening
@@ -4795,6 +4805,10 @@ Research: [`design/reviews/onboarding-best-practices-2026-10-14.md`](design/revi
         branch `feat/walkthrough-closed-words` (the string reads as B there; seen by the
         Planner at `42e0a57a`), held until after Tuesday 2026-12-29. Not on main, and in
         no build yet: main still carries A.
+        - Since (2026-12-30, about 11 AM Pacific): on main as pull request 822
+          (`a69374af`). Read there by the Planner: `NEW_LINES.claim` is B word for word,
+          with the curved apostrophe in "market’s". It is in no build yet; it reaches
+          phones with build 19 (the Orchestrator's account).
       - Not decided by this pick: the other eight new lines, asked next (below).
     - **The other eight lines stay as written** (2026-12-28, about 12:34 PM PT; typed in
       the Orchestrator's chat on `walk-words-lines.png`, one tall picture from the Design
