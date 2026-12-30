@@ -580,6 +580,9 @@ async function suite(t: Deno.TestContext) {
   });
 
   await t.step('CLAIMS REPORT: the day\'s FILLED claims only, in the order served, with the place stored at the run', async () => {
+    // The runs above commit TOMORROW's run today, which no real run does. The report lists a claim under the
+    // Eastern date it filled (20270104000000), so each fill gets a moment on its own run date.
+    await q(`update claims set resolved_at = (run_date + time '09:31') at time zone 'America/New_York' where status = 'won'`);
     const run = (await one(`select run_date::text d from claims_runs where league_id = $1 order by run_date desc limit 1`, [L1])).d;
     const report = (sub: string | null, lg: string, d: string) =>
       as('authenticated', sub, () => q(`select * from public.get_claims_report($1, $2::date)`, [lg, d]));
@@ -631,7 +634,8 @@ async function suite(t: Deno.TestContext) {
     // A run day where nothing filled (lost, failed, void, all three by hand as the owner): NOT listed,
     // since listing it would tell the league that someone claimed and did not get it.
     const settle = (lg: string, user: string, sym: string, status: string, extra = '') =>
-      q(`update claims set status = $4, reason = case when $4 = 'won' then null else 'test' end, pending_slot = null, resolved_at = now()${extra}
+      q(`update claims set status = $4, reason = case when $4 = 'won' then null else 'test' end, pending_slot = null,
+                resolved_at = (run_date + time '09:31') at time zone 'America/New_York'${extra}
           where league_id = $1 and user_id = $2 and symbol = $3 and status = 'pending'`, [lg, user, sym, status]);
     const claimOn = (lg: string, user: string, sym: string, day: string) =>
       q(`insert into claims (league_id, user_id, symbol, funded_by, run_date) values ($1, $2, $3, 'cash', $4::date)`, [lg, user, sym, day]);
