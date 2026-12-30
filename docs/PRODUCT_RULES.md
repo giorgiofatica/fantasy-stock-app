@@ -3563,8 +3563,9 @@ building anything, and don't reopen a rule without him.
           `claims-run` and `snapshot-week-end` that evening, in that order, from main
           `363c76f8` (the Orchestrator's account: every check passed and each function
           is byte-equal to main; the Planner ran nothing). Pull request 806 is merged.
-          Not proven yet: the first real opening with it is Wed 2026-12-30, 6:30 AM
-          Pacific. It ran in the evening, not between 1 and 5 PM: the "before 5 PM"
+          Not proven yet: the first real opening with it, Wed 2026-12-30 at 6:30 AM
+          Pacific, had no claims due (the Orchestrator's account), so it showed
+          nothing either way. It ran in the evening, not between 1 and 5 PM: the "before 5 PM"
           limit was the Planner's own wording of 2026-12-18 with no reason behind it
           under the regular hours, and the Planner dropped it that evening (the claims
           plan, section 8). Not a ruling of his.
@@ -3626,8 +3627,9 @@ building anything, and don't reopen a rule without him.
         - The server change is built and held (the Planner read it): a local branch,
           `feat/claims-report-day`, one migration. It stays off main until after the
           2026-12-29 push, so that push carries only the two claims migrations.
-          - Since (2026-12-30): on main as pull request 818 (`b18508fc`). The push of
-            its one migration is his; whether it is applied is not recorded here.
+          - Since (2026-12-30): on main as pull request 818 (`b18508fc`), and applied
+            in production. He pushed its one migration that morning, about 8:10 AM
+            Pacific, and its checks passed (the Orchestrator's account).
       - **The app's part, as built** (2026-12-25, late evening; pull request 806, read
         by the Planner; open, not merged, in no build). The claim's "Fills" row, the
         "Claimed" line on Top movers and Watching, and the short line for a sale, a

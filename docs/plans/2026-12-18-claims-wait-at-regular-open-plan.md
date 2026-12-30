@@ -3,10 +3,11 @@
 Status: PLAN, **approved to build 2026-12-25. The server part is LIVE since Tue
 2026-12-29, 10:08 PM Pacific** (pull requests 800, 801 and 802, merged by Giorgio on
 12-25; pushed and deployed by him on 12-29 from main `363c76f8`, the Orchestrator's
-account, section 13). **Not proven yet:** the first real opening with it is Wed
-2026-12-30, 6:30 AM Pacific. The app part is merged (pull request 806, `35c3bfa0`); no
+account, section 13). **Not proven yet:** the first real opening with it, Wed
+2026-12-30 at 6:30 AM Pacific, had no claims due (the Orchestrator's account), so
+nothing went wrong and nothing is proven. The app part is merged (pull request 806, `35c3bfa0`); no
 build with it is recorded here. The report by fill date is on main (pull request 818,
-`b18508fc`, 2026-12-30); whether its migration is pushed is not recorded here. **Section 13
+`b18508fc`) and its migration is applied (2026-12-30, the Orchestrator's account). **Section 13
 is the as-built note: read it first.** Docs only. **Revision 10
 (2026-12-25, the Planner).** Base:
 `origin/main` @ `d5e525ed`. One design for the regular 9:30 opening and the evening opening
@@ -1322,9 +1323,12 @@ items for the Design Lead. No new words.
     stays at two files**: its own header says that a push made while the two claims
     migrations are still pending would apply all three.
   - **On main since 2026-12-30:** pull request 818, merge `b18508fc`, the same one
-    migration with its checks file and test (read on main by the Planner). Its push is
-    Giorgio's and, by its header, can be made at any time; whether it is applied is not
-    recorded here. The simulator's rules for it are C11 and C12, written for the Test
+    migration with its checks file and test (read on main by the Planner). It is
+    applied in production: pushed by Giorgio on Wed 2026-12-30, about 8:10 AM Pacific,
+    from main `b18508fc`, and its checks file answered `"pass": true` (the
+    Orchestrator's account; the Planner ran nothing and saw no output). In that answer:
+    4 won claims, none without a fill time, none that filled on a date other than its
+    run date, so the change moved no existing report's date. The simulator's rules for it are C11 and C12, written for the Test
     Lead (`planner/rubric-c11-claims-report-1230`), not on main yet.
   - **One card per manager for a day, whatever the run** (a Design Lead reading, not a
     pick by Giorgio; relayed by the Orchestrator). When one manager has fills on Monday
@@ -1545,8 +1549,10 @@ main. Before `claims-run`, the price check the Planner had read (`check.ts` sha2
 `04d3aec0...b6e0cf44`, `run.sh` `7194b01c...bbab51a`) ended ALL FINE on a saved key
 pair; in its real opening read, IX had no bar in the first minute of 12-29.
 
-- **Not proven yet.** No real opening has run on it. The first is Wed 2026-12-30,
-  6:30 AM Pacific; the Orchestrator reads its data with Giorgio later that morning.
+- **Not proven yet.** No real opening has run a claim on it. The first opening, Wed
+  2026-12-30 at 6:30 AM Pacific, had no claims due (the Orchestrator's account), so
+  nothing went wrong and nothing is proven. It stays "not yet proven at a real open"
+  until an opening with a claim due has been read.
 - It ran in the evening, not in the 1 to 5 PM window first planned. The Planner ruled
   that evening that the 5:00 PM limit had no reason under `regular` (section 8).
 
