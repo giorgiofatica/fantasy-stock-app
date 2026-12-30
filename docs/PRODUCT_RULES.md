@@ -3949,6 +3949,45 @@ building anything, and don't reopen a rule without him.
       1st" beside each manager served; "Claims report"; and "No buys or sells yet." when
       nothing has happened since the draft. "Claims", the heading on B's card, was shown
       on the board for B only and is not used.
+    - **Which place "Priority: 1st" names is not settled; he asked for ESPN's way**
+      (2026-12-30, typed in the Planner's chat). The Test Lead found, and the Planner
+      read on main `fb408d4c`, that the report prints each manager's place in the order
+      at the moment their claim filled (`claims-run/plan.ts`, `placeOf` at the win; the
+      card shows it from the manager's first fill). A winner moves to the back at once,
+      so when the manager who was 1st wins and the manager who was 2nd wins next, both
+      cards read "Priority: 1st". His approved words above do not say which place the
+      number is. The board he approved drew "Priority: 1st" and then "Priority: 3rd".
+      - Asked whether the number is the place when the run began or the place at the
+        moment of the fill, his words: "Yeah, so this is something interesting since
+        especially since the hours are going to be like it's 23-hour window. I think this
+        is how it goes. The priority resets every day at midnight. But then throughout the
+        day it changes, right? If I'm first priority and I make my, my first claim at 8
+        a.m., then I get moved to last. Something like that."
+      - Told the same day what does not match his rules: the order resets after each
+        scored week, to reverse standings, and not daily ("The waiver wire: daily claims",
+        2026-10-08); a claim fills when the market next opens, not when it is made. He
+        did not ask for a daily reset and none is recorded.
+      - Asked again with that example, his words: "So I would take a look at how like
+        ESPN fantasy football does the claim system. Let's try to model it off of that.
+        You can ask the researchers to look into it. And the claim system really only
+        matters when the market's closed and there's multiple people submitting a claim
+        for the same stock when they can't go through, right? If the market's open, like
+        for example, fantasy football on Friday, right? The waiver wire is open. A lot of
+        the players will have just green pluses next to them. There's no priority. If I
+        go to add that when it's green, it automatically adds. So that's just a matter of
+        who adds it first. But when the market's closed and then there's like that
+        waiting period and I submit a claim for someone and someone else does, then it
+        goes to the priority."
+      - So: the label follows what ESPN's Waiver Report does. The Researcher is asked
+        (2026-12-30) what the number on ESPN's card is and when ESPN's order resets. No
+        rule for the label, and no change to the app, until that is back and he has seen
+        it. The simulator judges the order of the report (C13) and not the label.
+      - His second paragraph is the rule as built and changes nothing: while the market
+        is open a buy goes through at once, first come first served, and moves nobody in
+        the order; while it is closed a claim waits for the opening, and the order
+        decides when two managers claim one stock. One thing it leaves out, unchanged
+        from 2026-10-08: a claim that fills moves its manager to the back whether or not
+        anyone else claimed that stock.
     - **What appears on neither screen** (the board's own terms, and his ruling above): a
       claim that did not go through, the claimant's own included; a pending claim; and
       draft picks, which have their own recap.
