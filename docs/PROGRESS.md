@@ -23,6 +23,16 @@ verified by query, build number with its commit).
 
 Entries begin with the Recorder's first pass.
 
+## 2026-12-30
+
+- **Merged, not confirmed live (read on GitHub):** #818 (the Claims report lists a claim under the date it filled; one migration to push), #819 (week-price read: stock order inside a page no longer matters; two functions to deploy), #820 (night prices: no smallest-size check, by Giorgio's 12-28 ruling; seven functions to deploy before the hours switch). #817, the 12-29 record with the new database snapshot, merged at 10:23 PM PT on 12-29. #821, a ready check for the hours switch, is open.
+- **The nightly PASSED on `fb408d4c`** (the Test Lead's account; I read the run): 9:33 to 9:52 AM PT, all four jobs, 21 of 21 seasons, no rule broken. It does not check the Claims report's date or lines, nor the 23-hour hours.
+- **Later the same morning (the Orchestrator's verified notes; I ran nothing):** #818's migration was pushed and its checks pass (no claim has yet filled on another date, so the new behaviour is unseen on real data); #819's two functions (`snapshot-week-start`, `snapshot-week-end`) are deployed from `3456089f` and compared, with no real run on the new code yet. Items 91 and 92 closed.
+- **The first open with the claims release had no claims due** (every counter 0): nothing went wrong and nothing was proven. Next chance Thu 12-31, 6:30 AM PT, if claims are placed before then.
+- **The night price rule (#820) is deployed**, seven functions at 1:43 PM PT from `a69374af`, each compared with 0 different (the Orchestrator's verified note; I ran nothing). No effect on today's hours, and no live night price has been read, so it is not proven at night.
+- Merged (read on GitHub): #821, the pre-switch check (a practice run at 11:07 AM PT said not ok to switch, as it should); #822, a reworded line on the Stocks first-visit card (in no build; reaches phones with build 19); #823, simulator seasons on the 23-hour day (test code; not in the nightly yet).
+- **The Test Lead on #823 (I ran no test):** 230 simulator tests passed and nine seasons broke no rule on the merged code. Not done yet: all 40 seasons on one commit of `main` (running now). The nightly still plays today's hours only; the new stricter checks first run in it on 12-31. CI on `98c4aebc` was not finished when I read it.
+
 ## 2026-12-29
 
 - **THE CLAIMS RELEASE WENT LIVE, finished 10:08 PM PT, from `main` `363c76f8`** (the Orchestrator's verified note; I ran nothing): migrations `20270103000000` and `20270103000001` pushed, checks file pass; a new database snapshot (03:21:40Z on 12-30) differs from the 12-26 one only in claims, `repair_log`, the `claims_run` job and two new functions; `record-trade`, `draft-order-notify`, `claims-run`, then `snapshot-week-end` deployed, each byte-equal to `main`; a read-only supplier check before `claims-run` was fine. The plan's window had been 1 to 5 PM PT.
