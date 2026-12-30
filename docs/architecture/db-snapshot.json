@@ -43,9 +43,11 @@
                     "definition": "CREATE UNIQUE INDEX account_deletions_pkey ON public.account_deletions USING btree (user_id)"
                 }
             ],
-            "policies": [],
+            "policies": [
+            ],
             "rlsForced": false,
-            "columnAcls": {},
+            "columnAcls": {
+            },
             "rlsEnabled": true,
             "checkConstraints": [
                 {
@@ -95,9 +97,11 @@
                     "definition": "CREATE UNIQUE INDEX app_config_pkey ON public.app_config USING btree (id)"
                 }
             ],
-            "policies": [],
+            "policies": [
+            ],
             "rlsForced": false,
-            "columnAcls": {},
+            "columnAcls": {
+            },
             "rlsEnabled": true,
             "checkConstraints": [
                 {
@@ -138,11 +142,14 @@
                     "definition": "CREATE UNIQUE INDEX auto_pick_price_failures_pkey ON public.auto_pick_price_failures USING btree (league_id, symbol)"
                 }
             ],
-            "policies": [],
+            "policies": [
+            ],
             "rlsForced": false,
-            "columnAcls": {},
+            "columnAcls": {
+            },
             "rlsEnabled": true,
-            "checkConstraints": [],
+            "checkConstraints": [
+            ],
             "uniqueConstraints": [
                 {
                     "name": "auto_pick_price_failures_pkey",
@@ -203,9 +210,11 @@
                 }
             ],
             "rlsForced": false,
-            "columnAcls": {},
+            "columnAcls": {
+            },
             "rlsEnabled": true,
-            "checkConstraints": [],
+            "checkConstraints": [
+            ],
             "uniqueConstraints": [
                 {
                     "name": "categories_pkey",
@@ -286,9 +295,11 @@
                 }
             ],
             "rlsForced": false,
-            "columnAcls": {},
+            "columnAcls": {
+            },
             "rlsEnabled": true,
-            "checkConstraints": [],
+            "checkConstraints": [
+            ],
             "uniqueConstraints": [
                 {
                     "name": "category_rules_gics_industry_key",
@@ -313,7 +324,6 @@
         {
             "acl": [
                 "postgres=arwdDxtm/postgres",
-                "authenticated=r/postgres",
                 "service_role=r/postgres"
             ],
             "name": "claims",
@@ -413,7 +423,62 @@
                 }
             ],
             "rlsForced": false,
-            "columnAcls": {},
+            "columnAcls": {
+                "id": [
+                    "authenticated=r/postgres"
+                ],
+                "stage": [
+                    "authenticated=r/postgres"
+                ],
+                "reason": [
+                    "authenticated=r/postgres"
+                ],
+                "status": [
+                    "authenticated=r/postgres"
+                ],
+                "symbol": [
+                    "authenticated=r/postgres"
+                ],
+                "outcome": [
+                    "authenticated=r/postgres"
+                ],
+                "user_id": [
+                    "authenticated=r/postgres"
+                ],
+                "run_date": [
+                    "authenticated=r/postgres"
+                ],
+                "funded_by": [
+                    "authenticated=r/postgres"
+                ],
+                "league_id": [
+                    "authenticated=r/postgres"
+                ],
+                "placed_at": [
+                    "authenticated=r/postgres"
+                ],
+                "claim_order": [
+                    "authenticated=r/postgres"
+                ],
+                "resolved_at": [
+                    "authenticated=r/postgres"
+                ],
+                "sell_symbol": [
+                    "authenticated=r/postgres"
+                ],
+                "buy_trade_id": [
+                    "authenticated=r/postgres"
+                ],
+                "pending_slot": [
+                    "authenticated=r/postgres"
+                ],
+                "sell_trade_id": [
+                    "authenticated=r/postgres"
+                ],
+                "waiting_since": [
+                    "authenticated=r/postgres"
+                ]
+            },
             "rlsEnabled": true,
             "checkConstraints": [
                 {
@@ -449,12 +514,28 @@
                     "definition": "CHECK (((sell_symbol IS NULL) OR ((sell_symbol = upper(sell_symbol)) AND ((length(sell_symbol) >= 1) AND (length(sell_symbol) <= 12)))))"
                 },
                 {
+                    "name": "claims_stage_check",
+                    "definition": "CHECK ((stage = ANY (ARRAY['queued'::text, 'waiting'::text])))"
+                },
+                {
                     "name": "claims_status_check",
                     "definition": "CHECK ((status = ANY (ARRAY['pending'::text, 'won'::text, 'lost'::text, 'failed'::text, 'void'::text, 'cancelled'::text])))"
                 },
                 {
                     "name": "claims_symbol_shape",
                     "definition": "CHECK (((symbol = upper(symbol)) AND ((length(symbol) >= 1) AND (length(symbol) <= 12))))"
+                },
+                {
+                    "name": "claims_wait_reason_check",
+                    "definition": "CHECK ((wait_reason = ANY (ARRAY['price'::text, 'claim_ahead'::text, 'own_claim'::text])))"
+                },
+                {
+                    "name": "claims_waiting_is_pending",
+                    "definition": "CHECK (((stage <> 'waiting'::text) OR (status = 'pending'::text)))"
+                },
+                {
+                    "name": "claims_waiting_shape",
+                    "definition": "CHECK ((((stage = 'waiting'::text) = (wait_reason IS NOT NULL)) AND ((stage = 'waiting'::text) = (waiting_since IS NOT NULL))))"
                 },
                 {
                     "name": "claims_won_has_buy",
@@ -504,11 +585,14 @@
                     "definition": "CREATE UNIQUE INDEX claims_runs_pkey ON public.claims_runs USING btree (league_id, run_date)"
                 }
             ],
-            "policies": [],
+            "policies": [
+            ],
             "rlsForced": false,
-            "columnAcls": {},
+            "columnAcls": {
+            },
             "rlsEnabled": true,
-            "checkConstraints": [],
+            "checkConstraints": [
+            ],
             "uniqueConstraints": [
                 {
                     "name": "claims_runs_pkey",
@@ -553,11 +637,14 @@
                     "definition": "CREATE UNIQUE INDEX crest_award_requests_pkey ON public.crest_award_requests USING btree (id)"
                 }
             ],
-            "policies": [],
+            "policies": [
+            ],
             "rlsForced": false,
-            "columnAcls": {},
+            "columnAcls": {
+            },
             "rlsEnabled": true,
-            "checkConstraints": [],
+            "checkConstraints": [
+            ],
             "uniqueConstraints": [
                 {
                     "name": "crest_award_requests_pkey",
@@ -589,9 +676,11 @@
                     "definition": "CREATE UNIQUE INDEX crest_backfill_pkey ON public.crest_backfill USING btree (id)"
                 }
             ],
-            "policies": [],
+            "policies": [
+            ],
             "rlsForced": false,
-            "columnAcls": {},
+            "columnAcls": {
+            },
             "rlsEnabled": true,
             "checkConstraints": [
                 {
@@ -643,9 +732,11 @@
                     "definition": "CREATE INDEX crest_holdings_unrevealed_idx ON public.crest_holdings USING btree (user_id) WHERE (revealed_at IS NULL)"
                 }
             ],
-            "policies": [],
+            "policies": [
+            ],
             "rlsForced": false,
-            "columnAcls": {},
+            "columnAcls": {
+            },
             "rlsEnabled": true,
             "checkConstraints": [
                 {
@@ -685,11 +776,14 @@
                     "definition": "CREATE UNIQUE INDEX crest_league_runs_pkey ON public.crest_league_runs USING btree (league_id)"
                 }
             ],
-            "policies": [],
+            "policies": [
+            ],
             "rlsForced": false,
-            "columnAcls": {},
+            "columnAcls": {
+            },
             "rlsEnabled": true,
-            "checkConstraints": [],
+            "checkConstraints": [
+            ],
             "uniqueConstraints": [
                 {
                     "name": "crest_league_runs_pkey",
@@ -721,9 +815,11 @@
                     "definition": "CREATE UNIQUE INDEX crests_pkey ON public.crests USING btree (id)"
                 }
             ],
-            "policies": [],
+            "policies": [
+            ],
             "rlsForced": false,
-            "columnAcls": {},
+            "columnAcls": {
+            },
             "rlsEnabled": true,
             "checkConstraints": [
                 {
@@ -795,7 +891,8 @@
                 }
             ],
             "rlsForced": false,
-            "columnAcls": {},
+            "columnAcls": {
+            },
             "rlsEnabled": true,
             "checkConstraints": [
                 {
@@ -845,9 +942,11 @@
                     "definition": "CREATE UNIQUE INDEX draft_postponements_pkey ON public.draft_postponements USING btree (league_id)"
                 }
             ],
-            "policies": [],
+            "policies": [
+            ],
             "rlsForced": false,
-            "columnAcls": {},
+            "columnAcls": {
+            },
             "rlsEnabled": true,
             "checkConstraints": [
                 {
@@ -917,7 +1016,8 @@
                 }
             ],
             "rlsForced": false,
-            "columnAcls": {},
+            "columnAcls": {
+            },
             "rlsEnabled": true,
             "checkConstraints": [
                 {
@@ -1006,7 +1106,8 @@
                 }
             ],
             "rlsForced": false,
-            "columnAcls": {},
+            "columnAcls": {
+            },
             "rlsEnabled": true,
             "checkConstraints": [
                 {
@@ -1061,9 +1162,11 @@
                 }
             ],
             "rlsForced": false,
-            "columnAcls": {},
+            "columnAcls": {
+            },
             "rlsEnabled": true,
-            "checkConstraints": [],
+            "checkConstraints": [
+            ],
             "uniqueConstraints": [
                 {
                     "name": "draft_settings_pkey",
@@ -1111,9 +1214,11 @@
                 }
             ],
             "rlsForced": false,
-            "columnAcls": {},
+            "columnAcls": {
+            },
             "rlsEnabled": true,
-            "checkConstraints": [],
+            "checkConstraints": [
+            ],
             "uniqueConstraints": [
                 {
                     "name": "draft_stalls_pkey",
@@ -1147,11 +1252,14 @@
                     "definition": "CREATE UNIQUE INDEX draft_start_watch_pkey ON public.draft_start_watch USING btree (league_id)"
                 }
             ],
-            "policies": [],
+            "policies": [
+            ],
             "rlsForced": false,
-            "columnAcls": {},
+            "columnAcls": {
+            },
             "rlsEnabled": true,
-            "checkConstraints": [],
+            "checkConstraints": [
+            ],
             "uniqueConstraints": [
                 {
                     "name": "draft_start_watch_pkey",
@@ -1185,11 +1293,14 @@
                     "definition": "CREATE UNIQUE INDEX draft_turn_leases_pkey ON public.draft_turn_leases USING btree (league_id, pick_number)"
                 }
             ],
-            "policies": [],
+            "policies": [
+            ],
             "rlsForced": false,
-            "columnAcls": {},
+            "columnAcls": {
+            },
             "rlsEnabled": true,
-            "checkConstraints": [],
+            "checkConstraints": [
+            ],
             "uniqueConstraints": [
                 {
                     "name": "draft_turn_leases_pkey",
@@ -1224,11 +1335,14 @@
                     "definition": "CREATE UNIQUE INDEX draft_turn_outages_pkey ON public.draft_turn_outages USING btree (league_id, pick_number)"
                 }
             ],
-            "policies": [],
+            "policies": [
+            ],
             "rlsForced": false,
-            "columnAcls": {},
+            "columnAcls": {
+            },
             "rlsEnabled": true,
-            "checkConstraints": [],
+            "checkConstraints": [
+            ],
             "uniqueConstraints": [
                 {
                     "name": "draft_turn_outages_pkey",
@@ -1352,7 +1466,8 @@
                 }
             ],
             "rlsForced": false,
-            "columnAcls": {},
+            "columnAcls": {
+            },
             "rlsEnabled": true,
             "checkConstraints": [
                 {
@@ -1418,11 +1533,14 @@
                     "definition": "CREATE INDEX invite_preview_limits_window_idx ON public.invite_preview_limits USING btree (window_start)"
                 }
             ],
-            "policies": [],
+            "policies": [
+            ],
             "rlsForced": false,
-            "columnAcls": {},
+            "columnAcls": {
+            },
             "rlsEnabled": true,
-            "checkConstraints": [],
+            "checkConstraints": [
+            ],
             "uniqueConstraints": [
                 {
                     "name": "invite_preview_limits_pkey",
@@ -1484,7 +1602,8 @@
                 }
             ],
             "rlsForced": false,
-            "columnAcls": {},
+            "columnAcls": {
+            },
             "rlsEnabled": true,
             "checkConstraints": [
                 {
@@ -1549,7 +1668,8 @@
                 }
             ],
             "rlsForced": false,
-            "columnAcls": {},
+            "columnAcls": {
+            },
             "rlsEnabled": true,
             "checkConstraints": [
                 {
@@ -1667,7 +1787,8 @@
                 }
             ],
             "rlsForced": false,
-            "columnAcls": {},
+            "columnAcls": {
+            },
             "rlsEnabled": true,
             "checkConstraints": [
                 {
@@ -1746,9 +1867,11 @@
                     "definition": "CREATE UNIQUE INDEX league_invite_credits_pkey ON public.league_invite_credits USING btree (id)"
                 }
             ],
-            "policies": [],
+            "policies": [
+            ],
             "rlsForced": false,
-            "columnAcls": {},
+            "columnAcls": {
+            },
             "rlsEnabled": true,
             "checkConstraints": [
                 {
@@ -1854,7 +1977,8 @@
                 }
             ],
             "rlsForced": false,
-            "columnAcls": {},
+            "columnAcls": {
+            },
             "rlsEnabled": true,
             "checkConstraints": [
                 {
@@ -1935,9 +2059,11 @@
                     "definition": "CREATE INDEX league_member_invites_user_idx ON public.league_member_invites USING btree (user_id)"
                 }
             ],
-            "policies": [],
+            "policies": [
+            ],
             "rlsForced": false,
-            "columnAcls": {},
+            "columnAcls": {
+            },
             "rlsEnabled": true,
             "checkConstraints": [
                 {
@@ -2025,7 +2151,8 @@
                 }
             ],
             "rlsForced": false,
-            "columnAcls": {},
+            "columnAcls": {
+            },
             "rlsEnabled": true,
             "checkConstraints": [
                 {
@@ -2241,9 +2368,11 @@
                     "definition": "CREATE UNIQUE INDEX league_renewal_responses_pkey ON public.league_renewal_responses USING btree (league_id, user_id)"
                 }
             ],
-            "policies": [],
+            "policies": [
+            ],
             "rlsForced": false,
-            "columnAcls": {},
+            "columnAcls": {
+            },
             "rlsEnabled": true,
             "checkConstraints": [
                 {
@@ -2310,7 +2439,8 @@
                 }
             ],
             "rlsForced": false,
-            "columnAcls": {},
+            "columnAcls": {
+            },
             "rlsEnabled": true,
             "checkConstraints": [
                 {
@@ -2414,9 +2544,11 @@
                 }
             ],
             "rlsForced": false,
-            "columnAcls": {},
+            "columnAcls": {
+            },
             "rlsEnabled": true,
-            "checkConstraints": [],
+            "checkConstraints": [
+            ],
             "uniqueConstraints": [
                 {
                     "name": "league_seasons_league_id_season_number_key",
@@ -2459,9 +2591,11 @@
                     "definition": "CREATE UNIQUE INDEX league_seat_takeovers_pkey ON public.league_seat_takeovers USING btree (league_id, user_id)"
                 }
             ],
-            "policies": [],
+            "policies": [
+            ],
             "rlsForced": false,
-            "columnAcls": {},
+            "columnAcls": {
+            },
             "rlsEnabled": true,
             "checkConstraints": [
                 {
@@ -2530,9 +2664,11 @@
                 }
             ],
             "rlsForced": false,
-            "columnAcls": {},
+            "columnAcls": {
+            },
             "rlsEnabled": true,
-            "checkConstraints": [],
+            "checkConstraints": [
+            ],
             "uniqueConstraints": [
                 {
                     "name": "league_standings_pkey",
@@ -2683,7 +2819,8 @@
                 }
             ],
             "rlsForced": false,
-            "columnAcls": {},
+            "columnAcls": {
+            },
             "rlsEnabled": true,
             "checkConstraints": [
                 {
@@ -2794,7 +2931,8 @@
                 }
             ],
             "rlsForced": false,
-            "columnAcls": {},
+            "columnAcls": {
+            },
             "rlsEnabled": true,
             "checkConstraints": [
                 {
@@ -2848,7 +2986,8 @@
                 }
             ],
             "rlsForced": false,
-            "columnAcls": {},
+            "columnAcls": {
+            },
             "rlsEnabled": true,
             "checkConstraints": [
                 {
@@ -2974,7 +3113,8 @@
                 }
             ],
             "rlsForced": false,
-            "columnAcls": {},
+            "columnAcls": {
+            },
             "rlsEnabled": true,
             "checkConstraints": [
                 {
@@ -3092,7 +3232,8 @@
                 }
             ],
             "rlsForced": false,
-            "columnAcls": {},
+            "columnAcls": {
+            },
             "rlsEnabled": true,
             "checkConstraints": [
                 {
@@ -3136,11 +3277,14 @@
                     "definition": "CREATE UNIQUE INDEX rate_limit_counters_pkey ON public.rate_limit_counters USING btree (bucket, subject, window_start)"
                 }
             ],
-            "policies": [],
+            "policies": [
+            ],
             "rlsForced": false,
-            "columnAcls": {},
+            "columnAcls": {
+            },
             "rlsEnabled": true,
-            "checkConstraints": [],
+            "checkConstraints": [
+            ],
             "uniqueConstraints": [
                 {
                     "name": "rate_limit_counters_pkey",
@@ -3188,14 +3332,16 @@
                     "definition": "CREATE UNIQUE INDEX repair_log_pkey ON public.repair_log USING btree (id)"
                 }
             ],
-            "policies": [],
+            "policies": [
+            ],
             "rlsForced": false,
-            "columnAcls": {},
+            "columnAcls": {
+            },
             "rlsEnabled": true,
             "checkConstraints": [
                 {
                     "name": "repair_log_kind_check",
-                    "definition": "CHECK ((kind = ANY (ARRAY['claims_moved'::text, 'claims_run_late'::text, 'claims_move_failed'::text])))"
+                    "definition": "CHECK ((kind = ANY (ARRAY['claims_moved'::text, 'claims_run_late'::text, 'claims_move_failed'::text, 'claims_carried_no_price'::text, 'claims_wait_stale'::text])))"
                 }
             ],
             "uniqueConstraints": [
@@ -3243,9 +3389,11 @@
                     "definition": "CREATE UNIQUE INDEX signup_allowlist_pkey ON public.signup_allowlist USING btree (email)"
                 }
             ],
-            "policies": [],
+            "policies": [
+            ],
             "rlsForced": false,
-            "columnAcls": {},
+            "columnAcls": {
+            },
             "rlsEnabled": true,
             "checkConstraints": [
                 {
@@ -3310,9 +3458,11 @@
                     "definition": "CREATE INDEX splits_unapplied_effective_idx ON public.splits USING btree (effective_date) WHERE (NOT applied)"
                 }
             ],
-            "policies": [],
+            "policies": [
+            ],
             "rlsForced": false,
-            "columnAcls": {},
+            "columnAcls": {
+            },
             "rlsEnabled": true,
             "checkConstraints": [
                 {
@@ -3415,7 +3565,8 @@
                 ]
             },
             "rlsEnabled": true,
-            "checkConstraints": [],
+            "checkConstraints": [
+            ],
             "uniqueConstraints": [
                 {
                     "name": "symbol_category_overrides_pkey",
@@ -3532,7 +3683,8 @@
                 ]
             },
             "rlsEnabled": true,
-            "checkConstraints": [],
+            "checkConstraints": [
+            ],
             "uniqueConstraints": [
                 {
                     "name": "symbols_pkey",
@@ -3565,11 +3717,14 @@
                     "definition": "CREATE UNIQUE INDEX takeover_guess_limits_pkey ON public.takeover_guess_limits USING btree (subject, window_start)"
                 }
             ],
-            "policies": [],
+            "policies": [
+            ],
             "rlsForced": false,
-            "columnAcls": {},
+            "columnAcls": {
+            },
             "rlsEnabled": true,
-            "checkConstraints": [],
+            "checkConstraints": [
+            ],
             "uniqueConstraints": [
                 {
                     "name": "takeover_guess_limits_pkey",
@@ -3615,9 +3770,11 @@
                     "definition": "CREATE UNIQUE INDEX top_movers_symbol_key ON public.top_movers USING btree (symbol)"
                 }
             ],
-            "policies": [],
+            "policies": [
+            ],
             "rlsForced": false,
-            "columnAcls": {},
+            "columnAcls": {
+            },
             "rlsEnabled": true,
             "checkConstraints": [
                 {
@@ -3774,7 +3931,8 @@
                 }
             ],
             "rlsForced": false,
-            "columnAcls": {},
+            "columnAcls": {
+            },
             "rlsEnabled": true,
             "checkConstraints": [
                 {
@@ -3844,7 +4002,8 @@
                 }
             ],
             "rlsForced": false,
-            "columnAcls": {},
+            "columnAcls": {
+            },
             "rlsEnabled": true,
             "checkConstraints": [
                 {
@@ -3915,7 +4074,8 @@
                 }
             ],
             "rlsForced": false,
-            "columnAcls": {},
+            "columnAcls": {
+            },
             "rlsEnabled": true,
             "checkConstraints": [
                 {
@@ -4011,7 +4171,8 @@
                 }
             ],
             "rlsForced": false,
-            "columnAcls": {},
+            "columnAcls": {
+            },
             "rlsEnabled": true,
             "checkConstraints": [
                 {
@@ -4078,7 +4239,8 @@
                 }
             ],
             "rlsForced": false,
-            "columnAcls": {},
+            "columnAcls": {
+            },
             "rlsEnabled": true,
             "checkConstraints": [
                 {
@@ -4128,11 +4290,14 @@
                     "definition": "CREATE UNIQUE INDEX waiver_order_meta_pkey ON public.waiver_order_meta USING btree (league_id)"
                 }
             ],
-            "policies": [],
+            "policies": [
+            ],
             "rlsForced": false,
-            "columnAcls": {},
+            "columnAcls": {
+            },
             "rlsEnabled": true,
-            "checkConstraints": [],
+            "checkConstraints": [
+            ],
             "uniqueConstraints": [
                 {
                     "name": "waiver_order_meta_pkey",
@@ -4215,7 +4380,8 @@
                 }
             ],
             "rlsForced": false,
-            "columnAcls": {},
+            "columnAcls": {
+            },
             "rlsEnabled": true,
             "checkConstraints": [
                 {
@@ -4333,9 +4499,11 @@
                 }
             ],
             "rlsForced": false,
-            "columnAcls": {},
+            "columnAcls": {
+            },
             "rlsEnabled": true,
-            "checkConstraints": [],
+            "checkConstraints": [
+            ],
             "uniqueConstraints": [
                 {
                     "name": "week_snapshots_league_id_user_id_week_number_symbol_key",
@@ -4373,9 +4541,9 @@
             "username": "postgres"
         },
         {
-            "jobid": 54,
+            "jobid": 86,
             "active": true,
-            "command": "\n  select net.http_post(\n    url     := 'https://haiaaifjcclsvmkfqgmd.supabase.co/functions/v1/claims-run',\n    headers := jsonb_build_object(\n      'Content-Type', 'application/json',\n      'apikey', (select decrypted_secret from vault.decrypted_secrets where name = 'cron_apikey' limit 1)\n    ),\n    body    := '{}'::jsonb,\n    timeout_milliseconds := 180000\n  )\n  where exists (select 1 from public.claims_run_day() d\n                 where (d ->> 'open')::boolean and jsonb_array_length(d -> 'due') > 0);\n  ",
+            "command": "\n  select net.http_post(\n    url     := 'https://haiaaifjcclsvmkfqgmd.supabase.co/functions/v1/claims-run',\n    headers := jsonb_build_object(\n      'Content-Type', 'application/json',\n      'apikey', (select decrypted_secret from vault.decrypted_secrets where name = 'cron_apikey' limit 1)\n    ),\n    body    := '{}'::jsonb,\n    timeout_milliseconds := 180000\n  )\n  where exists (select 1 from public.claims_run_day() d\n                 where (d ->> 'open')::boolean\n                   and (jsonb_array_length(d -> 'due') > 0 or jsonb_array_length(d -> 'waiting') > 0));\n  ",
             "jobname": "claims_run",
             "database": "postgres",
             "schedule": "* * * * *",
@@ -4716,6 +4884,20 @@
             "searchPath": "public, pg_temp",
             "volatility": "stable",
             "securityDefiner": true
+        },
+        {
+            "acl": [
+                "postgres=X/postgres"
+            ],
+            "args": "p_now timestamp with time zone",
+            "name": "_claims_wait_stale_leagues",
+            "owner": "postgres",
+            "proconfig": [
+                "search_path=public, pg_temp"
+            ],
+            "searchPath": "public, pg_temp",
+            "volatility": "stable",
+            "securityDefiner": false
         },
         {
             "acl": [
@@ -5551,6 +5733,21 @@
             ],
             "searchPath": "public, pg_temp",
             "volatility": "volatile",
+            "securityDefiner": true
+        },
+        {
+            "acl": [
+                "postgres=X/postgres",
+                "service_role=X/postgres"
+            ],
+            "args": "p_league_id uuid, p_user_id text, p_buy_symbol text, p_sell_symbol text",
+            "name": "claims_trade_hold",
+            "owner": "postgres",
+            "proconfig": [
+                "search_path=public, pg_temp"
+            ],
+            "searchPath": "public, pg_temp",
+            "volatility": "stable",
             "securityDefiner": true
         },
         {
@@ -7554,7 +7751,8 @@
             "args": "",
             "name": "update_user_profiles_updated_at",
             "owner": "postgres",
-            "proconfig": [],
+            "proconfig": [
+            ],
             "searchPath": null,
             "volatility": "volatile",
             "securityDefiner": false
@@ -7617,7 +7815,7 @@
             "securityDefiner": false
         }
     ],
-    "capturedAt": "2026-12-26T01:14:47Z",
+    "capturedAt": "2026-12-30T03:21:40Z",
     "publications": [
         {
             "table": "drafts",
@@ -7883,7 +8081,8 @@
             "publication": "supabase_realtime_messages_publication"
         }
     ],
-    "storageBuckets": [],
+    "storageBuckets": [
+    ],
     "postgresVersion": "17.4",
     "defaultPrivileges": [
         {

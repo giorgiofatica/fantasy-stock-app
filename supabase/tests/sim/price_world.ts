@@ -139,7 +139,8 @@ export class PriceWorld {
       if (!p || this.sessionAt(p.at)?.date !== this.sessionAt(at)?.date) return false;
       const all = p.asked.filter((r) => !r.opening), named = all.filter((r) => r.named.includes(S)), alone = named.filter((r) => r.named.length === 1);
       if (!named.length) return false;
-      const singles = all.filter((r) => r.named.length === 1 && !r.sip).length, history = all.filter((r) => r.sip).length;
+      // asked for alone because a shared request before it was refused: a league at its opening may have one stock, and spends no cap
+      const singles = all.filter((r, i) => r.named.length === 1 && !r.sip && all.slice(0, i).some((q) => q.bad && q.named.length > 1 && q.named.includes(r.named[0]))).length, history = all.filter((r) => r.sip).length;
       const { open, close } = this.regular(etDate(p.at)), traded = (this.lastTradeAt(S, p.at)?.at ?? -Infinity) >= open;
       const needs = p.at < open || p.at >= close ? ['quotes'] : traded ? ['trades'] : ['trades', 'quotes'];
       const spoiled = named.some((r) => r.bad && r.named.length > 1) && !needs.every((k) => alone.some((r) => r.path.includes(k)));

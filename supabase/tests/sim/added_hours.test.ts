@@ -5,6 +5,7 @@
  */
 import { assert, assertEquals } from 'jsr:@std/assert';
 import { PriceWorld } from './price_world.ts';
+import { judge } from './added_hours.ts';
 import { alpacaGetter, fetchPriceState, judgeQuote } from '../../functions/_shared/price-state.ts';
 import { fetchWeekEdgePrices, weekEndEdgeRequest, weekStartEdgeRequest } from '../../functions/_shared/week-edge-price.ts';
 
@@ -41,24 +42,62 @@ Deno.test('the app and the simulator read the same price, and the same "may it b
   assert(seen.live > 100 && seen.waiting > 100, JSON.stringify(seen));
 });
 
-Deno.test('a quote that fails one test only: the app names the same test, and some fail it by little', async () => {
-  const { w, go } = world(1), seen = { old: 0, wide: 0, thin: 0 }, near = { old: 0, wide: 0, thin: 0 };
+Deno.test('a quote that fails one test only: the app names the same test, and some fail it by little; and one for a handful of shares fails none', async () => {
+  const { w, go } = world(1), seen = { old: 0, wide: 0, empty: 0 }, near = { old: 0, wide: 0, empty: 0 }, few = { bid: 0, ask: 0, both: 0, one: 0 };
   for (let t = at('2027-01-05T02:00:05Z'); t < at('2027-01-05T09:00:00Z'); t += 7 * MIN) {
     go(t);
     for (const s of NAMES) {
-      const only = w.added.failsOnly(s, t);
-      if (!only) continue;
+      const only = w.added.failsOnly(s, t), handful = w.added.handful(s, t);
+      if (!only && !handful) continue;
       const { quote } = await w.alpaca(new URL(`https://data.alpaca.markets/v2/stocks/${s}/quotes/latest?feed=overnight`)).json();
       const app = judgeQuote(quote, t);
-      assertEquals(app.live ? 'live' : app.why, only.test, `${s} at ${new Date(t).toISOString()}`);
+      if (!only) { // one to four shares, on one side or on both: as live as any other
+        assertEquals([app.live, w.live(s, t)], [true, true], `${s} at ${new Date(t).toISOString()}, ${quote.bs} and ${quote.as} shares`);
+        few[quote.bs > 4 ? 'ask' : quote.as > 4 ? 'bid' : 'both']++;
+        if (Math.min(quote.bs, quote.as) === 1) few.one++;
+        continue;
+      }
+      assertEquals(app.live ? 'live' : app.why === 'one_sided' ? 'empty' : app.why, only.test, `${s} at ${new Date(t).toISOString()}`);
       assertEquals(w.live(s, t), false);
       seen[only.test]++;
-      const little = { old: t - at(quote.t) <= 120_000, wide: (quote.ap - quote.bp) / ((quote.ap + quote.bp) / 2) <= 0.02, thin: quote.bs >= 50 }[only.test];
+      const little = { old: t - at(quote.t) <= 120_000, wide: (quote.ap - quote.bp) / ((quote.ap + quote.bp) / 2) <= 0.02, empty: Math.min(quote.bs, quote.as) === 0 }[only.test];
       assertEquals(only.past <= 2, little, `${only.test}, ${only.past} times the limit`);
       if (little) near[only.test]++;
     }
   }
-  assert(Math.min(...Object.values(seen)) > 20 && Math.min(...Object.values(near)) > 0, JSON.stringify({ seen, near }));
+  assert(Math.min(...Object.values(seen)) > 20 && Math.min(...Object.values(near)) > 0 && Math.min(...Object.values(few)) > 5, JSON.stringify({ seen, near, few }));
+});
+
+Deno.test('how many shares a side shows does not matter, from one up; a side with none, or with no price, is no quote to trade on, and the app agrees', () => {
+  const t = at('2027-01-05T03:00:00Z');
+  const both = (bp: number, bs: number, ap: number, as: number) => {
+    const app = judgeQuote({ t: new Date(t).toISOString(), bp, bs, ap, as }, t), mine = judge({ t, bp, bs, ap, as }, t);
+    assertEquals(app.live ? [] : [app.why], mine.fails.map((f) => f === 'empty' ? 'one_sided' : f).slice(0, 1), `${bs} at ${bp}, ${as} at ${ap}`);
+    return mine.fails;
+  };
+  for (const p of [2, 12, 90, 300, 700]) {
+    for (const [bs, as] of [[1, 1], [1, 500], [500, 1], [4, 2], [40, 71], [99, 100], [9000, 9000]]) assertEquals(both(p, bs, p * 1.005, as), [], `${bs} and ${as} shares at $${p}`);
+    for (const [bs, as] of [[0, 500], [500, 0], [0, 0]]) assertEquals(both(p, bs, p * 1.005, as), ['empty']);
+    assertEquals([both(0, 100, p, 100)[0], both(p, 1, p * 1.02, 1)[0]], ['empty', 'wide']);
+  }
+});
+
+Deno.test('the sizes are as they were measured: 40 to 71 shares above $250 and live all night, 103 to 144 at about $12', async () => {
+  const { w, go } = world(1), busy = NAMES.filter((s) => w.added.kind(s) === 'busy').slice(0, 9), prices = [12, 300, 700];
+  busy.forEach((s, i) => w.pin(s, WEEK[0], WEEK[1], prices[i % 3]));
+  let lots40 = 0;
+  for (let t = at('2027-01-05T02:00:05Z'); t < at('2027-01-05T09:00:00Z'); t += 7 * MIN) {
+    go(t);
+    const { quotes } = await w.alpaca(new URL(`https://data.alpaca.markets/v2/stocks/quotes/latest?symbols=${NAMES.join()}&feed=overnight`)).json();
+    busy.forEach((s, i) => {
+      const [low, high] = prices[i % 3] > 250 ? [40, 71] : [103, 144];
+      for (const n of [quotes[s].bs, quotes[s].as]) assert(n >= low && n <= high, `${s} at $${prices[i % 3]} shows ${n} shares`);
+      assertEquals(w.live(s, t), true, `${s} at $${prices[i % 3]}, ${new Date(t).toISOString()}`);
+    });
+    // and at the seasons' own prices: a stock that dropped below $250 and still shows 40-share lots (the quotes for one to four shares are not those)
+    for (const s of NAMES) if (!busy.includes(s) && w.live(s, t)) { const n = Math.min(quotes[s].bs, quotes[s].as); if (n >= 40 && n < 100) lots40++; }
+  }
+  assert(lots40 > 50, `${lots40} live quotes of 40 to 99 shares`);
 });
 
 Deno.test('the app and the simulator read the same first and last price of the week', async () => {
