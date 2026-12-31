@@ -39,6 +39,7 @@ Entries begin with the Recorder's first pass.
 - **Later that afternoon (the Orchestrator's account):** the one-card-per-claim change is built and the Design Lead passed it; not on `main`. #826 is green and not merged (read by me). For Thursday's 6:30 AM PT open, Giorgio was asked to place two claims; not yet confirmed.
 - **Evening (read by me on GitHub):** #826 merged at 4:25 PM PT, CI green; nothing to deploy. #827, one card per claim on the Claims report, was open with green checks.
 - #827 merged at 7:08 PM PT (app only; no build with it is recorded). The new Claims report rules (C11 to C13) have not yet run in a nightly.
+- #828 merged at 7:19 PM PT (CI green): the three weekly jobs give up and retry when the price supplier hangs. Held back from deploy until Friday's scoring is checked. #829 (a first week waits for its opening prices) is open.
 
 ## 2026-12-29
 
