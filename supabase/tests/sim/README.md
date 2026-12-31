@@ -29,8 +29,8 @@ at seven moments someone signed out, two outsiders, a manager and the commission
 function and edge function there is (about 11,000 tries), for P1 to P4. `faults` (also nightly): one season where
 something breaks every week (prices, or one kind of database request), played beside the same season with nothing broken,
 for J2 to J4; the list of breaks is at the top of `scenario_faults.ts`. `switch`, `switch-playoffs`
-and `switch-caught` (not nightly) change the hours in force over a weekend with a season running, from today's hours to the 23-hour day,
-or back with `--hours extended` (`switch` and `switch-playoffs`); what happens on that weekend is at the top of `scenario_switch.ts`. `night` (not nightly; only with `--hours extended`) is
+and `switch-caught` (each also nightly, once) change the hours in force over a weekend with a season running, from today's hours to the 23-hour day,
+or back with `--hours extended` (`switch` and `switch-playoffs`); what happens on that weekend is at the top of `scenario_switch.ts`. `night` (also nightly; only with `--hours extended`) is
 two weeks of evenings on which the prices fail or the claims job stops; the list is at the top of `scenario_night.ts`. `evening` (the same) is three weeks of one league at the minutes that day shuts and
 opens: 7:59:58, 8:30, 8:59:30 and 9:00:03 PM; its list is at the top of `scenario_evening.ts`. `hanging` is one week in which the supplier takes a
 request and never answers: over a draft's first two turns, Monday's open, two managers' trades and Friday's close with all its retries; the list is at the top of
@@ -77,6 +77,10 @@ SIM_RUN=1 deno test --frozen --allow-read --allow-env --allow-write=local/test-r
 
 `--out DIR` puts the report folder somewhere else (allow writing there). A report folder that is
 already there is never written over: the new run takes the next free name.
+
+**The nightly** plays three parts side by side (`nightly.ts` lists them): `seasons` and `rest` on today's hours, and `longer`, ten
+seasons on the 23-hour day or over a change of hours. `run.ts --part longer` plays that one alone. Every rule must still be checked on
+today's hours; the third part does not count for that. It has no whole `season`: on GitHub one can take over five times a laptop's time.
 
 **Replay a failure.** Every failure page ends with `deno run --frozen --allow-all supabase/tests/sim/run.ts --seed N`
 (plus `--scenario season`, `trading`, `claims`, `scoring`, `draft`, `access` or `faults`).
