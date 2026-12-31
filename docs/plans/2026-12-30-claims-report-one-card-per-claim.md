@@ -2,8 +2,8 @@
 
 Status: the Planner's plan, 2026-12-30, from Giorgio's pick the same day. Built the same
 day (`feat/claims-report-one-card`, at `20532b8b`; read by the Planner and as planned).
-Pull request 827, open and not merged; the Design Lead passed the captures (the
-Orchestrator's account).
+On main as pull request 827 (`768d0468`), merged 2026-12-30; the Design Lead passed
+the captures (the Orchestrator's account). In no build yet.
 For the Orchestrator. The app only: no migration, no function, no deploy.
 
 ## What he ruled

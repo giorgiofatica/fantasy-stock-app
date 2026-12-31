@@ -2738,6 +2738,11 @@ building anything, and don't reopen a rule without him.
           - So the repair run is wanted before the switch, not after it. By the
             season plan's own test (its section 4, item 3) a known failure means the
             23-hour season is not done until the run is on main and this play passes.
+          - Agreed by the Orchestrator the same evening, which took back its advice to
+            accept the late week: the repair run goes in before the switch, as its own
+            change after the first-week fix. It checks first that a Wednesday to Friday
+            run writes nothing for a complete league and lands on no scoring or
+            week-end job. The migration is his to push.
         - As the simulator lists it (`sim/hanging-prices` @ `0969cd89`; the Test
           Lead's account): the season fails and the report names the game as known. The
           entry matches only a game whose opening prices were saved after its week was
@@ -4246,6 +4251,10 @@ building anything, and don't reopen a rule without him.
           request's checks are green, and the Design Lead passed the captures (all
           three the Orchestrator's account, by the evening of 2026-12-30). The merge is
           his.
+        - Since (2026-12-30, evening): on main, merged as pull request 827
+          (`768d0468`; read there by the Planner: `reportCards` numbers each card by
+          its place in the list). In no build yet: it reaches phones with the next
+          build that is cut from main.
       - His second paragraph is the rule as built and changes nothing: while the market
         is open a buy goes through at once, first come first served, and moves nobody in
         the order; while it is closed a claim waits for the opening, and the order
