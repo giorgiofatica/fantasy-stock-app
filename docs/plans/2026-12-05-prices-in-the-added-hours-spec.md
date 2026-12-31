@@ -485,6 +485,13 @@ by the Orchestrator; the readings are the Planner's, none is a question for him)
   scored, because the code cannot know which rule applies. The refusal must stay
   recoverable (the next run with a working read scores the matchup) and the run must end
   `failed` with a message that names the schedule read.
+  **Since 2026-12-31: the fall-back is gone under every schedule** (on main as pull
+  request 829, `81924ca5`; not deployed, the Orchestrator's account). Read by the Planner
+  on main: there is no `fallback` scorer any more
+  (`process-week-results/scoring-eligibility.ts`), a manager with no snapshot rows who
+  held anything is unscoreable in any week on any schedule, and the scoring job reads no
+  price from the supplier. The rule and why: PRODUCT_RULES, Trading, "A game is never
+  scored from the draft price; it waits".
 - **Also before `price_ready`: the edge reads must fit one run** (found in review of the
   week-edges pull request, 2026-12-20; relayed by the Orchestrator, not verified by the
   Planner). An edge is read with one supplier request per stock, where the daily path
@@ -503,6 +510,21 @@ by the Orchestrator; the readings are the Planner's, none is a question for him)
     it. Otherwise a week's score depends on which path ran.
   - A run stops starting leagues before the platform would cut it off, so it always
     writes its own ending status.
+    - **Since 2026-12-30: this holds under every schedule, `regular` too** (on main
+      as pull request 828, `eaf8f464`; not deployed, the Orchestrator's account). As
+      first built the limit and the rotation of the league order applied only off
+      `regular`. The league simulator's rule J1 found why that was not enough: on
+      today's hours each league also waits for its own price request, so with a
+      supplier that hangs the week-start and week-end jobs were stopped by the platform
+      with no ending status and no retry (in the simulator: 16 leagues at the close,
+      scores 3.5 hours late; not seen in production). Read by the Planner on main:
+      `snapshot-week-start` and `snapshot-week-end` start no new league once a run is
+      90 seconds old, under any schedule (`EDGE_RUN_START_BY_MS`,
+      `edgeRunMayStartLeague`); a league left out is reported as `run_time_budget`
+      and the next firing starts from another league. `process-week-results` had its
+      own 90-second rule for one day, for the latest price the first-week stand-in
+      read; pull request 829 (`81924ca5`, 2026-12-31) removed that read and the rule
+      with it, and the scoring job now asks the supplier for nothing.
   - A run says when it stopped at the cap and when it distrusted a many-stock reply.
   - **Known limit, to settle before there are many leagues:** a league left unread at
     the week's end is scored late. The run's report names how many were left.
@@ -634,6 +656,19 @@ by the Orchestrator; the readings are the Planner's, none is a question for him)
     standings. It now refuses that manager's matchup, which stays pending and is tried
     again (reason `unscoreable_participant_no_current_price`). Already ruled: "A
     missing number never shows as zero", and a posted week includes every stock.
+    - **Since 2026-12-31 this case no longer exists** (pull request 829, `81924ca5`;
+      not deployed). The first-week stand-in that valued a stock from a latest price is
+      removed, so nothing is left to value at cost, and the reason
+      `unscoreable_participant_no_current_price` is gone with it (read by the Planner:
+      the name is in no file under `supabase` on main). A first-week manager with no
+      saved opening prices is refused as in any other week
+      (`unscoreable_participant_no_snapshot`) and waits for them.
+    - **And a stock with no opening price no longer waits for ever.** Once the opening
+      day is past, the week-start job takes its most recent real close from up to 60
+      trading days back (`OLDER_CLOSE_MAX_SESSIONS`, `snapshot-week-start/plan.ts`; the
+      same pull request). PRODUCT_RULES, under "There should always be a price for a
+      stock": "Once the opening day is past, a stock with no opening price takes its
+      most recent real close, however many days back".
     - **A week 1 saved for some managers and not others is not scored on two bases**
       (the Planner's reading, confirming the Orchestrator's). A manager with no saved
       rows is refused even when a latest price could be had, and waits for the

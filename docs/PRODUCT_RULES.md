@@ -767,6 +767,82 @@ building anything, and don't reopen a rule without him.
     elsewhere. Fuller market coverage is part of the price-supplier decision. A stock that
     has stopped trading for good (delisted) is a separate case that this rule makes
     necessary to design: its last price cannot be used for ever.
+  - **Once the opening day is past, a stock with no opening price takes its most recent
+    real close, however many days back** (2026-12-30; the Planner's reading of the rule
+    above for a rare case, asked by the Orchestrator; not his words, not put to him, and
+    he can overrule it).
+    - The case, on today's hours, read by the Planner on main `28a20f9c`
+      (`_shared/week-price.ts`, `snapshot-week-start/plan.ts`): a week's opening price is
+      the opening day's own price on the one exchange we read, and failing that the most
+      recent real close of the five trading days before it. A held stock with no trade
+      on that exchange on any of those six days gets no opening price, and since the
+      days are past no later run finds one. The week-start job writes nothing for a
+      league until every stock has a price, so the whole league's week is never scored
+      and the league never reaches its next week (the Orchestrator's account of an
+      independent review; the Planner read the two files and ran nothing). How often a
+      stock that can be drafted goes six days with no trade there is not known.
+    - That is the state his words rule out: "any state where a week stays unscored
+      because a stock has no price". Five days was the builder's limit, not a ruling of
+      his: his words set no age on the last real sale price.
+    - **The reading:** when the opening day is already past, so that waiting can find
+      nothing better, the job looks further back and takes the most recent real close.
+      For every week, not only the first. On the opening day itself nothing changes:
+      the day's own price, then the five days, then the job tries again.
+    - **How far back is the builder's bound, not a rule:** 60 trading days, about three
+      months, as the Orchestrator proposed (the saved calendar reaches further). A stock
+      past it has no opening price and its league waits, and the run says so.
+    - The Planner's condition: the run's report names each stock priced this way and
+      the date of the close used, so an old opening price is never silent. As built,
+      the run's saved status carries "opening price from an older close:" with each
+      stock and date (`olderCloseNote`, read by the Planner at `647d1eb0`).
+      - *(Corrected the same evening.)* The Planner first also asked that the saved row
+        keep where its price came from. It cannot: `week_snapshots` has no such column,
+        and `prev_close` lives only in the run's result and log (the Orchestrator's
+        correction; the Planner had not checked the table). The saved status line is
+        the record, and not a lasting one: the table keeps one row per job per day, so
+        a later run the same day can replace it. The run's log keeps it (the
+        independent review, by the Orchestrator's account). A column would be a
+        migration and is not asked for.
+    - What it costs, accepted: that one stock's gain for the week is measured from a
+      close that can be weeks old, so it takes in moves from before the week. One stock
+      of one portfolio, at a real sale price, against a league that never moves again.
+    - **Also accepted, and wider than this case: nothing in the app knows about a share
+      split** (found by the Orchestrator; the Planner found no split handling in
+      `supabase/functions` on main `28a20f9c` and no ruling on it here). The supplier's
+      daily prices are not adjusted for splits, so a split between the old close and
+      the week gives a wrong gain. That was already true of the five days; 60 makes it
+      a little more likely. The same holds for a stock that splits inside a week, with
+      no stand-in involved. No work on it now. It belongs with the bought-out case in
+      the plan the Planner owes for what happens to a held stock when its company does
+      something to its shares.
+    - What it does not settle: a stock with no trade in the whole week still has no
+      closing price (a close from before the week is never a week's closing price), so
+      a stock that has stopped trading still holds its league. That is the bought-out
+      ruling below, not built, and the plan the Planner owes.
+    - It was found on today's hours and the one exchange. On the longer hours the
+      week's edges are read from every exchange's trades (the price spec, section 7),
+      and the build applies the longer look-back there too.
+    - With it the first-week change (Trading, "A game is never scored from the draft
+      price; it waits") can merge: without it that change would leave such a league's
+      first week unscored, where the draft-price stand-in used to score it.
+    - Built the same evening, not on main: `647d1eb0`, local, on the branch of the
+      first-week change (`05044f03`) and the run-limit fix. Read by the Planner
+      (`snapshot-week-start/plan.ts`): `OLDER_CLOSE_MAX_SESSIONS = 60`, used only when
+      today's date is after the opening day's. Its checks and an independent review
+      were still running (the Orchestrator's account).
+      - Since (2026-12-31, 9:32 AM Pacific): on main with the first-week change, as
+        pull request 829 (`81924ca5`; read by the Planner: `OLDER_CLOSE_MAX_SESSIONS =
+        60` in `snapshot-week-start/plan.ts`). Not deployed.
+      - The review found no blocker, and in its 400 random price histories no stock
+        that had a price before got a different one (the Orchestrator's account).
+      - **Accepted, late and not stuck: a week that opens on a Tuesday.** After a
+        holiday Monday (the next is 2027-01-18) Tuesday is the opening day, and the
+        week-start job runs on Mondays and Tuesdays only. So the first run allowed to
+        look further back is the following Monday, and the week is scored the Friday
+        after, about a week late (the Orchestrator's reading of the job times; not
+        seen in a run). On today's hours the whole league waits that week; on the
+        longer hours only that manager's games. It takes a holiday Monday and such a
+        stock together, so the longer look-back is not opened on Tuesday's last try.
   - **A stock held on Monday, sold in the week, with no trade on Friday: its league's week
     closes a few minutes after the others, and that is accepted** (the Planner's reading,
     2026-12-26; raised by the Orchestrator as STATUS item 88, with the recommendation to
@@ -2062,6 +2138,24 @@ building anything, and don't reopen a rule without him.
     Those stocks are live-priced, in batches. "No legal stock" is reported only after
     that. While prices are unavailable (a vendor outage, shown as Paused), the turn
     keeps retrying and fills on its own once prices come back.
+    - **A queued stock whose price did not answer is passed over** (2026-12-30; the
+      Planner's reading of the rules above for a rare case, asked by the Orchestrator
+      after a simulator finding on rubric rule D7; not his words, not put to him, and he
+      can overrule it). A stock whose price did not answer during an auto-pick's search
+      does not count as the first legal stock: the search goes on to the next in the
+      queue, and the first is not asked again in that search.
+      - The case (the Test Lead's play, the Orchestrator's account; the Orchestrator
+        read `_shared/auto-pick.ts` on main and the Planner its limits): the price
+        supplier hangs, each request waits 5 seconds, and the first queued stock uses
+        about 20 seconds with no answer. If prices come back just then, the second
+        queued stock is picked. Seen when prices came back 23.5 to 38.5 seconds after
+        the clock ran out. Before and after that window the pick was the first stock.
+      - Why it stands: a stock is legal only at its live price, and with no answer
+        there is none to judge it at. The pick made is legal, at a live price, and the
+        manager's own next choice. One stock not stopping the search is on purpose
+        ("the auto pick has to work"), and asking the first again would add waiting to
+        a turn that is already late, against "The auto-pick is instant".
+      - No code changes. The rubric's D7 gets the same line.
   - **A manager's own pick is priced wherever the auto-pick can price it** (the Planner's
     reading, 2026-12-23; not a ruling of his). If the app can get a current price for a
     stock for the auto-pick, it does not tell the manager who is there that the stock has
@@ -2571,6 +2665,136 @@ building anything, and don't reopen a rule without him.
     - How the rule is kept, and it is the Planner's design: scoring has no setting of its
       own. The week's start and end are taken from the same window the trade gate reads, so
       the two cannot be set apart; a test fails if they ever differ.
+    - **A game is never scored from the draft price; it waits** (2026-12-30; the
+      Planner's reading of the rule above for a rare case, not his words, and he can
+      overrule it. Asked by the Orchestrator after a simulator finding; not taken to him).
+      - The case, on today's hours only: a manager in a league's first week who has no
+        saved opening prices when Friday's scoring runs is scored by a stand-in, the
+        gain from the draft price to a latest price from one exchange
+        (`process-week-results/scoring-eligibility.ts`, the `fallback` scorer, read by
+        the Planner on main `28a20f9c`). The opening prices must have been missing from
+        Monday to Friday, past every retry and repair run. Planted by the Test Lead and
+        never seen in production; in its plays with a supplier that hangs, the prices
+        were saved the same Monday (its account).
+        - *(Corrected the same evening by the Test Lead.)* That was true of its
+          earlier plays. In a later play the prices hang from Monday's open until
+          Tuesday's last retry, about a day, and 4 of 16 leagues have no opening prices
+          by Friday, with no row deleted by hand. So it takes a supplier that is down
+          for a day, not a plant. The 10 of 28 games below are from the earlier play,
+          where the rows were deleted by hand.
+      - Why it is not good enough: in the Test Lead's play 10 of 28 such games had
+        another winner than Monday's opening prices would have given (its account). His
+        rule asks for "an accurate reflection of what has happened from start to
+        finish", and the app tells managers the week runs from Monday's open. A scored
+        game is never scored again, so a wrong one stays.
+      - The reading: on any hours, a game with a manager whose opening prices are not
+        saved is not scored. It waits and is scored once they are saved, as every later
+        week already does and as the first week already does off the regular hours
+        (Guard 3c in the same file; the price spec, section 7). The week-start and
+        week-end jobs can still write a finished week's rows from that week's own
+        prices, so the wait ends by itself.
+      - For the build, the Planner's recommendation and the Orchestrator's to order:
+        make that guard hold on the regular hours too, in `process-week-results` alone,
+        and ship it with the run-limit fix, which deploys the same function. Not left
+        for the switch: the switch has no date, and every new league has a first week.
+        The stand-in's code can go in a cleanup later. Not built.
+        - Since (2026-12-31, 9:32 AM Pacific): on main as pull request 829
+          (`81924ca5`), not deployed. It went further than the recommendation: the
+          stand-in is removed, not switched off. Read by the Planner on main: no
+          `fallback` scorer is left, a manager with no saved row who held anything is
+          not scored in any week on any hours, a manager who held nothing is still
+          scored as all cash, and the scoring job asks the price supplier for nothing.
+          `snapshot-week-start`, `snapshot-week-end` and `process-week-results` deploy
+          together once Friday's scoring has been checked (the Orchestrator's account).
+      - **A game that waited is still not to be scored a week late** (2026-12-30, the
+        same evening; the Planner's reading, asked by the Test Lead as a question on
+        rubric rule W3; not his words, not put to him, and he can overrule it).
+        - What the Test Lead saw on the fix (`079e66be`; its account): after that
+          day-long hang the opening prices were saved on Sunday at 8:25 PM Eastern, and
+          the 8 waiting games were scored the next Friday at 4:15 PM, with week 2. The
+          gains were right and a week late.
+        - Why so late, read by the Planner in the saved list of production's jobs
+          (`docs/architecture/db-snapshot.json` on main `28a20f9c`): the week-start job
+          runs on Mondays and Tuesdays only (and on Sunday and Monday evenings), and
+          the scoring job on Fridays, Saturdays and Sundays only. The supplier was back
+          on Tuesday; nothing asked again until Sunday evening.
+        - **The reading:** "never a week late" holds. The supplier could be read from
+          Tuesday, so the week of waiting is our job times and nothing else, and no
+          ruling of his accepts a late score for that. W3 is not loosened. Accepted as
+          late: only a week whose opening prices the supplier could not give before the
+          week's close.
+        - It changes two things the Planner had accepted as "about a week" earlier the
+          same day and on 2026-12-22 (a first week saved for some managers and not
+          others; a week that opens on a Tuesday): both are this same wait, and both
+          end with the same remedy.
+        - For the build, the Planner's recommendation and the Orchestrator's to order:
+          a week-start repair run on Wednesday, Thursday and Friday mornings, before
+          the close. The job already writes a past opening day's prices and does
+          nothing for a league that is complete, so the week is then scored on time at
+          Friday's own scoring run. One line in the list of jobs: a migration, his to
+          push. A scoring run after Monday's repair would still be three days late.
+          Its own small change after the first-week fix; it does not hold that fix,
+          because later weeks wait this way today and a score from the draft price is
+          wrong for good. Until it is built the simulator's play fails W3, as a known
+          failure with this entry as its reason, not as an excused one. Not built.
+        - **The same on the longer hours, and wider** (the Test Lead's play that
+          evening, seed 1 on `079e66be`; its account). Prices hang from just before the
+          week opens on Sunday at 9:00 PM Eastern until Tuesday at 10:22 AM, just past
+          the last retry: no league has opening prices by Friday, all 32 games of 16
+          leagues wait, the prices are saved the next Sunday at 8:25 PM, and week 1 is
+          scored a full week late with right gains. Weeks 2 and 3 are on time. A hang
+          that ends five minutes earlier, inside that last retry, is caught up for all
+          16 leagues on the longer hours and for 12 of 16 on today's.
+          - Not played: one waiting stock that holds back only its own manager's games.
+          - So the repair run is wanted before the switch, not after it. By the
+            season plan's own test (its section 4, item 3) a known failure means the
+            23-hour season is not done until the run is on main and this play passes.
+          - Agreed by the Orchestrator the same evening, which took back its advice to
+            accept the late week: the repair run goes in before the switch, as its own
+            change after the first-week fix. It checks first that a Wednesday to Friday
+            run writes nothing for a complete league and lands on no scoring or
+            week-end job. The migration is his to push.
+        - **Built the same evening, not on main and not pushed:**
+          `feat/week-start-midweek-repair` @ `10dc1dfb`, local. A migration only
+          (`20270105000000_week_start_midweek_repair.sql`), no function change. Read
+          there by the Planner: one new job, `snapshot-week-start-heal`, at 15:05Z on
+          Wednesday, Thursday and Friday (10:05 AM Eastern in winter, before the close
+          on a half day too); it posts to the week-start job with the key read from the
+          vault and the 180-second limit; no existing job is named, moved or changed,
+          and the file stops before changing anything if the jobs are not as expected.
+          Its header says the push has no rule on timing.
+          - A league with all its opening prices is left alone: no price is asked for
+            and nothing is written (the Orchestrator's reading of
+            `classifyPositionCoverage`, confirming the Planner's).
+          - With it on top of `0969cd89`, the Test Lead's season with the hanging
+            opening (seed 1) passes with no rule broken on today's hours and on the
+            23-hour day; without it the same season scored games a week late (the
+            Orchestrator's account). Its full checks and an independent review were
+            still running.
+          - The migration's own note, and the one accepted wait: a week whose opening
+            prices the supplier cannot give before the week's close is still late.
+          - *(Made exact the same evening, from the independent review; the
+            Orchestrator's account.)* The accepted wait is a little wider than "before
+            the week's close". A repair is in time only until Friday's last retry,
+            about 15:20Z (10:20 AM Eastern in winter): nothing asks for opening prices
+            between then and that Friday's week-end run. So a supplier that is down
+            from Monday's open and comes back on Friday afternoon still leaves the week
+            late. Accepted by the Planner as the same wait: it takes four days of
+            outage. Wherever this entry and the rubric say "before the week's close",
+            read "before Friday's last repair try".
+          - A stock with no price on the opening day gets an earlier close in these
+            runs, by the same rule Tuesday's run already uses (the review).
+          - The branch moved to `8246364f`: the header and one test changed, for a
+            week that closes on a Thursday; the migration's statements are the same
+            (read by the Planner: only comment lines differ). The review found no
+            blocker (the Orchestrator's account).
+        - As the simulator lists it (`sim/hanging-prices` @ `0969cd89`; the Test
+          Lead's account): the season fails and the report names the game as known. The
+          entry matches only a game whose opening prices were saved after its week was
+          over and that was scored with the next week; a game never scored, or scored
+          later than that, shows as new. The check does not yet know the one accepted
+          wait (prices the supplier could not give before the close); that comes with
+          the play, once the repair run exists.
   - **A week is scored on the hours it was traded on, and the switch waits for every
     finished week to be scored** (the Planner's reading, 2026-12-26, agreed by the
     Orchestrator; not his words, and not put to him). It follows from "the scoring window
@@ -2614,6 +2838,16 @@ building anything, and don't reopen a rule without him.
       later, it waits for Monday's repair run and Friday's scoring. From the migration's
       text, not seen in a run; the simulator's switch play is to show it
       (`plans/2026-12-26-simulated-season-on-the-23-hour-hours-scope.md`).
+      - Since (2026-12-30, about 3:40 PM Pacific): seen in the simulator, not in
+        production. The play `switch-caught` (seed 33) passed on main `98c4aebc`, with
+        the 39 other seasons of the 23-hour set and no rule broken (the Test Lead's
+        account; the Planner ran nothing). In it the hours change on Saturday at 8:00
+        AM Eastern with Friday's closing prices unsaved, that day's closing and scoring
+        runs write nothing for the week, the hours are put back on Sunday at 8:00 AM,
+        the week is closed and scored that morning, and the hours change again that
+        evening (read by the Planner at the top of `scenario_switch.ts`). The plan's
+        section 8 has the whole account. The simulator's prices are made up, so this
+        shows the app's jobs and says nothing of the real supplier at night.
     - **Accepted, not fixed:** a week with no saved row at all and no scored game (every
       holding bought in the week, or a week whose start never ran) is moved to the new
       hours and closed on them (`snapshot-week-end/index.ts`). By the reading above that
@@ -4053,6 +4287,19 @@ building anything, and don't reopen a rule without him.
         (`plans/2026-12-30-claims-report-one-card-per-claim.md`). Not built; it reaches
         phones with the build that carries it. Until then the app shows one card per
         manager with the place at the moment of the fill.
+        - Since (2026-12-30, afternoon): built, not on main. Pull request 827, open
+          (`feat/claims-report-one-card`, built at `20532b8b`). Read there by the Planner:
+          `reportCards` returns one card per row with its place in the list as the
+          number, the screen keys each card by that place, the reply's `position` is no
+          longer read, and the fixture has one manager winning twice with another
+          served in between. All app checks passed on it, 4,947 tests, the pull
+          request's checks are green, and the Design Lead passed the captures (all
+          three the Orchestrator's account, by the evening of 2026-12-30). The merge is
+          his.
+        - Since (2026-12-30, evening): on main, merged as pull request 827
+          (`768d0468`; read there by the Planner: `reportCards` numbers each card by
+          its place in the list). In no build yet: it reaches phones with the next
+          build that is cut from main.
       - His second paragraph is the rule as built and changes nothing: while the market
         is open a buy goes through at once, first come first served, and moves nobody in
         the order; while it is closed a claim waits for the opening, and the order
