@@ -2,27 +2,87 @@
   "_comment": "GENERATED — do not hand-edit. Run node scripts/gen-architecture.mjs.",
   "schemaVersion": 1,
   "generated": {
-    "commit": "647d1eb0e2e2124aa42862644b950d825a9c0744",
-    "commitShort": "647d1eb0",
+    "commit": "341ec24277eb6015848bdf36c4399b040c8fe302",
+    "commitShort": "341ec242",
     "commitMeaning": "The source state this map describes. The map is committed on top of it, so this is the PARENT of the commit containing this file.",
-    "branch": "fix/week1-waits-for-opening-prices",
+    "branch": "feat/week-start-midweek-repair",
     "dirty": true,
     "dirtyPaths": [
       {
         "code": "M",
+        "path": "docs/architecture/annotations.json"
+      },
+      {
+        "code": "M",
+        "path": "scripts/gen-architecture.mjs"
+      },
+      {
+        "code": "M",
+        "path": "supabase/functions/process-week-results/index.ts"
+      },
+      {
+        "code": "M",
+        "path": "supabase/functions/process-week-results/job-status.test.ts"
+      },
+      {
+        "code": "M",
+        "path": "supabase/functions/process-week-results/job-status.ts"
+      },
+      {
+        "code": "D",
+        "path": "supabase/functions/process-week-results/scoring-eligibility-schedule.test.ts"
+      },
+      {
+        "code": "M",
+        "path": "supabase/functions/process-week-results/scoring-eligibility.test.ts"
+      },
+      {
+        "code": "M",
+        "path": "supabase/functions/process-week-results/scoring-eligibility.ts"
+      },
+      {
+        "code": "M",
+        "path": "supabase/functions/process-week-results/start-coverage.ts"
+      },
+      {
+        "code": "M",
+        "path": "supabase/functions/process-week-results/user-score.test.ts"
+      },
+      {
+        "code": "M",
+        "path": "supabase/functions/process-week-results/user-score.ts"
+      },
+      {
+        "code": "M",
+        "path": "supabase/functions/process-week-results/week-closed.ts"
+      },
+      {
+        "code": "M",
+        "path": "supabase/functions/snapshot-week-end/index.ts"
+      },
+      {
+        "code": "M",
         "path": "supabase/functions/snapshot-week-start/index.ts"
+      },
+      {
+        "code": "M",
+        "path": "supabase/functions/snapshot-week-start/plan.test.ts"
+      },
+      {
+        "code": "M",
+        "path": "supabase/functions/snapshot-week-start/plan.ts"
       }
     ],
-    "timestamp": "2026-12-31T01:52:20Z",
-    "sourceHash": "sha256:8f752684461b248d1dec9954ad814e01bbe7b390aee80312bc290d801adcdeb0",
+    "timestamp": "2026-12-31T03:48:00Z",
+    "sourceHash": "sha256:0b4e6251cfaba65da453a96663df649613898249cf86c211c42a2606b4ab1ce8",
     "command": "node scripts/gen-architecture.mjs",
     "generatorVersion": 1
   },
   "dbSnapshot": {
     "present": true,
     "capturedAt": "2026-12-30T03:21:40Z",
-    "ageHours": 22.5,
-    "ageDays": 0.9,
+    "ageHours": 24.4,
+    "ageDays": 1,
     "staleAfterDays": 14,
     "stale": false,
     "hash": "sha256:bb5bcc8f683a8323ccd656a94234605b4c36f8ce72c07e40aafb874727dd961c",
@@ -38067,7 +38127,8 @@
       "20270102000000_standard_crest_navy.sql 2c8d9e6bd8e78c63",
       "20270103000000_claims_wait_at_open.sql c820eb44abb023c4",
       "20270103000001_schedule_claims_run_waiting.sql a9699415032e9991",
-      "20270104000000_claims_report_fill_day.sql 9f7bc8614512ca5f"
+      "20270104000000_claims_report_fill_day.sql 9f7bc8614512ca5f",
+      "20270105000000_week_start_midweek_repair.sql 5a41e3ff92fdecb3"
     ],
     "config": [
       "claims-run=false",
