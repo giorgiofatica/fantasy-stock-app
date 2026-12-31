@@ -605,6 +605,23 @@ Deno.test('UNPRICED in a PARTLY snapshotted week 1: the snapshot-less manager\'s
   }
 });
 
+Deno.test('STORED PRICES: a league whose managers all have snapshot rows is scored without asking for any price, so a supplier that is down or hangs cannot hold it up', async () => {
+  resetDb();
+  try {
+    db.alpacaDown = true;
+    db.snapshots = [
+      { user_id: A, symbol: 'AAA', quantity: 10, week_start_price: 100, week_end_price: 110, entered_mid_week: false },
+      { user_id: B, symbol: 'BBB', quantity: 10, week_start_price: 100, week_end_price: 105, entered_mid_week: false },
+    ];
+    const r = await run('regular');
+    assertEquals(r.alpaca.map(String), []);
+    assertEquals(resultPatches(r).map((x) => [x.body.team1_gain, x.body.team2_gain]), [[100, 50]]);
+    assertEquals([r.status, lastStatus(r)?.status], [200, 'success']);
+  } finally {
+    resetDb();
+  }
+});
+
 Deno.test('72 HOURS: a refused week 1 past the stale limit is refused as stale_no_snapshots (still pending), and scores once its snapshot rows exist', async () => {
   resetDb();
   try {

@@ -984,10 +984,13 @@ Deno.test({ ...OPTS, name: '2a (re-price): re-price has no gate that skips a rep
   }
 });
 
-Deno.test({ ...OPTS, name: '3: a SLOW run stops starting leagues at the time budget and ENDS with a written status (retrying, then failed on the last attempt), never stranded at running' }, async () => {
+// `regular` too (simulator rule J1, 2026-12-30): there each league waits for its own daily-bar request, so a
+// supplier that hangs got the run stopped by the platform, its status stranded and its retry never scheduled.
+for (const schedule of ['extended', 'regular'] as const) Deno.test({ ...OPTS, name: `3 (${schedule}): a SLOW run stops starting leagues at the time budget and ENDS with a written status (retrying, then failed on the last attempt), never stranded at running` }, async () => {
   const db = await freshDb();
   try {
     await seedBudgetLeagues(db);
+    await db.query(`update trading_schedule_in_force set schedule = $1`, [schedule]);
     // Both leagues cheap (their liquid stock only): only the clock can bind.
     await db.query(`delete from drafts where symbol like 'TH%'`);
     // Every supplier request takes "100 s" on the run clock: after the first league's read the run
@@ -998,9 +1001,12 @@ Deno.test({ ...OPTS, name: '3: a SLOW run stops starting leagues at the time bud
     for (const [fn, attempt, status] of [['snapshot-week-start', 1, 'retrying'], ['snapshot-week-end', 3, 'failed']] as const) {
       await db.query(`delete from cron_job_status`);
       const r = await withClock(clock, () => fire(db, fn, { attempt }));
-      const budget = r.body.edgeReadBudget as Row;
-      assertEquals([budget.timeBound, budget.leaguesNotStarted], [true, 1], `${fn}: one league read, the other not started`);
-      assert((r.body.results as Row[]).some((x) => x.skipped === 'run_time_budget'), JSON.stringify(r.body.results));
+      if (schedule === 'extended') {
+        const budget = r.body.edgeReadBudget as Row;
+        assertEquals([budget.timeBound, budget.leaguesNotStarted], [true, 1], `${fn}: one league read, the other not started`);
+      }
+      assertEquals((r.body.results as Row[]).filter((x) => x.skipped === 'run_time_budget').length, 1, JSON.stringify(r.body.results));
+      assertEquals(r.rpcs.length, attempt < 3 ? 1 : 0, `${fn}: the retry is scheduled, while there is one left`);
       const row = (await db.query<Row>(`select status, error_message from cron_job_status where job_name = $1`, [fn])).rows;
       assertEquals(row.length, 1);
       assertEquals(row[0].status, status, `${fn}: an ending status was written`);

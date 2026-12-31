@@ -19,7 +19,6 @@ import {
   decideUserScorerUnderSchedule,
   decideMatchupScoring,
   fallbackRefusedBySchedule,
-  latestPriceFallbackAllowed,
   ledgerPositionState,
   userWeekEndPricesComplete,
   BATCH_SKIP_REASON,
@@ -900,9 +899,19 @@ Deno.serve(async (req) => {
 
       // Fetch current prices
       let prices = new Map<string, number>();
-      // Only under `regular` (Guard 3c): these prices feed ONLY the fallback scorer,
-      // which no other schedule may reach, so off `regular` no latest price is read.
-      if (ALPACA_KEY && ALPACA_SECRET && symbols.size > 0 && latestPriceFallbackAllowed(scheduleInForce)) {
+      // These prices feed ONLY the fallback scorer, so they are read only when a manager here
+      // reaches it (week 1, no snapshot, and `regular` only: Guard 3c). Every other league is scored
+      // from stored prices and waits for no supplier: one that hangs costs 10 s a league, and a run
+      // of many leagues was stopped by the platform before its ending status (2026-12-30).
+      const needsLatestPrice = [...userIds].some((userId) =>
+        decideUserScorerUnderSchedule({
+          hasSnapshot: (userSnapshots.get(userId)?.length ?? 0) > 0,
+          hasWeekEndPrices: userWeekEndPricesComplete(userSnapshots.get(userId) || []),
+          weekNumber,
+          ledger: ledgerStates.get(userId),
+        }, scheduleInForce) === 'fallback'
+      );
+      if (ALPACA_KEY && ALPACA_SECRET && symbols.size > 0 && needsLatestPrice) {
         // A trade or sane midpoint from this week onward, else step 5: the most
         // recent real close from this week's sessions (never one from before it).
         // All in ../_shared/week-price.ts scoringPriceRequest (pure, tested).
