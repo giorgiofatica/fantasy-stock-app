@@ -85,7 +85,7 @@ export interface Violation {
   user?: string;
   /** Sim time of the thing (ms), for the failure page. */
   at?: number;
-  /** The known failure of the 23-hour day it is an instance of (known_failures.ts). */
+  /** The known failure it is an instance of (known_failures.ts). */
   known?: string;
   /** The steps just before it (filled by the runner). */
   before?: string[];

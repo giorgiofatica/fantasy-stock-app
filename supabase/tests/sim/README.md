@@ -32,10 +32,10 @@ for J2 to J4; the list of breaks is at the top of `scenario_faults.ts`. `switch`
 and `switch-caught` (not nightly) change the hours in force over a weekend with a season running, from today's hours to the 23-hour day,
 or back with `--hours extended` (`switch` and `switch-playoffs`); what happens on that weekend is at the top of `scenario_switch.ts`. `night` (not nightly; only with `--hours extended`) is
 two weeks of evenings on which the prices fail or the claims job stops; the list is at the top of `scenario_night.ts`. `evening` (the same) is three weeks of one league at the minutes that day shuts and
-opens: 7:59:58, 8:30, 8:59:30 and 9:00:03 PM; its list is at the top of `scenario_evening.ts`. `hanging` is one week, on today's hours, in which the supplier takes a
+opens: 7:59:58, 8:30, 8:59:30 and 9:00:03 PM; its list is at the top of `scenario_evening.ts`. `hanging` is one week in which the supplier takes a
 request and never answers: over a draft's first two turns, Monday's open, two managers' trades and Friday's close with all its retries; the list is at the top of
 `scenario_hanging_week.ts`. A run the server would stop is stopped after `SERVER_CUT_MS` (`hanging.ts`), an assumption nobody has measured. `hanging-opens` is the same week
-with prices gone from Monday's open until Tuesday's last retry, and two weeks more: some leagues have no opening prices, and their first games wait. It fails W3:
+with prices gone from Monday's open until Tuesday's last retry, and two weeks more: some leagues have no opening prices, and their first games wait. It fails W3, a known failure:
 those games are scored a week late. Neither is in the nightly run. `outage` breaks the prices from the opening of the
 hours in force: 9:30 AM today, 9:00 PM the evening before on the 23-hour day. Every scenario checks the draft rules D1 to D9 on every league it has, the
 trading rules O2 to O6 and O8, the claim rules C1 to C8 on whatever claims it makes, and the scoring and

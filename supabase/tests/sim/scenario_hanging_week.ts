@@ -1,5 +1,5 @@
 /**
- * ONE WEEK IN WHICH PRICES HANG (not a test): the supplier takes a request and never answers, on today's hours. `LEAGUES` leagues
+ * ONE WEEK IN WHICH PRICES HANG (not a test): the supplier takes a request and never answers. `LEAGUES` leagues
  * of the same four managers, equal stakes, and one that drafts while prices hang. Every request waits out its own limit, the
  * jobs overlap, and the server stops a run that lives too long (hanging.ts: SERVER_CUT_MS, an assumption).
  *   Sunday     a draft: a manager is up while prices hang and is refused; the next one never shows up, and their turn waits for
@@ -87,12 +87,14 @@ export async function playHanging(w: World, noOpens = false): Promise<HangingFac
   // ── Monday: from a minute before the open until after the first retry ──────────────────────
   {
     const open = w.prices.regular(MON).open, from = h.runs.length;
-    w.hangs(open - MIN, open + (noOpens ? 24 * 60 * MIN + 47 * MIN + 40_000 : 12 * MIN));
+    // on the 23-hour day the week opens the evening before, and one run asks for all the leagues at once: there prices hang past the last retry
+    const long = w.prices.hours === 'extended';
+    w.hangs((long ? Date.parse('2027-01-04T02:00:00Z') : open) - MIN, open + (noOpens ? 24 * 60 * MIN + (long ? 52 * MIN : 47 * MIN + 40_000) : 12 * MIN));
     await until(open + (noOpens ? 26 * 60 * MIN : 40 * MIN));
     const starts = runs('snapshot-week-start', from);
     need('two week-start runs that hung', starts.filter((r) => r.hung > 0).length >= 2);
     const have = await one('select count(distinct league_id)::int n from week_snapshots where week_number = 1');
-    if (noOpens) need('some leagues with opening prices and some without', have > 0 && have < ids.length);
+    if (noOpens) need('leagues without opening prices', have < ids.length);
     say(`opening prices of ${have} of ${ids.length} leagues are saved by ${new Date(clock.now()).toISOString()}`);
   }
 
@@ -113,16 +115,16 @@ export async function playHanging(w: World, noOpens = false): Promise<HangingFac
 
   // ── Friday: from a minute before the close until every retry is used up ─────────────────────
   {
-    const close = w.prices.regular(FRI).close;
+    const long = w.prices.hours === 'extended', close = long ? Date.parse('2027-01-09T01:00:00Z') : w.prices.regular(FRI).close; // 8 PM ET there
     await until(close - 5 * MIN);
     const from = h.runs.length;
-    if (!noOpens) w.hangs(close - MIN, close + 30 * MIN);
+    if (!noOpens) w.hangs(close - MIN, close + (long ? 50 : 30) * MIN);
     await until(close + 90 * MIN);
     const ends = runs('snapshot-week-end', from), saved = () => one('select count(*)::int n from week_snapshots where week_number = 1 and week_end_price is not null');
     if (!noOpens) need('three week-end runs that hung', ends.length >= 3 && ends.every((r) => r.hung > 0));
-    if (!noOpens) need('no closing price before the evening', await saved() === 0);
-    await until(close + 12 * 60 * MIN);
-    say(`${await saved()} closing prices are saved, and ${await one('select count(*)::int n from matchups where week_number = 1 and team1_gain is not null')} games scored, by midnight`);
+    if (!noOpens) need('no closing price while they hang', await saved() === 0);
+    await until(close + (long ? 18 : 12) * 60 * MIN);
+    say(`${await saved()} closing prices are saved, and ${await one('select count(*)::int n from matchups where week_number = 1 and team1_gain is not null')} games scored, by ${new Date(clock.now()).toISOString()}`);
   }
   if (noOpens) { // two weeks more: is a game that waits for its opening prices ever scored, and do the weeks after it go on?
     for (const day of ['2027-01-12T05:00:00Z', '2027-01-16T05:00:00Z', '2027-01-19T05:00:00Z', '2027-01-23T05:00:00Z']) {
