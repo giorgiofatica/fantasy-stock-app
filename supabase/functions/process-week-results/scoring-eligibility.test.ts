@@ -60,10 +60,8 @@ Deno.test('batch: snapshots present always proceeds (any age, any week)', () => 
   );
 });
 
-Deno.test('batch: week 1, no snapshots, fresh -> proceed (week-1 fallback is allowed)', () => {
-  // The only case a snapshot-less batch is allowed through: week 1, within the
-  // freshness window. Draft entry ~= week-1 start price, so the fallback is a
-  // valid proxy here.
+Deno.test('batch: week 1, no snapshots, fresh -> proceed (its managers are then refused one by one)', () => {
+  // The only case a snapshot-less batch is allowed through: week 1, within the freshness window.
   assertEquals(
     decideBatchScoring({ hasSnapshots: false, weekAgeHours: 10, weekNumber: 1, fallbackMaxAgeHours: MAX_AGE }),
     { action: 'proceed' },
@@ -242,17 +240,17 @@ Deno.test('user: close_incomplete applies at week 1 too (week_end has already pa
   // Every batch reaching process-week-results has week_end < now (the
   // top-level query), so a snapshotted-but-unclosed week 1 is exactly the
   // same "snapshot-week-end hasn't finished yet" situation as any other week
-  // — not a legitimate week-1 fallback case.
+  // — refused like any other.
   assertEquals(
     decideUserScorer({ hasSnapshot: true, hasWeekEndPrices: false, weekNumber: 1 }),
     'close_incomplete' as ScorerKind,
   );
 });
 
-Deno.test('user: no snapshot at week 1 -> fallback (valid week-1 proxy)', () => {
+Deno.test('user: no snapshot at week 1 -> unscoreable, like any other week (no draft price stands in for the opening price)', () => {
   assertEquals(
     decideUserScorer({ hasSnapshot: false, hasWeekEndPrices: false, weekNumber: 1 }),
-    'fallback' as ScorerKind,
+    'unscoreable' as ScorerKind,
   );
 });
 
@@ -405,9 +403,9 @@ function simulateWeek(
   matchups: SimMatchup[],
   weekNumber: number,
   hasWeekEndPrices: boolean,
-  // Widened to accept decideUserScorerPreFix's historical 'legacy' return too
+  // Widened to accept decideUserScorerPreFix's historical 'legacy' and 'fallback' too
   // (see its doc) — simulateWeek only ever checks for 'unscoreable'.
-  scorer: (i: { hasSnapshot: boolean; hasWeekEndPrices: boolean; weekNumber: number }) => ScorerKind | 'legacy',
+  scorer: (i: { hasSnapshot: boolean; hasWeekEndPrices: boolean; weekNumber: number }) => ScorerKind | 'legacy' | 'fallback',
 ): { scored: SimMatchup[]; refused: SimMatchup[] } {
   // This regression is specifically about the no-snapshot-past-week-1 case, so
   // every entry carries that one reason — decideMatchupScoring's Map shape is
@@ -500,7 +498,7 @@ Deno.test('DISCRIMINATOR: pre-fix logic would have fabricated carol\'s score (ma
   // BOTH matchups get scored — the exact bug the per-user gate closes.
   assertEquals(
     decideUserScorerPreFix({ hasSnapshot: false, hasWeekEndPrices: true, weekNumber: 3 }),
-    'fallback' as ScorerKind,
+    'fallback',
     'pre-fix logic fabricates a score for the snapshot-less user',
   );
   const buggy = simulateWeek(users, matchups, 3, true, decideUserScorerPreFix);
@@ -514,10 +512,8 @@ Deno.test('DISCRIMINATOR: pre-fix logic would have fabricated carol\'s score (ma
   );
 });
 
-Deno.test('REGRESSION: same partial-snapshot mix at WEEK 1 scores everything (no over-refusal)', () => {
-  // Guard 3 must not over-fire: at week 1 the snapshot-less user is a valid
-  // 'fallback', not 'unscoreable', so BOTH matchups score. This proves the gate is
-  // scoped to week>1 and doesn't regress legitimate week-1 fallback scoring.
+Deno.test('REGRESSION: the same partial-snapshot mix at WEEK 1 is refused too: the game waits', () => {
+  // Until 2026-12-30 week 1 was let through, and scored from the draft price.
   const users: SimUser[] = [
     { id: 'alice', hasSnapshot: true },
     { id: 'carol', hasSnapshot: false },
@@ -525,8 +521,7 @@ Deno.test('REGRESSION: same partial-snapshot mix at WEEK 1 scores everything (no
   const m1: SimMatchup = { team1: 'alice', team2: 'carol' };
 
   const { scored, refused } = simulateWeek(users, [m1], /* weekNumber */ 1, false, decideUserScorer);
-  assertEquals(refused, [], 'week-1 snapshot-less user is a valid fallback, not unscoreable');
-  assertEquals(scored, [m1]);
+  assertEquals([scored, refused], [[], [m1]]);
 });
 
 // ===========================================================================
@@ -771,7 +766,7 @@ Deno.test('user: ledger flat at both boundaries -> cash_only, at week 1 AND past
   }
 });
 
-Deno.test('user: ledger held at EITHER boundary -> NOT cash_only (unscoreable past week 1)', () => {
+Deno.test('user: ledger held at EITHER boundary -> NOT cash_only (unscoreable, in week 1 too)', () => {
   const heldStartOnly: LedgerState = { heldAtWeekStart: true, heldAtWeekEnd: false, hasLedgerHistory: true };
   const heldEndOnly: LedgerState = { heldAtWeekStart: false, heldAtWeekEnd: true, hasLedgerHistory: true };
   for (const ledger of [HELD_ALL, heldStartOnly, heldEndOnly]) {
@@ -779,10 +774,9 @@ Deno.test('user: ledger held at EITHER boundary -> NOT cash_only (unscoreable pa
       decideUserScorer({ hasSnapshot: false, hasWeekEndPrices: true, weekNumber: 4, ledger }),
       'unscoreable' as ScorerKind,
     );
-    // Week 1 keeps its existing fallback for a genuinely-held snapshot-less user.
     assertEquals(
       decideUserScorer({ hasSnapshot: false, hasWeekEndPrices: false, weekNumber: 1, ledger }),
-      'fallback' as ScorerKind,
+      'unscoreable' as ScorerKind,
     );
   }
 });

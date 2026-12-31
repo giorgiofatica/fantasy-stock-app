@@ -16,9 +16,8 @@ import {
 import { isValidPlayoffTeams, playoffShape } from '../_shared/playoff-bracket.ts';
 import {
   decideBatchScoring,
-  decideUserScorerUnderSchedule,
+  decideUserScorer,
   decideMatchupScoring,
-  fallbackRefusedBySchedule,
   ledgerPositionState,
   userWeekEndPricesComplete,
   BATCH_SKIP_REASON,
@@ -29,21 +28,18 @@ import {
 import { startCoverage, startGateRefuses } from './start-coverage.ts';
 import { readLeagueTrades, readWeekSnapshots } from './trades-read.ts';
 import {
-  calculatePortfolio,
   calculateUserScore,
   scoreCashOnlyUser,
   type WeekSnapshot,
   type MidWeekTrade,
   type UserScore,
 } from './user-score.ts';
-import { SKIP_SYMBOL } from '../_shared/draft-validation.ts';
-import { noPendingMessage, scheduleMissingSuffix, scheduleReadSuffix, scoredMessage, standingsSuffix, unsavedSuffix } from './job-status.ts';
+import { noPendingMessage, scheduleMissingSuffix, scoredMessage, standingsSuffix, unsavedSuffix } from './job-status.ts';
 import { writeJobStatus, type JobStatusRwClient } from '../_shared/job-status-io.ts';
 import { runJob, type JobRun } from '../_shared/run-job.ts';
 import { completeLeagueSeason, healUncompletedSeasons } from './season-completion.ts';
 import { healStandings, syncLeagueStandings, type StandingsState } from './standings-sync.ts';
 import { advanceAfterBatch, healMissedWeekAdvances, isMatchupScored } from './week-advance.ts';
-import { describeWeekPrices, fetchWeekPrices, scoringPriceRequest } from '../_shared/week-price.ts';
 import {
   buildPlayoffBracket,
   decidePlayoffSeeds,
@@ -73,15 +69,9 @@ import { decideWeekClosed } from './week-closed.ts';
 function env(k: string) { return Deno.env.get(k) ?? ''; }
 
 
-// Max age of an ENDED week that may still be scored WITHOUT week_snapshots,
-// using current prices. Beyond this we refuse rather than fabricate results.
-// ~3 days covers a normal week_end -> cron run plus a retry.
+// An ended week with NO week_snapshots row at all is refused whole, and named stale, once it is
+// older than this (decideBatchScoring). Younger, its managers are refused one by one.
 const FALLBACK_MAX_AGE_HOURS = 72;
-
-// Once a run is this old it asks for no more latest prices, so a supplier that hangs (up to about 30 s a
-// league) cannot keep it going until the platform stops it at 150 s, before its ending status. The
-// managers left without a price are refused and stay pending; leagues with stored prices are scored.
-const LATEST_PRICE_READ_BY_MS = 90_000;
 
 // Simple response helper
 const json = (b: unknown, s = 200) =>
@@ -115,11 +105,11 @@ function isAuthorized(req: Request): boolean {
   return constantTimeEqual(providedKey, expectedKey);
 }
 
-// fetchPrices (latest quote, `quote.ap || quote.bp`: the ASK first) was REPLACED
-// by ../_shared/week-price.ts (2026-11-17). These prices feed ONLY the
-// snapshot-less fallback scorer (calculatePortfolio), which wants the price now:
-// so no bar, the last trade, else a sane two-sided midpoint, both from the week
-// onward, else the week's most recent real close (step 5), else no price.
+// NO PRICE IS READ HERE. A week is scored from its stored opening and closing prices and its trades,
+// nothing else. calculatePortfolio (week 1 without rows: the gain counted from the DRAFT price to a
+// latest price) was REMOVED on 2026-12-30: it could name another winner than the week's own prices,
+// and a scored game is never scored again (PRODUCT_RULES, Trading, "Scoring always takes in the whole
+// of the market's hours", 2026-12-02). Such a game waits until its opening prices are saved.
 
 // calculateWeeklyGainLegacy (scored a snapshotted-but-unclosed user from LIVE
 // prices, ignoring every mid-week trade) was REMOVED here — it wrote an
@@ -434,8 +424,6 @@ Deno.serve(async (req) => {
 
   const SUPABASE_URL = env('SUPABASE_URL');
   const SECRET_KEY = env('SB_SECRET_KEY_INTERNAL');
-  const ALPACA_KEY = env('ALPACA_API_KEY');
-  const ALPACA_SECRET = env('ALPACA_API_SECRET');
 
   if (!SUPABASE_URL || !SECRET_KEY) {
     return json({ error: 'Missing Supabase configuration' }, 500);
@@ -627,15 +615,9 @@ Deno.serve(async (req) => {
     if (tradingCalendar.error) {
       console.error('Trading calendar read failed; only weeks certainly over can be scored this run:', tradingCalendar.error);
     }
-    // The schedule in force, read in the same statement as the windows. It gates the
-    // snapshot-less latest-price fallback (Guard 3c, ./scoring-eligibility.ts
-    // decideUserScorerUnderSchedule): `regular` only. A failed read is null, which is
-    // not `regular`, so the fallback fails closed to a refusal.
+    // The schedule in force, read in the same statement as the windows. Null when it could not be
+    // read or none is in force: the run then ends 'failed' (scheduleReadFailed below).
     const scheduleInForce: string | null = tradingCalendar.error ? null : tradingCalendar.schedule;
-    // Snapshot-less managers refused ONLY because the schedule could not be read
-    // (scheduleInForce null). Non-zero ends the run 'failed' with a non-2xx answer
-    // naming the schedule read (see the end of the run).
-    let fallbacksRefusedScheduleUnread = 0;
     let weeksNotClosed = 0; // the cut says the close has not come
     let weeksCloseUnknown = 0; // the close could not be read (and the week is not certainly over)
 
@@ -681,7 +663,6 @@ Deno.serve(async (req) => {
 
       // Build snapshots map by user
       const userSnapshots = new Map<string, WeekSnapshot[]>();
-      const snapshotSymbols = new Set<string>();
       // LOGGING ONLY — "does ANY row in this league-week batch have a close
       // price yet". NEVER feed this into a scoring decision: a genuine
       // partial write from snapshot-week-end's non-atomic per-row update loop
@@ -703,11 +684,10 @@ Deno.serve(async (req) => {
             enteredMidWeek: s.entered_mid_week === true,
             weekEndPrice: s.week_end_price != null ? Number(s.week_end_price) : null,
           });
-          snapshotSymbols.add(s.symbol);
         }
         console.log(`Found ${snapshotData.length} week snapshots for week ${weekNumber}, batchHasAnyWeekEndPrice: ${batchHasAnyWeekEndPrice}`);
       } else {
-        console.log(`No week snapshots found for week ${weekNumber}, using fallback calculation`);
+        console.log(`No week snapshots found for week ${weekNumber}, nobody is scored from stored prices`);
       }
 
       // weekStart/weekEnd (from the batch, ultimately matchups.week_start/
@@ -763,14 +743,11 @@ Deno.serve(async (req) => {
         .select('user_id, symbol, entry_price, quantity')
         .eq('league_id', leagueId);
 
-      // Fetch trades for this league (needed for fallback if no snapshots).
-      // Bound to week_end so fallback holdings reflect state AS OF week_end, not
-      // NOW. Without this, a user who held positions DURING the week but SOLD them
-      // after week_end shows empty holdings -> hasPositions=false -> auto-loss,
-      // flipping a legitimate win to a loss. (This only fixes WHICH trades count
-      // toward holdings; calculatePortfolio is still cumulative-from-entry at
-      // current prices — not a weekly delta.) weekEnd is normally truthy inside the
-      // loop; guard anyway so a null bound never corrupts the query.
+      // Fetch trades for this league (the ledger proof and the start gate read them).
+      // Bound to week_end so holdings reflect state AS OF week_end, not NOW. Without
+      // this, a user who held positions DURING the week but SOLD them after week_end
+      // shows empty holdings. weekEnd is normally truthy inside the loop; guard anyway
+      // so a null bound never corrupts the query.
       // PAGED (./trades-read.ts): a league's ledger passes PostgREST's 1000-row cap in a
       // long season, and one unpaged read returned an arbitrary subset. The ledger proof
       // and the per-stock start gate both read this. A short or failed read is an error
@@ -791,7 +768,7 @@ Deno.serve(async (req) => {
         );
       }
       const allParticipantsCashOnly = userIds.size > 0 && [...userIds].every((userId) =>
-        decideUserScorerUnderSchedule({
+        decideUserScorer({
           hasSnapshot: (userSnapshots.get(userId)?.length ?? 0) > 0,
           // Per-user, like the main loop below (userWeekEndPricesComplete's
           // doc) — though for THIS check it can never change the outcome: a
@@ -801,7 +778,7 @@ Deno.serve(async (req) => {
           hasWeekEndPrices: userWeekEndPricesComplete(userSnapshots.get(userId) || []),
           weekNumber,
           ledger: ledgerStates.get(userId),
-        }, scheduleInForce) === 'cash_only'
+        }) === 'cash_only'
       );
       // supabase-js resolves `{ data, error }` rather than throwing. A failed query's
       // null data would read, via the `|| []` above, as "no rows" — no snapshots,
@@ -815,19 +792,15 @@ Deno.serve(async (req) => {
       // trade query and the stale-week guard below.
 
       // ---- GUARDS 1 & 2: never fabricate results from the snapshot-less path ---
-      // The snapshot-less fallback (calculatePortfolio) values holdings at TODAY's
-      // market and returns CUMULATIVE gain from draft entry — not this week's
-      // delta. Scoring off it fabricates results, and because a scored matchup is
-      // never selected again, a re-run cannot undo it. Two batch-level
-      // refusals (decision extracted + unit-tested in ./scoring-eligibility.ts —
-      // see scoring-eligibility.test.ts):
+      // A week without stored prices cannot be scored: any other price gives a gain
+      // that is not this week's, and because a scored matchup is never selected again,
+      // a re-run cannot undo it. Two batch-level refusals (decision extracted +
+      // unit-tested in ./scoring-eligibility.ts — see scoring-eligibility.test.ts):
       //   'stale_no_snapshots'     — snapshot-less week ended > FALLBACK_MAX_AGE_HOURS
       //                              ago (e.g. an Alpaca outage silently skipped
-      //                              snapshots days back); every such week would
-      //                              score the same cumulative number.
-      //   'no_snapshots_week_gt_1' — snapshot-less week past week 1; even inside the
-      //                              freshness window, cumulative-from-entry is
-      //                              all-time P/L, not a weekly delta.
+      //                              snapshots days back).
+      //   'no_snapshots_week_gt_1' — snapshot-less week past week 1. A younger week 1
+      //                              goes on, and its managers are refused one by one.
       // Either way: skip the whole batch, leave team1_gain NULL so the week stays
       // visible as pending work and becomes scoreable once snapshots are backfilled.
       const hasSnapshots = (snapshotData?.length ?? 0) > 0;
@@ -864,7 +837,7 @@ Deno.serve(async (req) => {
           console.error(
             `SKIP league ${leagueId} week ${weekNumber}: no week_snapshots and week ` +
             `ended ${weekAgeHours.toFixed(1)}h ago (> ${FALLBACK_MAX_AGE_HOURS}h) — ` +
-            `refusing to back-score with current prices.`
+            `nothing to score it from until its prices are saved.`
           );
           skipped.push({
             league_id: leagueId,
@@ -876,8 +849,7 @@ Deno.serve(async (req) => {
         } else {
           console.error(
             `SKIP league ${leagueId} week ${weekNumber}: no week_snapshots and ` +
-            `week_number > 1 — refusing cumulative-from-entry fallback (it is ` +
-            `all-time P/L, not a weekly delta).`
+            `week_number > 1 — nothing to score it from until its prices are saved.`
           );
           skipped.push({
             league_id: leagueId,
@@ -890,53 +862,13 @@ Deno.serve(async (req) => {
       }
       // -------------------------------------------------------------------------
 
-      // Get all symbols (from snapshots or drafts/trades)
-      const symbols = new Set<string>(snapshotSymbols);
-      if (snapshotSymbols.size === 0) {
-        for (const d of drafts || []) {
-          // A SKIP row is a forfeited pick, not a ticker to quote.
-          if (d.symbol && d.symbol.toUpperCase() !== SKIP_SYMBOL) symbols.add(d.symbol.toUpperCase());
-        }
-        for (const t of trades || []) {
-          if (t.symbol) symbols.add(t.symbol.toUpperCase());
-        }
-      }
-
-      // Fetch current prices
-      let prices = new Map<string, number>();
-      // These prices feed ONLY the fallback scorer, so they are read only when a manager here
-      // reaches it (week 1, no snapshot, and `regular` only: Guard 3c). Every other league is scored
-      // from stored prices and waits for no supplier: one that hangs costs 10 s a league, and a run
-      // of many leagues was stopped by the platform before its ending status (2026-12-30).
-      const needsLatestPrice = [...userIds].some((userId) =>
-        decideUserScorerUnderSchedule({
-          hasSnapshot: (userSnapshots.get(userId)?.length ?? 0) > 0,
-          hasWeekEndPrices: userWeekEndPricesComplete(userSnapshots.get(userId) || []),
-          weekNumber,
-          ledger: ledgerStates.get(userId),
-        }, scheduleInForce) === 'fallback'
-      );
-      const priceReadTooLate = needsLatestPrice && Date.now() - now.getTime() >= LATEST_PRICE_READ_BY_MS;
-      if (priceReadTooLate) {
-        console.error(`League ${leagueId} week ${weekNumber}: no latest price asked for, the run is past ${LATEST_PRICE_READ_BY_MS / 1000}s; left for the next run`);
-      }
-      if (ALPACA_KEY && ALPACA_SECRET && symbols.size > 0 && needsLatestPrice && !priceReadTooLate) {
-        // A trade or sane midpoint from this week onward, else step 5: the most
-        // recent real close from this week's sessions (never one from before it).
-        // All in ../_shared/week-price.ts scoringPriceRequest (pure, tested).
-        const priced = await fetchWeekPrices(scoringPriceRequest(symbols, weekStart, new Date()), ALPACA_KEY, ALPACA_SECRET);
-        prices = priced.prices;
-        console.log(`League ${leagueId} week ${weekNumber} current prices: ${describeWeekPrices(priced)}`);
-      }
-
       // ---- GUARD 3a: per-user gate — the residual of the cumulative-vs-delta bug
       // The batch guards above key off hasSnapshots, which is true if ANYONE in
-      // this league-week has a snapshot. But the scorer is chosen per-user here, so
-      // in a PARTIALLY-snapshotted week>1 (some users snapshotted, one not — e.g.
-      // Alpaca returned no price for that user's only symbol) a snapshot-less user
-      // would still reach the cumulative-from-entry fallback (all-time P/L, not a
-      // weekly delta). decideUserScorer marks such a user 'unscoreable'; the matchup
-      // loop below refuses any matchup they're in rather than fabricating a score.
+      // this league-week has a snapshot. But the scorer is chosen per-user here:
+      // in a PARTIALLY-snapshotted week (some users snapshotted, one not — e.g.
+      // Alpaca returned no price for that user's only symbol) decideUserScorer marks
+      // the snapshot-less user 'unscoreable'; the matchup loop below refuses any
+      // matchup they're in rather than fabricating a score.
       // A snapshotted-but-unclosed user (S7) is the other unscoreable kind,
       // 'close_incomplete' — see ./scoring-eligibility.ts.
       // unscoreableUsers maps userId -> WHY (the specific MatchupRefusalReason),
@@ -944,12 +876,6 @@ Deno.serve(async (req) => {
       // "never snapshotted" apart from "close never completed".
       const userScores = new Map<string, UserScore>();
       const unscoreableUsers = new Map<string, MatchupRefusalReason>();
-      // Users refused by Guard 3c (a fallback the schedule forbids, or a schedule that
-      // could not be read), so their matchup's skipped[] entry can say which schedule
-      // refused it: the reason code stays UNSCOREABLE_PARTICIPANT_NO_SNAPSHOT.
-      const scheduleRefusedUsers = new Set<string>();
-      // Fallback managers refused for an unpriced holding -> the stocks, for skipped[].
-      const unpricedByUser = new Map<string, string[]>();
       for (const userId of userIds) {
         const snapshots = userSnapshots.get(userId) || [];
         const midWeekTrades = userMidWeekTrades.get(userId) || [];
@@ -981,14 +907,12 @@ Deno.serve(async (req) => {
         // per-row update loop silently drop one user's unpriced position
         // instead of refusing it (found in review of this very fix).
         const hasWeekEndPrices = userWeekEndPricesComplete(snapshots);
-        // Guard 3c: under any schedule but `regular` the 'fallback' kind (a latest
-        // price) is never returned; such a user is 'unscoreable' and refused below.
-        const scorerKind = decideUserScorerUnderSchedule({
+        const scorerKind = decideUserScorer({
           hasSnapshot: snapshots.length > 0,
           hasWeekEndPrices,
           weekNumber,
           ledger,
-        }, scheduleInForce);
+        });
 
         if (scorerKind === 'full') {
           // Use new scoring system with week_start_price, week_end_price, and mid-week trades
@@ -1013,8 +937,7 @@ Deno.serve(async (req) => {
         } else if (scorerKind === 'cash_only') {
           // No snapshot, and the ledger proves nothing was held at week_start OR at
           // week_end — so no snapshot row was ever expected, and every in-week lot
-          // is a closed round trip priced from trades alone. Not a fallback: no
-          // current prices, no cumulative-from-entry.
+          // is a closed round trip priced from trades alone.
           const score = scoreCashOnlyUser(userId, midWeekTrades, ledger!.hasLedgerHistory);
           userScores.set(userId, score);
           console.log(
@@ -1022,48 +945,16 @@ Deno.serve(async (req) => {
             `no week_snapshot expected). Dollar gain: $${score.dollarGain.toFixed(2)}, ` +
             `Percent: ${score.percentGain.toFixed(2)}%, hasPositions: ${score.hasPositions}`
           );
-        } else if (scorerKind === 'unscoreable') {
-          // Snapshot-less user AFTER week 1, or at any week off `regular` (Guard 3c):
-          // refuse rather than write a fabricated score. Recorded here, enforced at
-          // the matchup level below.
+        } else {
+          // scorerKind === 'unscoreable': no snapshot, and the ledger shows holdings. In
+          // ANY week, the first one too: refuse rather than write a fabricated score.
+          // Recorded here, enforced at the matchup level below.
           unscoreableUsers.set(userId, MATCHUP_REFUSAL_REASON.UNSCOREABLE_PARTICIPANT_NO_SNAPSHOT);
-          if (fallbackRefusedBySchedule({
-            hasSnapshot: snapshots.length > 0, hasWeekEndPrices, weekNumber, ledger,
-          }, scheduleInForce)) {
-            scheduleRefusedUsers.add(userId);
-            if (scheduleInForce === null) fallbacksRefusedScheduleUnread++;
-          }
           console.error(
             `UNSCOREABLE user ${userId} in league ${leagueId} week ${weekNumber}: ` +
-            `no week_snapshot, ledger shows holdings at week_start or week_end, and ` +
-            (weekNumber > 1
-              ? `week_number > 1 — refusing cumulative-from-entry ` +
-                `fallback (all-time P/L, not a weekly delta).`
-              : `the schedule in force is ${JSON.stringify(scheduleInForce)}, not 'regular' — ` +
-                `refusing the latest-price fallback (a week is never scored with a missing edge).`) +
-            ` Matchup will be left pending.`
+            `no week_snapshot, and the ledger shows holdings at week_start or week_end. ` +
+            `Matchup left pending; it is scored once the week-start and week-end runs have written the rows.`
           );
-        } else {
-          // scorerKind === 'fallback' — week 1 only, and `regular` only (Guard 3c):
-          // draft entry ~= week-1 start price, so cumulative-from-entry is an
-          // acceptable proxy.
-          const portfolio = calculatePortfolio(userId, drafts || [], trades || [], prices);
-          // Every stock held must have a price; one without is refused, never scored at cost.
-          if (portfolio.unpriced.length > 0) {
-            unscoreableUsers.set(userId, MATCHUP_REFUSAL_REASON.UNSCOREABLE_PARTICIPANT_NO_CURRENT_PRICE);
-            unpricedByUser.set(userId, portfolio.unpriced);
-            console.error(
-              `UNSCOREABLE (no price) user ${userId} in league ${leagueId} week ${weekNumber}: ` +
-              `no week_snapshot, and no latest price for [${portfolio.unpriced.join(', ')}] — refusing to ` +
-              `score an unpriced holding at its cost. Matchup left pending; the next run with prices scores it.`
-            );
-            continue;
-          }
-          userScores.set(userId, {
-            dollarGain: portfolio.gain,
-            percentGain: portfolio.totalCost > 0 ? (portfolio.gain / portfolio.totalCost) * 100 : 0,
-            hasPositions: portfolio.holdings.length > 0
-          });
         }
       }
       // -------------------------------------------------------------------------
@@ -1091,21 +982,11 @@ Deno.serve(async (req) => {
             `${matchupDecision.reason} — leaving team1_gain NULL (pending). The UNSCOREABLE ` +
             `line above for the participant says why and what heals it.`
           );
-          // Guard 3c's refusal says which schedule refused it, so the body tells it apart
-          // from a genuine missing snapshot: `schedule` when the schedule was read (not
-          // `regular`), `schedule_read: 'failed'` when it could not be read.
-          const byScheduleGuard = matchupDecision.reason === MATCHUP_REFUSAL_REASON.UNSCOREABLE_PARTICIPANT_NO_SNAPSHOT &&
-            (scheduleRefusedUsers.has(matchup.team1_user_id as string) ||
-              (matchup.team2_user_id != null && scheduleRefusedUsers.has(matchup.team2_user_id as string)));
-          const unpricedSymbols = [...new Set([matchup.team1_user_id, matchup.team2_user_id]
-            .flatMap((id) => unpricedByUser.get(id as string) ?? []))].sort();
           skipped.push({
             league_id: leagueId,
             week_number: matchup.week_number,
             matchup_id: matchup.id,
             reason: matchupDecision.reason,
-            ...(unpricedSymbols.length > 0 ? { unpriced_symbols: unpricedSymbols } : {}),
-            ...(byScheduleGuard ? (scheduleInForce === null ? { schedule_read: 'failed' } : { schedule: scheduleInForce }) : {}),
           });
           continue; // no matchup write, so nothing for the standings
         }
@@ -1326,13 +1207,10 @@ Deno.serve(async (req) => {
     const waiver = waiverResetNote(await resetDueWaiverOrders(supabase));
     // The schedule is unreadable when the calendar read failed OR the read named no schedule in force
     // (scheduleInForce null either way). Every path below fails the run, answers 503 and carries
-    // schedule_read: 'failed' then, whether or not a snapshot-less manager was refused (review of #762).
+    // schedule_read: 'failed' then (review of #762).
     const scheduleReadFailed = scheduleInForce === null;
-    const scheduleNote = scheduleReadSuffix(fallbacksRefusedScheduleUnread, tradingCalendar.error != null) +
-      scheduleMissingSuffix(scheduleReadFailed, tradingCalendar.error != null, fallbacksRefusedScheduleUnread);
-    const scheduleBody = scheduleReadFailed
-      ? { schedule_read: 'failed', fallback_refused_schedule_unread: fallbacksRefusedScheduleUnread }
-      : {};
+    const scheduleNote = scheduleMissingSuffix(scheduleReadFailed, tradingCalendar.error != null);
+    const scheduleBody = scheduleReadFailed ? { schedule_read: 'failed' } : {};
     // What every exit below says it did. work is the matchups scored, the season steps finished by the heals
     // above and the waiver orders reset: each can be the one thing an earlier run of the day failed to do.
     const refused = skipped.length - transitionsRefused - weeksNotClosed - weeksCloseUnknown - standingsBehind - resultsUnsaved;
@@ -1359,39 +1237,13 @@ Deno.serve(async (req) => {
       };
     }
 
-    // Snapshot-less managers refused because the schedule could not be read (Guard 3c).
-    // That refusal is a failed READ, not the rule working, so the run must not look
-    // like a normal week with refusals (CLAUDE.md "Success signals" #4, #6): it ends
-    // 'failed', answers 503, and its message names the schedule read. Nothing else in
-    // the run changes: every other matchup was scored or refused exactly as without
-    // this check. The next run with a working read scores the refused matchups.
-    if (fallbacksRefusedScheduleUnread > 0) {
-      console.error(`process-week-results${scheduleNote}`);
-      return {
-        outcome: {
-          status: 'failed', attempt: 1,
-          message: said,
-          work,
-        },
-        response: json({
-          message: 'Processing complete',
-          processed: processedCount,
-          results,
-          skipped,
-          skipped_count: skipped.length,
-          ...(tradingCalendar.error ? { trading_calendar: 'failed' } : {}),
-          ...scheduleBody,
-        }, 503),
-      };
-    }
-
     // A trading calendar that could not be read, or a week whose close could not be read
     // (left pending), is not "nothing due": the run is 'failed' (the scored count kept in
     // the message) and the next firing retries. Even when every pending week was scored
     // because it was certainly over, a failed calendar read still fails the run, so the
     // calendar problem is visible rather than hidden behind a clean success (review of #681).
     // A failed calendar read is also a failed SCHEDULE read (the schedule in force comes from the same
-    // rpc), so it answers 503 even when no snapshot-less manager was refused (Copilot, #762).
+    // rpc), so it answers 503 (Copilot, #762).
     if (weeksCloseUnknown > 0 || scheduleReadFailed) {
       return {
         outcome: {

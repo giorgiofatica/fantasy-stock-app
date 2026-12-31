@@ -6,26 +6,26 @@
  * hermetic pattern as ./grouping.ts. See scoring-eligibility.test.ts for the
  * regression coverage.
  *
- * THE DEFECT THESE ENCODE AGAINST: the snapshot-less fallback (calculatePortfolio
- * in index.ts) values holdings at TODAY's price and returns CUMULATIVE gain from
- * draft entry — a player's all-time P/L, NOT this week's delta (week_start_price
- * -> week_end_price). Scoring a week off that number fabricates results, and
- * because a scored matchup is never selected again, a re-run cannot undo it.
+ * THE DEFECT THESE ENCODE AGAINST: a manager with no week_snapshots row used to be
+ * scored from their draft prices to a latest price: CUMULATIVE gain from entry, NOT
+ * this week's delta (week_start_price -> week_end_price). Scoring a week off that
+ * number fabricates results, and because a scored matchup is never selected again, a
+ * re-run cannot undo it. That scorer is gone (first past week 1, then off `regular`,
+ * and on 2026-12-30 everywhere): without the week's own prices a game WAITS.
  * Several guards refuse rather than fabricate; every one of them is DECIDED here:
  *
  *   1. Stale batch    (decideBatchScoring): a snapshot-less week that ended
  *                      > fallbackMaxAgeHours ago is skipped whole
  *                      (reason 'stale_no_snapshots').
  *   2. Week>1 batch   (decideBatchScoring): a snapshot-less week past week 1 is
- *                      skipped whole (reason 'no_snapshots_week_gt_1') — even
- *                      INSIDE the freshness window, cumulative != weekly delta
- *                      once any prior week exists.
+ *                      skipped whole (reason 'no_snapshots_week_gt_1'). A younger
+ *                      week 1 goes on to guard 3, which refuses its managers.
  *   3. Per-user gate  (decideUserScorer + decideMatchupScoring): the batch guards
  *                      key off hasSnapshots, which is true if ANYONE in the
- *                      league-week has a snapshot. In a PARTIALLY-snapshotted
- *                      week>1 a snapshot-less user would still reach the fallback,
- *                      so they are marked 'unscoreable' and any matchup they are in
- *                      is refused (reason 'unscoreable_participant_no_snapshot').
+ *                      league-week has a snapshot. A snapshot-less user who held
+ *                      anything is 'unscoreable' in ANY week, on any schedule, and any
+ *                      matchup they are in is refused, recoverably (reason
+ *                      'unscoreable_participant_no_snapshot').
  *
  *   4. Unclosed user  (decideUserScorer -> 'close_incomplete'): a user WITH a
  *                      week_snapshots row but no week_end_price yet (every batch
@@ -44,13 +44,6 @@
  *                      this branch they were 'unscoreable' past week 1 (a matchup
  *                      refused forever, with nothing to backfill) or an accidental
  *                      week-1 auto-loss. See "THE ALL-CASH RULE" below.
- *
- *   6. Off `regular`  (decideUserScorerUnderSchedule, Guard 3c): the week-1
- *                      fallback prices from a one-exchange LATEST price, which no
- *                      schedule but `regular` may score from (price spec section
- *                      7). Under any other schedule, or an unreadable one, a
- *                      'fallback' user is 'unscoreable' instead and the matchup is
- *                      refused, recoverably. Under `regular` nothing changes.
  *
  * THE ALL-CASH RULE (CLAUDE.md's partial-state / existence-only family):
  *   "No snapshot row" alone proves nothing — it is exactly what a failed snapshot
@@ -102,7 +95,7 @@ import {
 export const BATCH_SKIP_REASON = {
   /** No snapshots AND the week ended longer ago than fallbackMaxAgeHours. */
   STALE_NO_SNAPSHOTS: 'stale_no_snapshots',
-  /** No snapshots AND week_number > 1 (cumulative-from-entry != weekly delta). */
+  /** No snapshots AND week_number > 1. */
   NO_SNAPSHOTS_WEEK_GT_1: 'no_snapshots_week_gt_1',
   /**
    * A query feeding the scoring decision (snapshots, drafts, ledger trades,
@@ -120,8 +113,9 @@ export type BatchSkipReason =
 /** Reason a single matchup is refused (team1_gain left NULL, no standings write). */
 export const MATCHUP_REFUSAL_REASON = {
   /**
-   * A participant is snapshot-less past week 1 (or, off `regular`, at any week:
-   * Guard 3c, decideUserScorerUnderSchedule), so the matchup can't be scored.
+   * A participant who held something has no week_snapshots row, in any week, so the matchup
+   * can't be scored. Heals once snapshot-week-start and snapshot-week-end have written the
+   * week's rows (both read the week's own session prices, also for a week that is over).
    */
   UNSCOREABLE_PARTICIPANT_NO_SNAPSHOT: 'unscoreable_participant_no_snapshot',
   /**
@@ -148,17 +142,6 @@ export const MATCHUP_REFUSAL_REASON = {
    * close follows, and the next process-week-results run scores the matchup.
    */
   UNSCOREABLE_PARTICIPANT_NO_START_PRICE: 'unscoreable_participant_no_start_price',
-  /**
-   * A participant on the week-1 fallback (no week_snapshots row, `regular` only) holds a
-   * stock with no usable latest price: the request failed, was skipped (no keys), was never
-   * made (someone else in the league-week has rows, so only snapshot symbols are asked
-   * for), or answered nothing. Scoring it would value the stock at its cost, a made-up
-   * $0.00 (./user-score.ts calculatePortfolio `unpriced`). Heals two ways: a later run
-   * inside the 72-hour limit that gets the prices scores the fallback; past it, once
-   * snapshot-week-start and snapshot-week-end have written the week's rows (both read the
-   * week's own session prices, also for a week that is over), the next run scores those.
-   */
-  UNSCOREABLE_PARTICIPANT_NO_CURRENT_PRICE: 'unscoreable_participant_no_current_price',
 } as const;
 export type MatchupRefusalReason =
   (typeof MATCHUP_REFUSAL_REASON)[keyof typeof MATCHUP_REFUSAL_REASON];
@@ -175,8 +158,7 @@ export type BatchDecision =
  *                          MATCHUP_REFUSAL_REASON.UNSCOREABLE_PARTICIPANT_NO_CLOSE_PRICE)
  *  - 'cash_only'        -> scoreCashOnlyUser (no snapshot; ledger proves flat at BOTH
  *                          week boundaries — any week number)
- *  - 'fallback'         -> calculatePortfolio (cumulative-from-entry — ONLY valid at week 1)
- *  - 'unscoreable'      -> refuse; do NOT write a score (snapshot-less past week 1)
+ *  - 'unscoreable'      -> refuse; do NOT write a score (snapshot-less, and held something)
  *
  * 'cash_only' is a distinct kind rather than folded into 'full' because (i) 'full'
  * is gated on the batch-level hasWeekEndPrices flag, which a cash user does not
@@ -196,7 +178,7 @@ export type BatchDecision =
  * is recoverable: the matchup stays pending and the heal crons (22:00Z Friday,
  * Saturday) pick it up once snapshot-week-end actually closes the week.
  */
-export type ScorerKind = 'full' | 'close_incomplete' | 'cash_only' | 'fallback' | 'unscoreable';
+export type ScorerKind = 'full' | 'close_incomplete' | 'cash_only' | 'unscoreable';
 
 export type MatchupDecision =
   | { action: 'proceed' }
@@ -323,6 +305,7 @@ export interface UserScorerInputs {
    * flag shared across every user in the batch.
    */
   hasWeekEndPrices: boolean;
+  /** For the caller's log. It never decides: week 1 waits for its prices like any other week. */
   weekNumber: number;
   /**
    * This user's ledger state (ledgerPositionState). ABSENT = unknown = NOT provably
@@ -341,97 +324,15 @@ export interface UserScorerInputs {
  *                          from live prices — see MATCHUP_REFUSAL_REASON's doc)
  *   no snapshot, ledger flat at BOTH week boundaries
  *                        -> 'cash_only'     (ANY week — see THE ALL-CASH RULE)
- *   no snapshot, week>1  -> 'unscoreable'  (the per-user residual of the defect:
- *                          cumulative-from-entry is all-time P/L, not a weekly
- *                          delta, once a prior week exists)
- *   no snapshot, week 1  -> 'fallback'     (draft entry ~= week-1 start price, so
- *                          cumulative-from-entry is an acceptable week-1 proxy)
- *
- * Note the snapshot branches win REGARDLESS of week number — a snapshotted user
- * is always scored from their snapshot (or refused as 'close_incomplete' if it
- * isn't closed yet); the week>1 refusal only ever applies to a snapshot-less
- * user.
+ *   no snapshot          -> 'unscoreable'  (ANY week, any schedule: the week's own
+ *                          opening price is missing, and no other price stands in
+ *                          for it; the matchup waits and is scored once it is saved)
  */
 export function decideUserScorer(i: UserScorerInputs): ScorerKind {
   if (i.hasSnapshot && i.hasWeekEndPrices) return 'full';
   if (i.hasSnapshot) return 'close_incomplete';
-  // Before the week check, so it applies at week 1 too: there the fallback would
-  // see empty holdings and return hasPositions:false — an accidental auto-loss.
   if (isProvablyCash(i.ledger)) return 'cash_only';
-  if (i.weekNumber > 1) return 'unscoreable';
-  return 'fallback';
-}
-
-// ---------------------------------------------------------------------------
-// GUARD 3c — the latest-price fallback is `regular`-only
-// ---------------------------------------------------------------------------
-
-/**
- * The one schedule under which the snapshot-less fallback ('fallback',
- * calculatePortfolio over a one-exchange LATEST price) may run.
- *
- * WHY (price spec docs/plans/2026-12-05-prices-in-the-added-hours-spec.md section
- * 7, "Also before price_ready"; PRODUCT_RULES, Trading, 2026-12-03 pick A): off
- * `regular` the week's edges are real trades on every exchange read after the
- * close, never a latest price from one exchange. The fallback reads exactly that
- * forbidden price (index.ts: scoringPriceRequest -> fetchWeekPrices, feed=iex,
- * `latest`), so off `regular` it is made UNREACHABLE rather than moved to the edge
- * rule: a week is never scored with a missing edge; it waits and heals. A
- * snapshot-less participant is refused per participant (decideMatchupScoring),
- * recoverably: nothing is written, team1_gain stays NULL, and the next run scores
- * them from their snapshot once it exists.
- *
- * Kept equal to snapshot-week-start/-end's daily-bar rule (`regular` alone reads
- * the session's daily bar; any other schedule, or none, reads the edges from
- * trades), but deliberately NOT imported from it: that rule lives in a file this
- * module must not depend on (scoring decides from stored snapshots, never from a
- * price feed).
- */
-export const LATEST_PRICE_FALLBACK_SCHEDULE = 'regular';
-
-/**
- * True only when the schedule in force is `regular`. A schedule that could not be
- * read (null / undefined: a failed calendar read) is NOT `regular`: the fallback
- * fails closed to a refusal, never open to a latest price. PURE.
- */
-export function latestPriceFallbackAllowed(scheduleInForce: string | null | undefined): boolean {
-  return scheduleInForce === LATEST_PRICE_FALLBACK_SCHEDULE;
-}
-
-/**
- * decideUserScorer, with Guard 3c applied: the ONLY entry point index.ts uses.
- *
- *   - Under `regular` it returns exactly what decideUserScorer returns, for every
- *     input (the parity test in scoring-eligibility.test.ts walks the whole input
- *     space).
- *   - Under any other schedule, or none, 'fallback' becomes 'unscoreable': the
- *     matchup is refused (reason UNSCOREABLE_PARTICIPANT_NO_SNAPSHOT) before the
- *     latest-price scorer can run. Every other kind passes through unchanged, so
- *     no completeness gate is weakened: 'full', 'close_incomplete', 'cash_only'
- *     and 'unscoreable' mean what they meant.
- */
-export function decideUserScorerUnderSchedule(
-  i: UserScorerInputs,
-  scheduleInForce: string | null | undefined,
-): ScorerKind {
-  const kind = decideUserScorer(i);
-  if (kind === 'fallback' && !latestPriceFallbackAllowed(scheduleInForce)) return 'unscoreable';
-  return kind;
-}
-
-/**
- * True exactly when Guard 3c is what refused this user: decideUserScorer would
- * have run the latest-price fallback, and the schedule does not allow it. The
- * handler counts these when the schedule could not be READ (null), because then
- * the refusal is a failed read, not the rule working: the run must end 'failed'
- * and say so (price spec section 7; CLAUDE.md "Success signals" #4, #6), and the
- * next run with a working read scores the matchup. PURE.
- */
-export function fallbackRefusedBySchedule(
-  i: UserScorerInputs,
-  scheduleInForce: string | null | undefined,
-): boolean {
-  return decideUserScorer(i) === 'fallback' && !latestPriceFallbackAllowed(scheduleInForce);
+  return 'unscoreable';
 }
 
 // ---------------------------------------------------------------------------
