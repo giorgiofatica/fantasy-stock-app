@@ -20,6 +20,7 @@
  */
 import { clock } from './boot.ts';
 import { SYMBOLS, type World } from './world.ts';
+import { etDate, instant } from './price_world.ts';
 import { playDraft } from './scenario_one_league.ts';
 import { makeAct, type Reply, type Surprise } from './scenario_season.ts';
 import { SIM_PASSWORD } from './harness.ts';
@@ -153,10 +154,11 @@ export async function playAccess(w: World, doors: Doors): Promise<AccessFacts> {
   }
   must((await rows<{ s: string }>(`select season_status s from leagues where id = $1`, [A.id]))[0].s === 'completed', 'the season did not finish');
   say(`the season is over after ${facts.weeks.length} weeks`);
-  // what there is to ask for now: the report of the run that decided ann's claim, and a crest ann holds
-  const ran = (await rows<{ d: string }>(`select run_date::text d from claims where league_id = $1 and user_id::text = $2 and run_date is not null order by 1 limit 1`, [A.id, ann.id]))[0]?.d;
+  // what there is to ask for now: the Claims report of the New York date ann's claim filled on, and a crest ann holds
+  const won = (await rows<{ at: unknown }>(`select at from sim_audit_claims where league_id = $1 and kind = 'claim' and now->>'user_id' = $2 and now->>'status' = 'won' order by id limit 1`, [A.id, ann.id]))[0]?.at;
+  const ran = won ? etDate(instant(won)) : undefined;
   const crest = (await rows<{ c: string }>(`select crest_id c from crest_holdings where user_id::text = $1 order by 1 limit 1`, [ann.id]))[0]?.c;
-  must(!!ran && !!crest, `${ann.name} has no claim that was run (${ran}) or no crest (${crest})`);
+  must(!!ran && !!crest, `${ann.name} has no claim that was won (${ran}) or no crest (${crest})`);
   await at('The season is over', { args: { get_claims_report: { p_run_date: ran }, mark_crests_revealed: { p_crest_ids: [crest] }, set_worn_crest: { p_crest_id: crest } } });
 
   // ── 6. the next season ──────────────────────────────────────────────────────────────────────
