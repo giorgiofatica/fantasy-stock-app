@@ -306,7 +306,9 @@ export function alpaca(url: URL): Response {
 
 export interface Gateway {
   /** Answer a data.alpaca.markets request (defaults to the small stub above). */
-  alpaca?: (url: URL) => Response | Promise<Response>;
+  alpaca?: (url: URL, signal?: AbortSignal | null) => Response | Promise<Response>;
+  /** Around every request (hanging.ts: a run the server stopped is not answered any more). */
+  around?: (work: () => Promise<Response>) => Promise<Response>;
   /** Called once per request through the gateway (the simulator advances its clock 1 ms here). */
   onRequest?: () => void;
   /** Does an injected fault break this database request? It is then answered 503 and never reaches the database. */
@@ -346,7 +348,7 @@ export function identify(headers: Headers): { role: 'service_role' | 'authentica
 
 export function install(rest: Rest, gw: Gateway = {}): () => void {
   const original = globalThis.fetch;
-  globalThis.fetch = (async (input: Request | URL | string, init?: RequestInit) => {
+  const answer = async (input: Request | URL | string, init?: RequestInit): Promise<Response> => {
     gw.onRequest?.();
     const since = gw.mark?.();
     const req = input instanceof Request ? input : null;
@@ -361,7 +363,7 @@ export function install(rest: Rest, gw: Gateway = {}): () => void {
       return res;
     };
     if (url.hostname === 'data.alpaca.markets') {
-      const res = await (gw.alpaca ?? alpaca)(url);
+      const res = await (gw.alpaca ?? alpaca)(url, init?.signal);
       if (res.status === 404 && (await res.clone().text()).includes('no such endpoint')) rest.gaps.push(`${method} ${url.pathname}: the price world does not serve it`);
       return done(res);
     }
@@ -401,7 +403,8 @@ export function install(rest: Rest, gw: Gateway = {}): () => void {
     if (url.hostname === 'exp.host') return done(new Response(JSON.stringify({ data: [{ status: 'ok', id: 'sim-ticket' }] }), { status: 200, headers: JSON_H }));
     rest.gaps.push(`${method} ${url.origin}${url.pathname}: nothing answers this address`);
     throw new Error(`unexpected fetch ${url}`);
-  }) as typeof fetch;
+  };
+  globalThis.fetch = ((input: Request | URL | string, init?: RequestInit) => gw.around ? gw.around(() => answer(input, init)) : answer(input, init)) as typeof fetch;
   return () => { globalThis.fetch = original; };
 }
 

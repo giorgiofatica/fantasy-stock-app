@@ -5,6 +5,7 @@
  *
  * Import order matters: `./boot.ts` first (installs the sim clock before any handler loads).
  */
+import { Hanging } from './hanging.ts';
 import { clock, seedRandom } from './boot.ts';
 import { PGlite } from 'npm:@electric-sql/pglite@0.2';
 import { createClient, type SupabaseClient } from 'jsr:@supabase/supabase-js@2';
@@ -145,6 +146,9 @@ export class World {
   /** Callbacks run just before the hours change with a season running. */
   beforeHours: Array<() => Promise<void>> = [];
   scheduler!: Scheduler;
+  /** Price requests that hang (hanging.ts), once a scenario has asked for them: runs of jobs can overlap from then on. */
+  hanging: Hanging | null = null;
+  letHang(cutMs?: number): Hanging { return this.hanging = new Hanging(() => this.rest.idle(), cutMs); }
   private restore: (() => void) | null = null;
   /** Direct SQL as the table owner, queued behind every gateway request (one connection, one role at a time). */
   sqlOwner = {
@@ -173,7 +177,11 @@ export class World {
     await w.db.query(`select setseed($1)`, [((opts.seed % 1000) + 1) / 1001]);
     w.rest = new Rest(w.db);
     w.restore = install(w.rest, {
-      alpaca: w.prices.alpaca,
+      alpaca: (url, signal) => {
+        const hung = w.hanging?.request(url, signal);
+        return hung ? w.hanging!.asleep(hung) : w.prices.alpaca(url);
+      },
+      around: (work) => w.hanging ? w.hanging.around(work) : work(),
       tag: opts.sharedHandlers ? 'shared' : `w${++WORLDS}`,
       mark: () => w.faultHits,
       breaks: (method, url, headers, body) => {
@@ -232,16 +240,23 @@ export class World {
         // two runs of the claims job can share a minute: what each wrote, and what each asked for, tells them apart
         const last = async () => Number((await w.sqlOwner.query<{ n: string }>(`select coalesce(max(id), 0)::text n from sim_audit_claims`)).rows[0].n);
         const from = fn === 'claims-run' ? await last() : null;
-        w.prices.during({ no, fn });
-        const res = await fetch(url.replace(/^https:\/\/[^/]+/, SUPABASE_URL), {
+        const post = () => fetch(url.replace(/^https:\/\/[^/]+/, SUPABASE_URL), {
           method: 'POST', headers: { 'content-type': 'application/json', ...headers }, body: JSON.stringify(body ?? {}),
         });
+        if (w.hanging) {
+          const { done } = await w.hanging.start(no, fn, post);
+          return { status: 0, body: null, later: done.then((r) => r ? { status: r.status } : { cut: true }) };
+        }
+        w.prices.during({ no, fn });
+        const res = await post();
         let b: unknown = null; try { b = await res.json(); } catch { /* none */ }
         await w.rest.idle(); // work a handler left running after it answered finishes before the next step
         w.prices.during(null);
         return { status: res.status, body: b, faulted: w.faultHits > hits, wrote: from === null ? undefined : [from, await last()],
           distrusted: (b as { edgeReadBudget?: { distrustedBatches?: number } } | null)?.edgeReadBudget?.distrustedBatches };
       },
+      wakesAt: () => w.hanging?.next() ?? Infinity,
+      wake: () => w.hanging!.wake(),
       onRun: (r) => w.log.job(r),
       after: async (r) => { await w.savePrices(); for (const f of w.afterJob) await f(r); },
     });
