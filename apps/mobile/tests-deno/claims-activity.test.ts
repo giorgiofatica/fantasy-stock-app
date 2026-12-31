@@ -71,15 +71,26 @@ Deno.test('the day picker lists ONLY the days the server names; the shown day is
   assertEquals(otherReportDays([], null), []);
 });
 
-Deno.test('the report: cards in the order served with the served place, and no Sold line for a claim paid from cash', () => {
-  const r = (served: number, position: number | null, user: string, sym: string, sell: string | null) => ({ served, position, user_id: user, symbol: sym, price: 10, sell_symbol: sell, sell_price: sell ? 9 : null });
-  const cards = reportCards(parseReport([r(1, 1, 'p', 'AMD', 'QCOM'), r(2, 3, 'me', 'AMGN', null), r(3, 11, 'l', 'ABNB', 'TGT'), r(4, 12, 'p', 'LOW', null)])!);
-  assertEquals(cards.map((c) => [c.userId, c.place]), [['p', '1st'], ['me', '3rd'], ['l', '11th']]);
-  assertEquals(cards[1].fills, [{ buy: { symbol: 'AMGN', price: 10 }, sell: null }]);
-  assertEquals(cards[0].fills.map((f) => f.buy.symbol), ['AMD', 'LOW'], 'one card per manager');
-  assertEquals(reportCards(parseReport([r(1, 21, 'a', 'X', null)])!)[0].place, '21st');
-  assertEquals(reportCards(parseReport([r(1, null, 'a', 'X', null)])!)[0].place, null, 'no place is guessed');
+Deno.test('the report: one card per filled claim, numbered by its place in the list, and no Sold line for a claim paid from cash', () => {
+  const r = (position: number | null, user: string, sym: string, sell: string | null) => ({ position, user_id: user, symbol: sym, price: 10, sell_symbol: sell, sell_price: sell ? 9 : null });
+  // Two managers served as 1st in the waiver order, one manager twice with another in between, and a row with no position.
+  const cards = reportCards(parseReport([r(1, 'p', 'AMD', 'QCOM'), r(1, 'me', 'AMGN', null), r(11, 'p', 'LOW', 'TGT'), r(null, 'l', 'ABNB', null)])!);
+  assertEquals(cards.map((c) => [c.place, c.userId, c.fill.buy.symbol, c.fill.sell?.symbol ?? null]), [
+    ['1st', 'p', 'AMD', 'QCOM'],
+    ['2nd', 'me', 'AMGN', null],
+    ['3rd', 'p', 'LOW', 'TGT'],
+    ['4th', 'l', 'ABNB', null],
+  ], 'the number is the place in the list, whatever position says');
+  assertEquals(cards[1].fill, { buy: { symbol: 'AMGN', price: 10 }, sell: null });
+  const many = reportCards(parseReport(Array.from({ length: 22 }, (_, i) => r(1, 'p', `S${i}`, null)))!);
+  assertEquals([many.length, new Set(many.map((c) => c.place)).size, many[10].place, many[20].place], [22, 22, '11th', '21st'], 'no number repeats');
+  assertEquals(reportCards([]), []);
   assertEquals(parseReport([{ user_id: 'a' }]), null);
+});
+
+Deno.test('the report screen keys its cards by place: one manager can have two', () => {
+  const src = SOURCES['components/game/ClaimsReportScreen.tsx'];
+  assert(src.includes('<TradeCard key={c.place}') && !src.includes('key={c.userId}'));
 });
 
 Deno.test('the day picker is the in-place list (Giorgio, 2026-12-01, the redrawn A): no sheet, a light dim, the date as the first row, only the server\'s days', () => {
