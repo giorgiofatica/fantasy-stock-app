@@ -2,96 +2,36 @@
   "_comment": "GENERATED — do not hand-edit. Run node scripts/gen-architecture.mjs.",
   "schemaVersion": 1,
   "generated": {
-    "commit": "341ec24277eb6015848bdf36c4399b040c8fe302",
-    "commitShort": "341ec242",
+    "commit": "edc418c3c1348b4b2122609022f010557c98534c",
+    "commitShort": "edc418c3",
     "commitMeaning": "The source state this map describes. The map is committed on top of it, so this is the PARENT of the commit containing this file.",
-    "branch": "feat/week-start-midweek-repair",
+    "branch": "docs/record-1231",
     "dirty": true,
     "dirtyPaths": [
       {
         "code": "M",
-        "path": "docs/architecture/annotations.json"
-      },
-      {
-        "code": "M",
-        "path": "scripts/gen-architecture.mjs"
-      },
-      {
-        "code": "M",
-        "path": "supabase/functions/process-week-results/index.ts"
-      },
-      {
-        "code": "M",
-        "path": "supabase/functions/process-week-results/job-status.test.ts"
-      },
-      {
-        "code": "M",
-        "path": "supabase/functions/process-week-results/job-status.ts"
-      },
-      {
-        "code": "D",
-        "path": "supabase/functions/process-week-results/scoring-eligibility-schedule.test.ts"
-      },
-      {
-        "code": "M",
-        "path": "supabase/functions/process-week-results/scoring-eligibility.test.ts"
-      },
-      {
-        "code": "M",
-        "path": "supabase/functions/process-week-results/scoring-eligibility.ts"
-      },
-      {
-        "code": "M",
-        "path": "supabase/functions/process-week-results/start-coverage.ts"
-      },
-      {
-        "code": "M",
-        "path": "supabase/functions/process-week-results/user-score.test.ts"
-      },
-      {
-        "code": "M",
-        "path": "supabase/functions/process-week-results/user-score.ts"
-      },
-      {
-        "code": "M",
-        "path": "supabase/functions/process-week-results/week-closed.ts"
-      },
-      {
-        "code": "M",
-        "path": "supabase/functions/snapshot-week-end/index.ts"
-      },
-      {
-        "code": "M",
-        "path": "supabase/functions/snapshot-week-start/index.ts"
-      },
-      {
-        "code": "M",
-        "path": "supabase/functions/snapshot-week-start/plan.test.ts"
-      },
-      {
-        "code": "M",
-        "path": "supabase/functions/snapshot-week-start/plan.ts"
+        "path": "docs/architecture/db-snapshot.json"
       }
     ],
-    "timestamp": "2026-12-31T03:48:00Z",
-    "sourceHash": "sha256:0b4e6251cfaba65da453a96663df649613898249cf86c211c42a2606b4ab1ce8",
+    "timestamp": "2026-12-31T18:34:21Z",
+    "sourceHash": "sha256:32529988a84685f7906f1f60088066d0a600e8ca23b80130ec80f364e0ab0672",
     "command": "node scripts/gen-architecture.mjs",
     "generatorVersion": 1
   },
   "dbSnapshot": {
     "present": true,
-    "capturedAt": "2026-12-30T03:21:40Z",
-    "ageHours": 24.4,
-    "ageDays": 1,
+    "capturedAt": "2026-12-31T18:33:53Z",
+    "ageHours": 0,
+    "ageDays": 0,
     "staleAfterDays": 14,
     "stale": false,
-    "hash": "sha256:bb5bcc8f683a8323ccd656a94234605b4c36f8ce72c07e40aafb874727dd961c",
+    "hash": "sha256:fd441a6b46f05da2a6639a28f8c4b8cb76449ad2d8f62d7fde83ed7330702570",
     "database": "postgres",
     "postgresVersion": "17.4",
     "counts": {
       "functions": 208,
       "tables": 57,
-      "cronJobs": 25
+      "cronJobs": 26
     }
   },
   "indexCoverage": {
@@ -903,6 +843,34 @@
       "source": {
         "path": "supabase/migrations/20261231000000_price_cron_window_timing.sql",
         "line": 209
+      }
+    },
+    {
+      "layer": "trigger",
+      "facts": {
+        "schedule": "5 15 * * 3,4,5",
+        "active": true,
+        "username": "postgres",
+        "target": "snapshot-week-start",
+        "sendsApikey": true
+      },
+      "db": null,
+      "declared": {
+        "schedule": "5 15 * * 3,4,5",
+        "definedIn": [
+          "supabase/migrations/20270105000000_week_start_midweek_repair.sql:78"
+        ]
+      },
+      "drift": [],
+      "annotation": null,
+      "verified": true,
+      "id": "cron.snapshot-week-start-heal",
+      "label": "snapshot-week-start-heal",
+      "sublabel": "5 15 * * 3,4,5",
+      "kind": "cron-job",
+      "source": {
+        "path": "supabase/migrations/20270105000000_week_start_midweek_repair.sql",
+        "line": 78
       }
     },
     {
@@ -19608,6 +19576,18 @@
     {
       "annotation": null,
       "verified": true,
+      "id": "e.cron.snapshot-week-start-heal->fn.snapshot-week-start",
+      "from": "cron.snapshot-week-start-heal",
+      "to": "fn.snapshot-week-start",
+      "protocol": "pg-net-http",
+      "payload": "net.http_post · apikey from vault cron_apikey",
+      "callSites": [
+        "supabase/migrations/20270105000000_week_start_midweek_repair.sql:78"
+      ]
+    },
+    {
+      "annotation": null,
+      "verified": true,
       "id": "e.cron.snapshot-week-start-window->fn.snapshot-week-start",
       "from": "cron.snapshot-week-start-window",
       "to": "fn.snapshot-week-start",
@@ -37368,8 +37348,8 @@
   ],
   "orphanAnnotations": [],
   "stats": {
-    "nodes": 472,
-    "edges": 1098,
+    "nodes": 473,
+    "edges": 1099,
     "flows": 7,
     "drift": 51,
     "driftHigh": 0,
@@ -38156,7 +38136,7 @@
       "ticker-quotes=false",
       "validate-and-record-pick=false"
     ],
-    "dbSnapshot": "sha256:bb5bcc8f683a8323ccd656a94234605b4c36f8ce72c07e40aafb874727dd961c",
+    "dbSnapshot": "sha256:fd441a6b46f05da2a6639a28f8c4b8cb76449ad2d8f62d7fde83ed7330702570",
     "indexClaims": [
       "apps/mobile/lib/pushTokenStore.ts:63 on_conflict push_tokens (user_id)",
       "apps/mobile/lib/pushTokenStore.ts:66 on_conflict push_tokens (user_id)",
