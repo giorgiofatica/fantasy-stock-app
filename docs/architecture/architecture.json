@@ -2,43 +2,27 @@
   "_comment": "GENERATED — do not hand-edit. Run node scripts/gen-architecture.mjs.",
   "schemaVersion": 1,
   "generated": {
-    "commit": "39702a2ea8df978e2c490713121fc18a895e411b",
-    "commitShort": "39702a2e",
+    "commit": "768d04684d2dbc1135f06e6210e38d79c63a80c8",
+    "commitShort": "768d0468",
     "commitMeaning": "The source state this map describes. The map is committed on top of it, so this is the PARENT of the commit containing this file.",
-    "branch": "orch/sim-claims-report",
+    "branch": "feat/week-start-midweek-repair",
     "dirty": true,
     "dirtyPaths": [
       {
-        "code": "M",
-        "path": "apps/mobile/lib/game/walkthroughs.ts"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/tests-deno/walkthroughs.test.ts"
-      },
-      {
-        "code": "M",
-        "path": "supabase/functions/_shared/price-state-parity.test.ts"
-      },
-      {
-        "code": "M",
-        "path": "supabase/functions/_shared/week-edge-price.test.ts"
-      },
-      {
-        "code": "M",
-        "path": "supabase/functions/_shared/week-edge-price.ts"
+        "code": "??",
+        "path": "supabase/migrations/20270105000000_week_start_midweek_repair.sql"
       }
     ],
-    "timestamp": "2026-12-30T22:04:14Z",
-    "sourceHash": "sha256:20034f13988331a243a435665e284d4b94e894103720debeba25140e91808e70",
+    "timestamp": "2026-12-31T03:11:59Z",
+    "sourceHash": "sha256:c4e5578af8935ceda9d8f5fdfcb9e418b31a73401fd76d8630fa72965cc5be0b",
     "command": "node scripts/gen-architecture.mjs",
     "generatorVersion": 1
   },
   "dbSnapshot": {
     "present": true,
     "capturedAt": "2026-12-30T03:21:40Z",
-    "ageHours": 18.7,
-    "ageDays": 0.8,
+    "ageHours": 23.8,
+    "ageDays": 1,
     "staleAfterDays": 14,
     "stale": false,
     "hash": "sha256:bb5bcc8f683a8323ccd656a94234605b4c36f8ce72c07e40aafb874727dd961c",
@@ -38110,7 +38094,8 @@
       "20270102000000_standard_crest_navy.sql 2c8d9e6bd8e78c63",
       "20270103000000_claims_wait_at_open.sql c820eb44abb023c4",
       "20270103000001_schedule_claims_run_waiting.sql a9699415032e9991",
-      "20270104000000_claims_report_fill_day.sql 9f7bc8614512ca5f"
+      "20270104000000_claims_report_fill_day.sql 9f7bc8614512ca5f",
+      "20270105000000_week_start_midweek_repair.sql 7c55a29c1606be3a"
     ],
     "config": [
       "claims-run=false",
