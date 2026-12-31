@@ -422,8 +422,10 @@ function alpaca(url: URL): Response {
   if (url.pathname === '/v2/stocks/bars') {
     // A NOPX stock has no daily bar at all (no open, no previous close): unpriced under `regular`.
     const symbols = (url.searchParams.get('symbols') ?? '').split(',').filter(Boolean).filter((x) => !/^NOPX/.test(x));
-    const start = url.searchParams.get('start')!;
-    const bars = Object.fromEntries(symbols.map((s) => [s, [{ t: `${start}T05:00:00Z`, o: 100, h: 111, l: 99, c: 110, v: 1000 }]]));
+    const start = url.searchParams.get('start')!, end = url.searchParams.get('end')!;
+    // NTOLD: a quiet stock. It traded two Fridays before the week (closed 40) and on the week's Thursday (closed 44), no other day.
+    const quiet = [[d(-10), 40], [d(3), 44]].filter(([on]) => on >= start && on <= end).map(([on, c]) => ({ t: `${on}T05:00:00Z`, o: c, h: c, l: c, c, v: 5 }));
+    const bars = Object.fromEntries(symbols.map((s) => [s, s === 'NTOLD' ? quiet : [{ t: `${start}T05:00:00Z`, o: 100, h: 111, l: 99, c: 110, v: 1000 }]]));
     return new Response(JSON.stringify({ bars, next_page_token: null }), { status: 200, headers: JSON_H });
   }
   if (url.pathname.endsWith('/trades/latest')) return new Response(JSON.stringify({ trades: {} }), { status: 200, headers: JSON_H });
@@ -925,6 +927,25 @@ Deno.test({ ...OPTS, name: '2a: a league that fails EVERY firing and spends the 
   }
 });
 
+Deno.test({ ...OPTS, name: '2a (regular): both jobs start at the league the firing minute names, on the regular hours too, so the run limit never leaves the same leagues for last' }, async () => {
+  const db = await freshDb();
+  try {
+    await seedBudgetLeagues(db);
+    await db.query(`update trading_schedule_in_force set schedule = 'regular'`);
+    await db.query(`delete from drafts where symbol like 'TH%'`);
+    let minute = Date.parse('2026-12-21T15:05:00Z');
+    while (firingOffset(minute, 3) !== 2) minute += 60_000; // the third league first, then the first two
+    for (const fn of ['snapshot-week-start', 'snapshot-week-end'] as const) {
+      const r = await withClock(() => minute, () => fire(db, fn));
+      const order = (r.body.results as Row[]).map((x) => x.leagueId);
+      assertEquals([order[0], order.at(-1)], [LEAGUE_B, LEAGUE_A], `${fn}: ${JSON.stringify(order)}`);
+    }
+    assertEquals(await coverage(db), { 'Budget A:U2': [1, 1, 1], 'Budget B:U2': [1, 1, 1] });
+  } finally {
+    await db.close();
+  }
+});
+
 Deno.test({ ...OPTS, name: '2a (week END): a league that fails EVERY close and spends the budget cannot starve the league behind it: the firing order rotates' }, async () => {
   const db = await freshDb();
   badFails = 'end';
@@ -984,10 +1005,13 @@ Deno.test({ ...OPTS, name: '2a (re-price): re-price has no gate that skips a rep
   }
 });
 
-Deno.test({ ...OPTS, name: '3: a SLOW run stops starting leagues at the time budget and ENDS with a written status (retrying, then failed on the last attempt), never stranded at running' }, async () => {
+// `regular` too (simulator rule J1, 2026-12-30): there each league waits for its own daily-bar request, so a
+// supplier that hangs got the run stopped by the platform, its status stranded and its retry never scheduled.
+for (const schedule of ['extended', 'regular'] as const) Deno.test({ ...OPTS, name: `3 (${schedule}): a SLOW run stops starting leagues at the time budget and ENDS with a written status (retrying, then failed on the last attempt), never stranded at running` }, async () => {
   const db = await freshDb();
   try {
     await seedBudgetLeagues(db);
+    await db.query(`update trading_schedule_in_force set schedule = $1`, [schedule]);
     // Both leagues cheap (their liquid stock only): only the clock can bind.
     await db.query(`delete from drafts where symbol like 'TH%'`);
     // Every supplier request takes "100 s" on the run clock: after the first league's read the run
@@ -998,9 +1022,12 @@ Deno.test({ ...OPTS, name: '3: a SLOW run stops starting leagues at the time bud
     for (const [fn, attempt, status] of [['snapshot-week-start', 1, 'retrying'], ['snapshot-week-end', 3, 'failed']] as const) {
       await db.query(`delete from cron_job_status`);
       const r = await withClock(clock, () => fire(db, fn, { attempt }));
-      const budget = r.body.edgeReadBudget as Row;
-      assertEquals([budget.timeBound, budget.leaguesNotStarted], [true, 1], `${fn}: one league read, the other not started`);
-      assert((r.body.results as Row[]).some((x) => x.skipped === 'run_time_budget'), JSON.stringify(r.body.results));
+      if (schedule === 'extended') {
+        const budget = r.body.edgeReadBudget as Row;
+        assertEquals([budget.timeBound, budget.leaguesNotStarted], [true, 1], `${fn}: one league read, the other not started`);
+      }
+      assertEquals((r.body.results as Row[]).filter((x) => x.skipped === 'run_time_budget').length, 1, JSON.stringify(r.body.results));
+      assertEquals(r.rpcs.length, attempt < 3 ? 1 : 0, `${fn}: the retry is scheduled, while there is one left`);
       const row = (await db.query<Row>(`select status, error_message from cron_job_status where job_name = $1`, [fn])).rows;
       assertEquals(row.length, 1);
       assertEquals(row[0].status, status, `${fn}: an ending status was written`);
@@ -1476,9 +1503,34 @@ Deno.test({ ...OPTS, name: "regular pin: one manager's stock has no price, so th
   }
 });
 
-Deno.test({ ...OPTS, name: 'regular, week 1 refused for missing prices recovers BY ITSELF past the 72-hour limit: refused, then stale, then week-start and week-end write the rows and the next run scores it once' }, async () => {
+for (const schedule of ['regular', 'extended'] as const) {
+  Deno.test({ ...OPTS, name: `${schedule}: a stock with no trade on the open day or the 5 sessions before takes its last real close once that day is past, and the run names it with the date` }, async () => {
+    const db = await freshDb();
+    noTradeUntilMs = Number.POSITIVE_INFINITY;
+    try {
+      await seed(db, { schedule, holderU1: true, holderU2: true });
+      await seedWaitingExtra(db, U2, ['NTOLD']);
+      const ws = await fire(db, 'snapshot-week-start');
+      assertEquals([ws.status, ws.errors], [200, []], JSON.stringify(ws.body));
+      assertEquals((await prices(db)).map((r) => r[1]), ['AAA', 'BBB', 'NTOLD'], 'every manager of the league has rows');
+      assertEquals((await prices(db)).find((r) => r[1] === 'NTOLD')![2], 40);
+      const row = (await db.query<Row>(`select status, error_message from cron_job_status where job_name = 'snapshot-week-start'`)).rows[0];
+      assertEquals(row.status, 'success');
+      assert(String(row.error_message).includes(`opening price from an older close: NTOLD ${d(-10)}`), String(row.error_message));
+      if (schedule === 'extended') return; // this fake stock has no 1-minute bar in the week, so nothing there closes it
+      // The week then closes and is scored: U1 AAA +100; U2 BBB +100 and 3 NTOLD from 40 to 44.
+      assertEquals((await fire(db, 'snapshot-week-end')).errors, []);
+      const scored = await fire(db, 'process-week-results');
+      const m = (await db.query<Row>(`select team1_gain::float8 as g1, team2_gain::float8 as g2 from matchups where league_id = $1`, [LEAGUE])).rows[0];
+      assertEquals([m.g1, m.g2], [100, 112], JSON.stringify(scored.body));
+    } finally {
+      await db.close();
+    }
+  });
+}
+
+Deno.test({ ...OPTS, name: 'regular, week 1 refused for missing opening prices recovers BY ITSELF past the 72-hour limit: refused, then stale, then week-start and week-end write the rows and the next run scores it once' }, async () => {
   const db = await freshDb();
-  const key = Deno.env.get('ALPACA_API_KEY')!;
   const result = async () => (await db.query<Row>(
     `select team1_gain::float8 as g1, team2_gain::float8 as g2, week_end from matchups where league_id = $1`, [LEAGUE])).rows[0];
   const standings = async () => (await db.query<Row>(
@@ -1488,13 +1540,11 @@ Deno.test({ ...OPTS, name: 'regular, week 1 refused for missing prices recovers 
     // No week-start run ever wrote this week's rows; both managers hold at the open and at the close.
     await seed(db, { schedule: 'regular', holderU1: true, holderU2: true });
     const nominalEnd = (await result()).week_end;
-    // Inside 72 hours, with no price readable: refused, nothing written.
+    // Inside 72 hours: refused, though every price could be read now. Nothing written, no price asked for.
     await db.query(`update matchups set week_end = $2 where league_id = $1`, [LEAGUE, new Date(Date.now() - 3_600_000).toISOString()]);
-    Deno.env.delete('ALPACA_API_KEY');
     const first = await fire(db, 'process-week-results');
-    Deno.env.set('ALPACA_API_KEY', key);
-    assertEquals(reasons(first.body), ['unscoreable_participant_no_current_price'], JSON.stringify(first.body));
-    // Past it, with prices back: the batch guard refuses instead. Still pending.
+    assertEquals([reasons(first.body), alpacaCalls], [['unscoreable_participant_no_snapshot'], []], JSON.stringify(first.body));
+    // Past it the batch guard refuses instead. Still pending.
     await db.query(`update matchups set week_end = $2 where league_id = $1`, [LEAGUE, nominalEnd]);
     assertEquals(reasons((await fire(db, 'process-week-results')).body), ['stale_no_snapshots']);
     assertEquals([(await result()).g1, await standings()], [null, []]);
@@ -1508,7 +1558,6 @@ Deno.test({ ...OPTS, name: 'regular, week 1 refused for missing prices recovers 
     await fire(db, 'process-week-results');
     assertEquals(await standings(), [[U1, 100], [U2, 100]], 'counted once');
   } finally {
-    Deno.env.set('ALPACA_API_KEY', key);
     await db.close();
   }
 });

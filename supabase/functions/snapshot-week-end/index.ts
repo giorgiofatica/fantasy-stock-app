@@ -370,15 +370,16 @@ Deno.serve(async (req) => {
       }
     }
 
-    // Off `regular`: the firing's league order rotates, statelessly, from the firing's minute
-    // (firingRotation), so a league that fails every firing cannot keep the ones behind it out of
-    // the read budget for good. Under `regular` the order is exactly as before.
-    const ordered = usesDailyBar(scheduleInForce) ? targets : firingRotation(targets, edgeRunClock.now());
+    // The firing's league order rotates, statelessly, from the firing's minute (firingRotation), so a
+    // league that fails every firing cannot keep the ones behind it out of the run's budget for good.
+    const ordered = firingRotation(targets, edgeRunClock.now());
     for (const { leagueId, week: currentWeek } of ordered) {
-      // Off `regular`: no new league-week starts once the run's time budget is spent, so the run
-      // always reaches its ending status write (a run killed by the platform's limit leaves
-      // cron_job_status at 'running'). The league is left for the next firing.
-      if (!usesDailyBar(scheduleInForce) && !edgeRunMayStartLeague(edgeBudget)) {
+      // No new league-week starts once the run's time budget is spent, so the run always reaches its
+      // ending status write and its retry (a run killed by the platform's limit leaves cron_job_status
+      // at 'running' and schedules none). The league is left for the next firing. Under every schedule:
+      // on `regular` too each league waits for its own price request, so a supplier that hangs costs
+      // 10 s a league (simulator rule J1, 2026-12-30: 16 leagues at the close, scores 3.5 hours late).
+      if (!edgeRunMayStartLeague(edgeBudget)) {
         anyIncomplete = true;
         edgeBudget.leaguesNotStarted++;
         results.push({ leagueId, week: currentWeek, updated: 0, newSnapshots: 0, incomplete: true, skipped: 'run_time_budget' });
@@ -738,9 +739,9 @@ Deno.serve(async (req) => {
 
     console.log(`Total updates: ${totalUpdates}, Total new snapshots: ${totalNewSnapshots}`);
 
-    // The edge read budget bound: stocks were left unread, so work remains. Never a clean
+    // The run's budget bound: stocks were left unread or leagues not started, so work remains. Never a clean
     // success (the leagues holding them already aborted above; this also says so by name).
-    const budgetNote = usesDailyBar(scheduleInForce) ? null : edgeBudgetNote(edgeBudget);
+    const budgetNote = edgeBudgetNote(edgeBudget);
     if (budgetNote) {
       anyIncomplete = true;
       console.error(`snapshot-week-end: ${budgetNote}`);

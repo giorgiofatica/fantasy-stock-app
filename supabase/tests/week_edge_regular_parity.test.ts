@@ -130,7 +130,9 @@ async function outcome(edge: 'start' | 'end', attempt: number, nowIso: string) {
   };
 }
 
-// Produced on origin/main @ 3c2421d6 by this file (PRINT_GOLDEN=1), then frozen here.
+// Produced on origin/main @ 3c2421d6 by this file (PRINT_GOLDEN=1), then frozen here. One change since, on
+// purpose (2026-12-30): the Tuesday heal's previous-close request reaches further back (startCloseRange; the
+// recorded calendar ends at 11-02). Its prices, sources and dates are the frozen ones.
 const GOLDEN: Record<string, unknown> = JSON.parse(Deno.readTextFileSync(new URL('./week_edge_regular_parity.golden.json', import.meta.url)));
 
 for (const [label, edge, attempt, now] of RUNS) {
@@ -156,10 +158,12 @@ for (const [fn, builder, edgeBuilder] of [
   Deno.test(`source: ${fn}/index.ts prices with ${builder} exactly when usesDailyBar(scheduleInForce), with ${edgeBuilder} only otherwise`, async () => {
     const src = await Deno.readTextFile(new URL(`supabase/functions/${fn}/index.ts`, ROOT));
     const daily = src.indexOf(`await fetchWeekPrices(${builder}({`);
-    const edge = src.indexOf(`await fetchWeekEdgePrices(${edgeBuilder}({`);
+    // The week start spreads its edge request, to replace only the previous-close range (startCloseRange).
+    const edgeCall = fn === 'snapshot-week-start' ? `fetchWeekEdgePrices({\n          ...${edgeBuilder}(` : `fetchWeekEdgePrices(${edgeBuilder}(`;
+    const edge = src.indexOf(`await ${edgeCall}{`);
     assert(daily > 0 && edge > daily, 'one daily-bar call, then one edge call');
     assertEquals(src.split(`${builder}(`).length - 1, 1);
-    assertEquals(src.split(`fetchWeekEdgePrices(${edgeBuilder}(`).length - 1, 1);
+    assertEquals(src.split(edgeCall).length - 1, 1);
     // The daily-bar call sits in the branch guarded by usesDailyBar(scheduleInForce); the
     // edge call in the `else` of that same branch.
     const guard = src.lastIndexOf('if (', daily);

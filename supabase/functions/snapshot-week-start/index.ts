@@ -7,6 +7,9 @@ import {
   buildStockRows,
   heldVerdict,
   planWeekWindow,
+  olderCloseNote,
+  olderCloses,
+  startCloseRange,
   weekStartPriceRequest,
   WEEK_START_MAX_ATTEMPTS,
   type Holding,
@@ -611,6 +614,7 @@ Deno.serve(async (req) => {
     // What this firing found, for its status message: "not yet due" (from the cut
     // alone) is a different answer from "already complete" (the per-participant gate).
     const tally = newWeekRunTally();
+    const olderWritten: Record<string, string> = {}; // symbol -> the date of the older close its opening price is
     const targets: Array<{ leagueId: string; week: number }> = [];
     for (const league of leagues) {
       let rows: WeekMatchupRow[];
@@ -629,15 +633,16 @@ Deno.serve(async (req) => {
       }
     }
 
-    // Off `regular`: the firing's league order rotates, statelessly, from the firing's minute
-    // (firingRotation), so a league that fails every firing cannot keep the ones behind it out of
-    // the read budget for good. Under `regular` the order is exactly as before.
-    const ordered = usesDailyBar(scheduleInForce) ? targets : firingRotation(targets, edgeRunClock.now());
+    // The firing's league order rotates, statelessly, from the firing's minute (firingRotation), so a
+    // league that fails every firing cannot keep the ones behind it out of the run's budget for good.
+    const ordered = firingRotation(targets, edgeRunClock.now());
     for (const { leagueId, week: currentWeek } of ordered) {
-      // Off `regular`: no new league-week starts once the run's time budget is spent, so the run
-      // always reaches its ending status write (a run killed by the platform's limit leaves
-      // cron_job_status at 'running'). The league is left for the next firing.
-      if (!usesDailyBar(scheduleInForce) && !edgeRunMayStartLeague(edgeBudget)) {
+      // No new league-week starts once the run's time budget is spent, so the run always reaches its
+      // ending status write and its retry (a run killed by the platform's limit leaves cron_job_status
+      // at 'running' and schedules none). The league is left for the next firing. Under every schedule:
+      // on `regular` too each league waits for its own price request, so a supplier that hangs costs
+      // 10 s a league (simulator rule J1, 2026-12-30: 16 leagues at the close, scores 3.5 hours late).
+      if (!edgeRunMayStartLeague(edgeBudget)) {
         anyIncomplete = true;
         edgeBudget.leaguesNotStarted++;
         results.push({ leagueId, week: currentWeek, incomplete: true, skipped: 'run_time_budget' });
@@ -923,6 +928,8 @@ Deno.serve(async (req) => {
       let prices = new Map<string, number>();
       // Off `regular`: why each symbol has no edge price (only `no_trade_yet` is waiting).
       let edgeUnpriced: ReadonlyMap<string, string> = new Map();
+      // Stocks whose opening price is a close from before the usual look-back (./plan.ts), with its date.
+      let older: Record<string, string> = {};
       if (ALPACA_KEY && ALPACA_SECRET && symbolsToPrice.size > 0 && usesDailyBar(scheduleInForce)) {
         // `regular` (unchanged): the open bar, a live trade or midpoint from this
         // session, then step 5 on the last attempt or for a past session: all in
@@ -936,22 +943,28 @@ Deno.serve(async (req) => {
           now: new Date(),
         }), ALPACA_KEY, ALPACA_SECRET);
         prices = priced.prices;
+        older = olderCloses(priced.closeDates, marketCalendarSessions, windowPlan.openSessionDate);
         console.log(`League ${leagueId} week ${currentWeek} open prices: ${describeWeekPrices(priced)}`);
       } else if (ALPACA_KEY && ALPACA_SECRET && symbolsToPrice.size > 0) {
         // Any other schedule: the open of the first sip 1-minute bar at or after the
         // window's open, read from history at least 20 minutes after it; a thin stock
         // waits for its first trade (only that stock gets no row until then; its manager's
         // other stocks and the rest of the league are written) and falls to its previous
-        // close only after the open session's 9:30 open + 10 min.
+        // close only after the open session's 9:30 open + 10 min, further back once that
+        // session is past (./plan.ts startCloseRange).
         // ../_shared/week-edge-price.ts.
-        const priced = await fetchWeekEdgePrices(weekStartEdgeRequest({
-          symbols: symbolsToPrice,
-          window: windowPlan,
-          sessions: marketCalendarSessions,
-          now: edgeNow,
-        }), ALPACA_KEY, ALPACA_SECRET, fetch, edgeReads, { budget: edgeBudget });
+        const priced = await fetchWeekEdgePrices({
+          ...weekStartEdgeRequest({
+            symbols: symbolsToPrice,
+            window: windowPlan,
+            sessions: marketCalendarSessions,
+            now: edgeNow,
+          }),
+          prevClose: startCloseRange(marketCalendarSessions, windowPlan.openSessionDate, edgeNow),
+        }, ALPACA_KEY, ALPACA_SECRET, fetch, edgeReads, { budget: edgeBudget });
         prices = priced.prices;
         edgeUnpriced = priced.unpriced;
+        older = olderCloses(priced.closeDates, marketCalendarSessions, windowPlan.openSessionDate);
         console.log(`League ${leagueId} week ${currentWeek} open prices: ${describeWeekEdgePrices(priced)}`);
       }
 
@@ -1021,6 +1034,9 @@ Deno.serve(async (req) => {
           continue;
         }
         totalSnapshots += snapshots.length;
+        // Named in this run's report only once written. A later run the same day can replace the
+        // status row (../_shared/job-status.ts); the log line stays.
+        for (const s of snapshots) if (older[s.symbol]) olderWritten[s.symbol] = older[s.symbol];
       }
 
       // Off `regular`: managers with a stock still unwritten. The league-week's baseline is NOT
@@ -1079,9 +1095,9 @@ Deno.serve(async (req) => {
 
     console.log(`Total snapshots created: ${totalSnapshots}`);
 
-    // The edge read budget bound: stocks were left unread, so work remains. Never a clean
+    // The run's budget bound: stocks were left unread or leagues not started, so work remains. Never a clean
     // success (the leagues holding them already aborted above; this also says so by name).
-    const budgetNote = usesDailyBar(scheduleInForce) ? null : edgeBudgetNote(edgeBudget);
+    const budgetNote = edgeBudgetNote(edgeBudget);
     if (budgetNote) {
       anyIncomplete = true;
       console.error(`snapshot-week-start: ${budgetNote}`);
@@ -1092,7 +1108,9 @@ Deno.serve(async (req) => {
     if (distrustNote) console.warn(`snapshot-week-start: ${distrustNote}`);
     // Off `regular`, what waits for a first trade is named on every ending (null under `regular`).
     const waitNote = waitingNote(waiting);
-    const readNotes = [budgetNote, distrustNote].filter(Boolean).map((n) => `; ${n}`).join('');
+    const olderNote = olderCloseNote(olderWritten);
+    if (olderNote) console.warn(`snapshot-week-start: ${olderNote}`);
+    const readNotes = [budgetNote, distrustNote, olderNote].filter(Boolean).map((n) => `; ${n}`).join('');
     const runNotes = readNotes + (waitNote ? `; ${waitNote}` : '');
     // Under `regular` the body is exactly as before; otherwise it carries the run's edge read budget.
     const budgetBody = usesDailyBar(scheduleInForce) ? {} : { edgeReadBudget: describeEdgeBudget(edgeBudget) };
