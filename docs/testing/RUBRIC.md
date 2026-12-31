@@ -133,8 +133,9 @@ League lifecycle, "League size").
   hangs from Monday's open to Tuesday's last retry: opening prices saved on Sunday
   evening, the games scored the next Friday. It stays a failure until the app asks again
   mid-week, and is listed as a known one, not excused. Not a W3 failure: a week whose
-  opening prices the supplier could not give before the week's close. The Planner's
-  reading; his to overrule.
+  opening prices the supplier could not give before the week's last repair try, on
+  Friday morning (about 15:20Z; nothing asks for opening prices between then and that
+  Friday's week-end run). The Planner's reading; his to overrule.
 - **W4, why half a cent** (2026-12-21). The app stores a week's gain in cents. Measured on
   eight seasons, the largest gap between the stored figure and the unrounded separate
   calculation was $0.0046, and zero once that calculation was rounded to cents. So the
