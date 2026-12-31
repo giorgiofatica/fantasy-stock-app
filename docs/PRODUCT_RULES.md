@@ -830,6 +830,9 @@ building anything, and don't reopen a rule without him.
       (`snapshot-week-start/plan.ts`): `OLDER_CLOSE_MAX_SESSIONS = 60`, used only when
       today's date is after the opening day's. Its checks and an independent review
       were still running (the Orchestrator's account).
+      - Since (2026-12-31, 9:32 AM Pacific): on main with the first-week change, as
+        pull request 829 (`81924ca5`; read by the Planner: `OLDER_CLOSE_MAX_SESSIONS =
+        60` in `snapshot-week-start/plan.ts`). Not deployed.
       - The review found no blocker, and in its 400 random price histories no stock
         that had a price before got a different one (the Orchestrator's account).
       - **Accepted, late and not stuck: a week that opens on a Tuesday.** After a
@@ -2695,6 +2698,14 @@ building anything, and don't reopen a rule without him.
         and ship it with the run-limit fix, which deploys the same function. Not left
         for the switch: the switch has no date, and every new league has a first week.
         The stand-in's code can go in a cleanup later. Not built.
+        - Since (2026-12-31, 9:32 AM Pacific): on main as pull request 829
+          (`81924ca5`), not deployed. It went further than the recommendation: the
+          stand-in is removed, not switched off. Read by the Planner on main: no
+          `fallback` scorer is left, a manager with no saved row who held anything is
+          not scored in any week on any hours, a manager who held nothing is still
+          scored as all cash, and the scoring job asks the price supplier for nothing.
+          `snapshot-week-start`, `snapshot-week-end` and `process-week-results` deploy
+          together once Friday's scoring has been checked (the Orchestrator's account).
       - **A game that waited is still not to be scored a week late** (2026-12-30, the
         same evening; the Planner's reading, asked by the Test Lead as a question on
         rubric rule W3; not his words, not put to him, and he can overrule it).

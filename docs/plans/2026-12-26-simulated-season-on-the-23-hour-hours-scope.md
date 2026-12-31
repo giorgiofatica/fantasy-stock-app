@@ -465,6 +465,9 @@ play. The season's own plays found no fault in the app.
   mid-week (PRODUCT_RULES, Trading, "A game that waited is still not to be scored a
   week late"). The season is done again when that run is on main and the play passes
   with the list of known failures empty.
+  - 2026-12-31: the first-week fix is on main (pull request 829, `81924ca5`). The
+    repair run is built and reviewed on a local branch
+    (`feat/week-start-midweek-repair`), not on main and not pushed.
 
 **What this does not show.** That the real supplier behaves at night as the made-up one
 does. Every report says what is measured, what is assumed and what is invented, and the
