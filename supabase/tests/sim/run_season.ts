@@ -29,6 +29,7 @@ import { checkDraft, type DraftBook, readDraft } from './draft_checks.ts';
 import { checkScores, type Met, ScoreTape } from './score_checks.ts';
 import { checkTrading, readLedger, tradeCalls } from './trading_checks.ts';
 import { type Blind, checkBlind, checkBlocks, checkClaims, checkOneTradeEach, claimCalls, type ClaimBook, readClaims, type Walk } from './claim_checks.ts';
+import { judgeReport } from './report_checks.ts';
 import { checkSameSeason, JobTape, notJudged } from './job_checks.ts';
 import { checkGateway, checkHoldings, checkJobEnded, checkNoServerError, checkOneOwner, checkReadsTrusted, checkScoredOnce, checkSeasonEnded, checkSqlJobs, checkWeekGains, Rubric } from './rubric_checks.ts';
 import type { SeasonResult } from './report.ts';
@@ -120,6 +121,13 @@ export async function runSeason(seed: number, outDir = '', keep?: (k: Kept) => v
     checkReadsTrusted(rubric, r);
     await jobs.after(r);
   });
+  // C11, C12, C13 and P2 while claims still wait: after each run of the claims job that ended one, by what everybody is shown then
+  const told = new Set<string>();
+  w.afterJob.push(async (r) => {
+    if (r.fn !== 'claims-run' || !r.wrote || r.wrote[1] <= r.wrote[0]) return;
+    const ended = await w.sqlOwner.query<{ l: string }>(`select distinct league_id::text l from sim_audit_claims where id > $1 and id <= $2 and kind = 'claim' and now->>'status' not in ('pending', 'waiting') order by 1`, r.wrote);
+    for (const { l } of ended.rows) await judgeReport(w, rubric, l, told, r.at - 86_400_000);
+  });
   let facts: Played | undefined;
   try {
     facts = await play(w, scenario, rubric);
@@ -141,6 +149,7 @@ export async function runSeason(seed: number, outDir = '', keep?: (k: Kept) => v
       await judge(L);
       await checkOneOwner(w, rubric, L);
       books.push(await judgeTrades(L));
+      await judgeReport(w, rubric, L, told);
     }
     if (books.some((b) => b.events.some((e) => !('line' in e)))) checkBlind(rubric, books, facts.looks ?? [], w.replies);
     await jobs.claims(walks);

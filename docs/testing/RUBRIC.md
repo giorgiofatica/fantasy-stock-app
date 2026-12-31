@@ -59,6 +59,9 @@ League lifecycle, "League size").
 | C8 | A claim that fills in the opening run on the regular hours fills at each stock's opening price that day, whichever minute the run writes it. Every other fill, in the evening opening run or for a claim that waited, is at each stock's price in the run that fills it, the buy and the sale from the same run: a live quote outside the regular session, and inside it a price from that day's regular session. Never a price from before that session, and never a last trade at night. | Rules, Trading, "Claims are processed when the market opens, at the live price"; "A claim whose stock has no real price at the opening waits, and fills the minute one appears" |
 | C9 | While a claim waits for a price, its stock's or its sale's, nobody in its league can buy the stock it claims. While a claim waits for any reason, its manager cannot sell the stock that pays for it. A claim that waits only behind its own manager's earlier claim blocks no buy. | The claims plan (`plans/2026-12-18-claims-wait-at-regular-open-plan.md`), section 4; Rules, Trading, "Go to build claims" |
 | C10 | While a manager's earlier claim waits, no later claim of theirs costs it its fill. The later one runs when it leaves the manager's holdings, slots, cash and unspent proceeds no worse for the claims that wait, or when there is clearly room for every one of them as well. Otherwise it waits, and it is not failed. | Rules, Trading, "A manager's first choice comes first"; "Go to build claims"; the claims plan, section 2.4 |
+| C11 | The Claims report lists every claim that was won, once, under the New York date of the moment it filled, and lists no other claim. A date is offered only if a claim filled on it. | Rules, Trading, "What went through is shown on two screens, as ESPN does (A)" and "The Claims report lists each claim under the Eastern date it filled" |
+| C12 | What the Claims report shows for a claim, the stock and shares it bought and their price, and the same for a stock it sold, is what that claim's own trades record. | *consistency* |
+| C13 | The Claims report lists a date's claims in the order they were served: within one run the order the run filled them, and an earlier run before a later one. | Rules, Trading, "What went through is shown on two screens, as ESPN does (A)": "in the order they were served" |
 
 ## Weeks and scores
 
@@ -254,6 +257,61 @@ League lifecycle, "League size").
     does a claim carried at the close when some call that day found a price for it; a
     fill up to about 5 minutes after the price first shows does not. A claim with no
     price at any call is carried at the window's close as on any day.
+- **C11 and C12, the Claims report** (2026-12-30). Raised by the Test Lead once the
+  server change was on main (pull request 818,
+  `supabase/migrations/20270104000000_claims_report_fill_day.sql`). Owed since the
+  23-hour scope plan (its section 6, point 5).
+  - **The date.** The New York calendar date of the moment the run wrote the fill (the
+    claim's `resolved_at`), not the claim's trading day. On the regular hours the two
+    are always the same date. On the longer hours Monday's window opens Sunday at 9:00
+    PM Eastern: a claim that fills Sunday evening is under Sunday, one that waits and
+    fills Monday morning is under Monday, and one that fills just after midnight is
+    under the new date. From his pick of 2026-12-05 ("under the day it happened") and
+    the 2026-12-07 reading on Eastern time.
+  - **"No other claim".** A claim that lost, failed, was void or cancelled, or still
+    waits is in no date's report, its owner's included (Rules, the same entry, "What
+    appears on neither screen"). A date on which nothing filled is not in the list of
+    dates: listing it would tell the league that someone claimed and lost.
+  - **One date can hold two runs.** On the longer hours a Monday can hold Monday
+    morning's late fills and Monday evening's run. Both belong under Monday, and two
+    managers can each be first in priority there. Each is true for its own run, so C11
+    does not fail it.
+  - **C12** judges the server's reply row by row: a won claim's bought line is its buy
+    trade's stock, shares and price, and its sold line, when the claim named a sale, is
+    its sell trade's. A missing line or a different figure fails it. How the app groups
+    the rows into one card per manager is the screen's and is not judged here.
+  - **Not in these two.** Who may read the report is P2's. Someone outside the league,
+    and a manager who left it or whose account is deleted, gets no rows from either
+    report read (the Planner's ruling, stocks plan point 12, in the header of
+    `20261212500000_claims_order_fixes.sql`: an active seat). P2's check should try
+    both reads. C4 judges who wins.
+- **C13, the order of the Claims report** (2026-12-30). Raised by the Test Lead, who
+  read the code and found the order can be judged without reading the report's own
+  numbers. As built, it is judged against the simulator's record of the order in which
+  the run saved each win. So C13 asks whether the report tells the truth about what the
+  run did, and C4 stays the rule for whether the run served the right manager.
+  - **What is judged.** The order of the rows the server returns for a date. Within one
+    run a claim served earlier comes before one served later, and the count goes on
+    through the later passes of that run, so a claim that waited and filled at 9:50
+    comes after every claim that filled at 9:30. When a date holds two runs (the longer
+    hours: Monday morning's late fills and Monday evening's run) the run that was due
+    earlier comes first. A claim still waiting at its window's close is carried to the
+    next opening and takes that run's day (the move changes only the day it is due), so
+    the order of the rows is also the order in which the claims filled.
+  - **A manager with two fills.** The second fill is served after the first, from the
+    back of the order (C4), so its row comes later. Since his pick of 2026-12-30 (B,
+    "One card per claim, as ESPN draws it") the screen draws each row as its own card,
+    so the manager has two cards. Not built yet: until it is, the app joins both on the
+    manager's first card. Either way the grouping is the screen's and is not judged
+    here.
+  - **The number beside a manager needs no rule of its own.** Settled 2026-12-30: he
+    asked that the report follow ESPN's, whose number counts the day's filled claims in
+    the order served, and picked one card per claim. So "Priority: 1st" (2nd, 3rd...)
+    is the card's place in the date's list, which the app works out from the order of
+    the rows. C13 judges that order, so nothing further is read from the server. The
+    reply still carries `position`, the manager's place in the claim order at the
+    moment of the fill (`claims-run/plan.ts`, `placeOf` at the win); once the app
+    change is built no screen shows it, and no rule judges it.
 - **W6 and W10, a manager in cash and the percent** (2026-12-23). Raised by the Test
   Lead. Two things decided games and no rule wrote them down. First, the rules said a
   manager with no stocks loses, and did not say whether a manager who sold everything is
