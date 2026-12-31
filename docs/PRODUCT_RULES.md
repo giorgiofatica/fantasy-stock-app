@@ -2673,6 +2673,12 @@ building anything, and don't reopen a rule without him.
         Monday to Friday, past every retry and repair run. Planted by the Test Lead and
         never seen in production; in its plays with a supplier that hangs, the prices
         were saved the same Monday (its account).
+        - *(Corrected the same evening by the Test Lead.)* That was true of its
+          earlier plays. In a later play the prices hang from Monday's open until
+          Tuesday's last retry, about a day, and 4 of 16 leagues have no opening prices
+          by Friday, with no row deleted by hand. So it takes a supplier that is down
+          for a day, not a plant. The 10 of 28 games below are from the earlier play,
+          where the rows were deleted by hand.
       - Why it is not good enough: in the Test Lead's play 10 of 28 such games had
         another winner than Monday's opening prices would have given (its account). His
         rule asks for "an accurate reflection of what has happened from start to
@@ -2689,6 +2695,37 @@ building anything, and don't reopen a rule without him.
         and ship it with the run-limit fix, which deploys the same function. Not left
         for the switch: the switch has no date, and every new league has a first week.
         The stand-in's code can go in a cleanup later. Not built.
+      - **A game that waited is still not to be scored a week late** (2026-12-30, the
+        same evening; the Planner's reading, asked by the Test Lead as a question on
+        rubric rule W3; not his words, not put to him, and he can overrule it).
+        - What the Test Lead saw on the fix (`079e66be`; its account): after that
+          day-long hang the opening prices were saved on Sunday at 8:25 PM Eastern, and
+          the 8 waiting games were scored the next Friday at 4:15 PM, with week 2. The
+          gains were right and a week late.
+        - Why so late, read by the Planner in the saved list of production's jobs
+          (`docs/architecture/db-snapshot.json` on main `28a20f9c`): the week-start job
+          runs on Mondays and Tuesdays only (and on Sunday and Monday evenings), and
+          the scoring job on Fridays, Saturdays and Sundays only. The supplier was back
+          on Tuesday; nothing asked again until Sunday evening.
+        - **The reading:** "never a week late" holds. The supplier could be read from
+          Tuesday, so the week of waiting is our job times and nothing else, and no
+          ruling of his accepts a late score for that. W3 is not loosened. Accepted as
+          late: only a week whose opening prices the supplier could not give before the
+          week's close.
+        - It changes two things the Planner had accepted as "about a week" earlier the
+          same day and on 2026-12-22 (a first week saved for some managers and not
+          others; a week that opens on a Tuesday): both are this same wait, and both
+          end with the same remedy.
+        - For the build, the Planner's recommendation and the Orchestrator's to order:
+          a week-start repair run on Wednesday, Thursday and Friday mornings, before
+          the close. The job already writes a past opening day's prices and does
+          nothing for a league that is complete, so the week is then scored on time at
+          Friday's own scoring run. One line in the list of jobs: a migration, his to
+          push. A scoring run after Monday's repair would still be three days late.
+          Its own small change after the first-week fix; it does not hold that fix,
+          because later weeks wait this way today and a score from the draft price is
+          wrong for good. Until it is built the simulator's play fails W3, as a known
+          failure with this entry as its reason, not as an excused one. Not built.
   - **A week is scored on the hours it was traded on, and the switch waits for every
     finished week to be scored** (the Planner's reading, 2026-12-26, agreed by the
     Orchestrator; not his words, and not put to him). It follows from "the scoring window
