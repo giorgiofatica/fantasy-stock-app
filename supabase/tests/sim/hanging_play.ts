@@ -1,11 +1,12 @@
 /**
  * One morning (or one Friday) on which prices hang, played and told line by line (not a test, and not a scenario of the runner yet):
  *
- *   deno run --frozen --allow-all supabase/tests/sim/hanging_play.ts claims|week|end [leagues=16] [minutes=20] [cut=150]
+ *   deno run --frozen --allow-all supabase/tests/sim/hanging_play.ts claims|week|end [leagues=16] [minutes=20] [cut=150] [figures=FILE]
  *
  * `claims`: every league has a claim for Tuesday's 9:30 opening. `week`: Monday's opening prices. `end`: Friday's closing prices and
  * the scoring. Prices hang from a minute before that opening or close until `minutes` after it. `cut`: how many seconds the
- * server lets a run live (an assumption, hanging.ts); 400 is the other number the app's notes give.
+ * server lets a run live (an assumption, hanging.ts); 400 is the other number the app's notes give. minutes=-1: nothing hangs.
+ * `figures`: every saved price, game score and table row of week 1 goes to this file, to compare two plays.
  */
 import { clock } from './boot.ts';
 import { World } from './world.ts';
@@ -43,5 +44,16 @@ out(`opening prices that are not Monday's open: ${bad}; bought ${await one(`sele
 for (const r of w.scheduler.runs.slice(seen)) {
   const x = r.kind === 'handler' ? h.runs.find((y) => y.no === r.no) : undefined;
   if (x) out(`  ${et(r.at)}  ${r.job}: ${r.cut ? 'STOPPED BY THE SERVER' : r.status}, ${((x.ended ?? clock.now()) - x.at) / 1000} s, ${x.hung} requests hung${x.unlimited.length ? `, ${x.unlimited.length} WITH NO LIMIT` : ''}`);
+}
+const file = Deno.args.find((a) => a.startsWith('figures='))?.slice(8);
+if (file) {
+  const say = (kind: string, xs: Array<Record<string, unknown>>) => xs.map((x) => `${kind} ${Object.values(x).map((v) => v instanceof Date ? v.toISOString() : typeof v === 'object' ? JSON.stringify(v) : String(v)).join(' ')}`);
+  const lines = [
+    ...say('price', await rows(`select l.name, s.user_id, s.symbol, s.quantity, s.week_start_price, s.week_end_price, s.entered_mid_week from week_snapshots s join leagues l on l.id = s.league_id where s.week_number = 1 order by 1, 2, 3`)),
+    ...say('game', await rows(`select l.name, m.team1_user_id, m.team2_user_id, to_jsonb(m) - 'id' - 'league_id' - 'updated_at' - 'created_at' from matchups m join leagues l on l.id = m.league_id where m.week_number = 1 order by 1, 2, 3`)),
+    ...say('table', await rows(`select l.name, to_jsonb(t) - 'id' - 'league_id' - 'updated_at' - 'created_at' from league_standings t join leagues l on l.id = t.league_id order by 1, t.user_id`)),
+  ];
+  await Deno.writeTextFile(file, lines.join('\n') + '\n');
+  out(`${lines.length} figures written`);
 }
 Deno.exit(0);
