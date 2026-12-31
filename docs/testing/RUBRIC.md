@@ -124,6 +124,17 @@ League lifecycle, "League size").
   scored a week late. No ruling says how soon after the close a week must be scored, and
   no screen promises a time. On the regular hours a half-day Friday already closes at 1:00
   PM Eastern and is scored at 4:15 PM. The Planner's reading; his to overrule.
+- **W3, a week that waited for its opening prices** (2026-12-30). Raised by the Test
+  Lead. A game with a manager whose opening prices are not saved is not scored; it waits
+  (Rules, Trading, "A game is never scored from the draft price; it waits"). "Never a
+  week late" holds for that game too. When the supplier could be read again before the
+  week's close and the game is still scored with the next week, W3 fails: the wait is
+  the app's job times, not the supplier. Seen on today's hours after a supplier that
+  hangs from Monday's open to Tuesday's last retry: opening prices saved on Sunday
+  evening, the games scored the next Friday. It stays a failure until the app asks again
+  mid-week, and is listed as a known one, not excused. Not a W3 failure: a week whose
+  opening prices the supplier could not give before the week's close. The Planner's
+  reading; his to overrule.
 - **W4, why half a cent** (2026-12-21). The app stores a week's gain in cents. Measured on
   eight seasons, the largest gap between the stored figure and the unrounded separate
   calculation was $0.0046, and zero once that calculation was rounded to cents. So the
