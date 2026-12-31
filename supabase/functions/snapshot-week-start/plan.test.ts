@@ -29,6 +29,10 @@ import {
   selectMissingPositions,
   buildPricedRows,
   planWeekWindow,
+  OLDER_CLOSE_MAX_SESSIONS,
+  olderCloseNote,
+  olderCloses,
+  startCloseRange,
   weekStartPriceRequest,
   type Holding,
 } from './plan.ts';
@@ -599,6 +603,29 @@ Deno.test('weekStartPriceRequest: a heal of a past open session -> no live windo
   assertEquals(r.live, null);
   assertEquals(r.bar, { sessionDate: '2026-09-28', field: 'o' });
   assertEquals(r.prevClose, { fromDate: '2026-09-21', toDate: '2026-09-25' });
+});
+
+// 80 weekdays ending Friday 2026-09-25, then the open session, Monday 2026-09-28.
+const LONG: { sessionDate: string }[] = [];
+for (let t = Date.parse('2026-09-28T12:00:00Z'); LONG.length < 81; t -= 86_400_000) {
+  const x = new Date(t);
+  if (x.getUTCDay() % 6 !== 0) LONG.unshift({ sessionDate: x.toISOString().slice(0, 10) });
+}
+
+Deno.test('startCloseRange: 5 sessions on the open day itself, 60 once it is past, and never the open session', () => {
+  const before = LONG.slice(0, -1).map((x) => x.sessionDate);
+  assertEquals(startCloseRange(LONG, '2026-09-28', new Date('2026-09-28T23:59:00Z')), { fromDate: '2026-09-21', toDate: '2026-09-25' });
+  assertEquals(OLDER_CLOSE_MAX_SESSIONS, 60);
+  assertEquals(startCloseRange(LONG, '2026-09-28', new Date('2026-09-29T14:35:00Z')), { fromDate: before.at(-60)!, toDate: '2026-09-25' });
+  assertEquals(startCloseRange(LONG.slice(-1), '2026-09-28', new Date('2026-09-29T14:35:00Z')), null, 'no session before the open: step 5 stays off');
+});
+
+Deno.test('olderCloses and its note: only a close from before the usual 5 sessions is named, with its date', () => {
+  const dates = new Map([['OLD', '2026-08-03'], ['EDGE', '2026-09-21'], ['ANCIENT', '2026-07-10']]);
+  const older = olderCloses(dates, LONG, '2026-09-28');
+  assertEquals(older, { ANCIENT: '2026-07-10', OLD: '2026-08-03' });
+  assertEquals(olderCloseNote(older), 'opening price from an older close: ANCIENT 2026-07-10, OLD 2026-08-03');
+  assertEquals(olderCloseNote({}), null);
 });
 
 Deno.test('weekStartPriceRequest: a calendar that does not reach back before the open -> step 5 off even on the last attempt', () => {

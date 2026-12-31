@@ -7,6 +7,9 @@ import {
   buildStockRows,
   heldVerdict,
   planWeekWindow,
+  olderCloseNote,
+  olderCloses,
+  startCloseRange,
   weekStartPriceRequest,
   WEEK_START_MAX_ATTEMPTS,
   type Holding,
@@ -611,6 +614,7 @@ Deno.serve(async (req) => {
     // What this firing found, for its status message: "not yet due" (from the cut
     // alone) is a different answer from "already complete" (the per-participant gate).
     const tally = newWeekRunTally();
+    const olderWritten: Record<string, string> = {}; // symbol -> the date of the older close its opening price is
     const targets: Array<{ leagueId: string; week: number }> = [];
     for (const league of leagues) {
       let rows: WeekMatchupRow[];
@@ -924,6 +928,8 @@ Deno.serve(async (req) => {
       let prices = new Map<string, number>();
       // Off `regular`: why each symbol has no edge price (only `no_trade_yet` is waiting).
       let edgeUnpriced: ReadonlyMap<string, string> = new Map();
+      // Stocks whose opening price is a close from before the usual look-back (./plan.ts), with its date.
+      let older: Record<string, string> = {};
       if (ALPACA_KEY && ALPACA_SECRET && symbolsToPrice.size > 0 && usesDailyBar(scheduleInForce)) {
         // `regular` (unchanged): the open bar, a live trade or midpoint from this
         // session, then step 5 on the last attempt or for a past session: all in
@@ -937,22 +943,28 @@ Deno.serve(async (req) => {
           now: new Date(),
         }), ALPACA_KEY, ALPACA_SECRET);
         prices = priced.prices;
+        older = olderCloses(priced.closeDates, marketCalendarSessions, windowPlan.openSessionDate);
         console.log(`League ${leagueId} week ${currentWeek} open prices: ${describeWeekPrices(priced)}`);
       } else if (ALPACA_KEY && ALPACA_SECRET && symbolsToPrice.size > 0) {
         // Any other schedule: the open of the first sip 1-minute bar at or after the
         // window's open, read from history at least 20 minutes after it; a thin stock
         // waits for its first trade (only that stock gets no row until then; its manager's
         // other stocks and the rest of the league are written) and falls to its previous
-        // close only after the open session's 9:30 open + 10 min.
+        // close only after the open session's 9:30 open + 10 min, further back once that
+        // session is past (./plan.ts startCloseRange).
         // ../_shared/week-edge-price.ts.
-        const priced = await fetchWeekEdgePrices(weekStartEdgeRequest({
-          symbols: symbolsToPrice,
-          window: windowPlan,
-          sessions: marketCalendarSessions,
-          now: edgeNow,
-        }), ALPACA_KEY, ALPACA_SECRET, fetch, edgeReads, { budget: edgeBudget });
+        const priced = await fetchWeekEdgePrices({
+          ...weekStartEdgeRequest({
+            symbols: symbolsToPrice,
+            window: windowPlan,
+            sessions: marketCalendarSessions,
+            now: edgeNow,
+          }),
+          prevClose: startCloseRange(marketCalendarSessions, windowPlan.openSessionDate, edgeNow),
+        }, ALPACA_KEY, ALPACA_SECRET, fetch, edgeReads, { budget: edgeBudget });
         prices = priced.prices;
         edgeUnpriced = priced.unpriced;
+        older = olderCloses(priced.closeDates, marketCalendarSessions, windowPlan.openSessionDate);
         console.log(`League ${leagueId} week ${currentWeek} open prices: ${describeWeekEdgePrices(priced)}`);
       }
 
@@ -1022,6 +1034,8 @@ Deno.serve(async (req) => {
           continue;
         }
         totalSnapshots += snapshots.length;
+        // Named in the run's report only once written, so an old opening price is never silent.
+        for (const s of snapshots) if (older[s.symbol]) olderWritten[s.symbol] = older[s.symbol];
       }
 
       // Off `regular`: managers with a stock still unwritten. The league-week's baseline is NOT
@@ -1093,7 +1107,9 @@ Deno.serve(async (req) => {
     if (distrustNote) console.warn(`snapshot-week-start: ${distrustNote}`);
     // Off `regular`, what waits for a first trade is named on every ending (null under `regular`).
     const waitNote = waitingNote(waiting);
-    const readNotes = [budgetNote, distrustNote].filter(Boolean).map((n) => `; ${n}`).join('');
+    const olderNote = olderCloseNote(olderWritten);
+    if (olderNote) console.warn(`snapshot-week-start: ${olderNote}`);
+    const readNotes = [budgetNote, distrustNote, olderNote].filter(Boolean).map((n) => `; ${n}`).join('');
     const runNotes = readNotes + (waitNote ? `; ${waitNote}` : '');
     // Under `regular` the body is exactly as before; otherwise it carries the run's edge read budget.
     const budgetBody = usesDailyBar(scheduleInForce) ? {} : { edgeReadBudget: describeEdgeBudget(edgeBudget) };

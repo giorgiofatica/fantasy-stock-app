@@ -422,8 +422,10 @@ function alpaca(url: URL): Response {
   if (url.pathname === '/v2/stocks/bars') {
     // A NOPX stock has no daily bar at all (no open, no previous close): unpriced under `regular`.
     const symbols = (url.searchParams.get('symbols') ?? '').split(',').filter(Boolean).filter((x) => !/^NOPX/.test(x));
-    const start = url.searchParams.get('start')!;
-    const bars = Object.fromEntries(symbols.map((s) => [s, [{ t: `${start}T05:00:00Z`, o: 100, h: 111, l: 99, c: 110, v: 1000 }]]));
+    const start = url.searchParams.get('start')!, end = url.searchParams.get('end')!;
+    // NTOLD: a quiet stock. It traded two Fridays before the week (closed 40) and on the week's Thursday (closed 44), no other day.
+    const quiet = [[d(-10), 40], [d(3), 44]].filter(([on]) => on >= start && on <= end).map(([on, c]) => ({ t: `${on}T05:00:00Z`, o: c, h: c, l: c, c, v: 5 }));
+    const bars = Object.fromEntries(symbols.map((s) => [s, s === 'NTOLD' ? quiet : [{ t: `${start}T05:00:00Z`, o: 100, h: 111, l: 99, c: 110, v: 1000 }]]));
     return new Response(JSON.stringify({ bars, next_page_token: null }), { status: 200, headers: JSON_H });
   }
   if (url.pathname.endsWith('/trades/latest')) return new Response(JSON.stringify({ trades: {} }), { status: 200, headers: JSON_H });
@@ -1500,6 +1502,32 @@ Deno.test({ ...OPTS, name: "regular pin: one manager's stock has no price, so th
     await db.close();
   }
 });
+
+for (const schedule of ['regular', 'extended'] as const) {
+  Deno.test({ ...OPTS, name: `${schedule}: a stock with no trade on the open day or the 5 sessions before takes its last real close once that day is past, and the run names it with the date` }, async () => {
+    const db = await freshDb();
+    noTradeUntilMs = Number.POSITIVE_INFINITY;
+    try {
+      await seed(db, { schedule, holderU1: true, holderU2: true });
+      await seedWaitingExtra(db, U2, ['NTOLD']);
+      const ws = await fire(db, 'snapshot-week-start');
+      assertEquals([ws.status, ws.errors], [200, []], JSON.stringify(ws.body));
+      assertEquals((await prices(db)).map((r) => r[1]), ['AAA', 'BBB', 'NTOLD'], 'every manager of the league has rows');
+      assertEquals((await prices(db)).find((r) => r[1] === 'NTOLD')![2], 40);
+      const row = (await db.query<Row>(`select status, error_message from cron_job_status where job_name = 'snapshot-week-start'`)).rows[0];
+      assertEquals(row.status, 'success');
+      assert(String(row.error_message).includes(`opening price from an older close: NTOLD ${d(-10)}`), String(row.error_message));
+      if (schedule === 'extended') return; // this fake stock has no 1-minute bar in the week, so nothing there closes it
+      // The week then closes and is scored: U1 AAA +100; U2 BBB +100 and 3 NTOLD from 40 to 44.
+      assertEquals((await fire(db, 'snapshot-week-end')).errors, []);
+      const scored = await fire(db, 'process-week-results');
+      const m = (await db.query<Row>(`select team1_gain::float8 as g1, team2_gain::float8 as g2 from matchups where league_id = $1`, [LEAGUE])).rows[0];
+      assertEquals([m.g1, m.g2], [100, 112], JSON.stringify(scored.body));
+    } finally {
+      await db.close();
+    }
+  });
+}
 
 Deno.test({ ...OPTS, name: 'regular, week 1 refused for missing opening prices recovers BY ITSELF past the 72-hour limit: refused, then stale, then week-start and week-end write the rows and the next run scores it once' }, async () => {
   const db = await freshDb();
