@@ -1,6 +1,6 @@
 /** The nightly run's three parts: put together again, nothing that is missing may read as "nothing wrong". */
 import { assertEquals } from 'jsr:@std/assert';
-import { type Part, PART_NAMES, type PartName, PARTS, putTogether, rulesIn } from './nightly.ts';
+import { handOver, type Part, PART_NAMES, type PartName, PARTS, putTogether, rulesIn } from './nightly.ts';
 import { reportMd, RUBRIC_IDS, type SeasonResult } from './report.ts';
 
 const COMMIT = 'a'.repeat(40);
@@ -48,6 +48,13 @@ Deno.test('nightly: a part that is missing, empty, cut short, without seasons or
   for (const n of PART_NAMES) p[n].commit = '';
   assertEquals(putTogether(texts(p), '', [...RUBRIC_IDS]).parts, []); // no commit is not the same commit
 });
+Deno.test('nightly: the 23-hour part keeps the requests of a season that broke a rule only; the others keep all', () => {
+  const played = PARTS.longer.slice(0, 2).map((p) => ({ ...season(p.seed, p.scenario, p.hours), jsonl: ['a', 'b'] }));
+  played[0].violations = [{ rule: 'W1' }] as unknown as SeasonResult['violations'];
+  assertEquals(handOver('longer', played).map((s) => [s.jsonl.length, s.jsonl[0] === 'a']), [[2, true], [1, false]]);
+  assertEquals(handOver('rest', played).map((s) => s.jsonl.length), [2, 2]);
+});
+
 Deno.test('nightly: every planned season is played, once, and as planned', () => {
   assertEquals(problems((p) => { p.rest.seasons.splice(5, 1); }), [lost(1, 'season 10 (--scenario claims)')]);
   assertEquals(problems((p) => { p.rest.seasons.push(season(2, 'season')); }), ['season 2 (--scenario season) was played 2 times.']);

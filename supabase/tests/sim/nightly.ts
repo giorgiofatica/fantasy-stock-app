@@ -36,6 +36,12 @@ export const TITLES: Record<PartName, string> = { seasons: 'the whole seasons', 
 /** The hours in force are today's: a rule that only the 23-hour day checks is not checked. */
 const TODAY: PartName[] = ['seasons', 'rest'];
 export const partFile = (name: PartName) => `part-${name}.json`;
+/**
+ * The log of every request is large on the 23-hour day (one season's: 168 MB), and the same seed on the same code plays the same
+ * season again. So that part hands it over only for a season that broke a rule; the log in plain words is always there.
+ */
+export const handOver = (part: PartName, seasons: SeasonResult[]): SeasonResult[] => part !== 'longer' ? seasons
+  : seasons.map((s) => s.violations.length ? s : { ...s, jsonl: [JSON.stringify({ note: 'no rule was broken, so the requests are not kept: replay the seed for them' })] });
 
 /** What a playing job hands over. `commit`: the full hash of the code it played. */
 export interface Part { part: PartName; commit: string; startedAtReal: number; seconds: number; seasons: SeasonResult[] }

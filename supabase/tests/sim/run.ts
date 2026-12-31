@@ -13,7 +13,7 @@
 import './boot.ts';
 import { runSeason, type Scenario } from './run_season.ts';
 import { type SeasonResult, writeRun } from './report.ts';
-import { type Part, partFile, type PartName, PARTS, type Play } from './nightly.ts';
+import { handOver, type Part, partFile, type PartName, PARTS, type Play } from './nightly.ts';
 import { ANSWERS, type Answers, type Hours } from './added_hours.ts';
 
 const arg = (k: string) => { const i = Deno.args.indexOf(`--${k}`); return i >= 0 ? Deno.args[i + 1] : undefined; };
@@ -72,7 +72,7 @@ if (plays.length === 1 || jobs === 1) {
 }
 if (part) { // no report of its own: the last job writes the one report
   const { stdout } = await new Deno.Command('git', { args: ['rev-parse', 'HEAD'] }).output();
-  const done: Part = { part, commit: new TextDecoder().decode(stdout).trim(), startedAtReal: started, seconds: (realNow() - started) / 1000, seasons };
+  const done: Part = { part, commit: new TextDecoder().decode(stdout).trim(), startedAtReal: started, seconds: (realNow() - started) / 1000, seasons: handOver(part, seasons) };
   await Deno.mkdir(root, { recursive: true });
   await Deno.writeTextFile(`${root}/${partFile(part)}`, JSON.stringify(done));
   for (const s of seasons) for (const v of s.violations) console.log(`season ${s.seed}: ${v.rule} ${v.what} Expected: ${v.expected}. Found: ${v.found}.`);

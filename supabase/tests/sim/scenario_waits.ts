@@ -683,6 +683,7 @@ export async function playWaits(w: World, outage = false): Promise<ClaimFacts> {
 
   const wanted: string[] = outage ? Object.entries(fails).filter(([k]) => !extended || (k !== 'firstLate' && k !== 'inTime')).map(([, what]) => what) : [...Object.values(NEEDED) as string[], ...(extended ? [NIGHT_ONLY] : [])];
   facts.missing.push(...wanted.filter((x) => !came.has(x)));
+  if (!outage && !came.has(inLeague(NEEDED.behindWins, B))) facts.missing.push(inLeague(NEEDED.behindWins, B)); // money decides there, so another league's does not stand for it
   // a try that found nobody for it says nothing when a later one, in the same league, did
   facts.notPlayed = [...new Set(facts.notPlayed)].filter((x) => !came.has(x));
   return facts;
