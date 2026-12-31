@@ -18,7 +18,6 @@ import {
   noPendingMessage,
   scoredMessage,
   scheduleMissingSuffix,
-  scheduleReadSuffix,
   type JobStatusClient,
 } from './job-status.ts';
 
@@ -219,19 +218,8 @@ Deno.test('a close that could not be read is said apart from a week not yet clos
   assert(scoredMessage(2, 0, 0, 0, 0, true).includes('trading calendar read FAILED'));
 });
 
-Deno.test('scheduleReadSuffix: empty with no such refusal; otherwise names the schedule read, the cause and the count', () => {
-  assertEquals(scheduleReadSuffix(0, true), '');
-  assertEquals(scheduleReadSuffix(0, false), '');
-  const failed = scheduleReadSuffix(3, true);
-  assert(failed.startsWith('; schedule read FAILED (public.trading_calendar_windows: the read failed): 3 snapshot-less manager(s) refused'), failed);
-  const none = scheduleReadSuffix(1, false);
-  assert(none.includes('(public.trading_calendar_windows: no schedule in force): 1 snapshot-less'), none);
-  assert(none.includes('the next run with a working read scores them'), none);
-});
-
 Deno.test('scheduleMissingSuffix: names a calendar with no schedule in force, only when nothing else already does (#762)', () => {
-  assertEquals(scheduleMissingSuffix(true, false, 0), '; schedule read FAILED (public.trading_calendar_windows: no schedule in force)');
-  assertEquals(scheduleMissingSuffix(false, false, 0), '', 'a schedule was read');
-  assertEquals(scheduleMissingSuffix(true, true, 0), '', 'a failed calendar read is named by scoredMessage');
-  assertEquals(scheduleMissingSuffix(true, false, 2), '', 'scheduleReadSuffix already names it with the refused count');
+  assertEquals(scheduleMissingSuffix(true, false), '; schedule read FAILED (public.trading_calendar_windows: no schedule in force)');
+  assertEquals(scheduleMissingSuffix(false, false), '', 'a schedule was read');
+  assertEquals(scheduleMissingSuffix(true, true), '', 'a failed calendar read is named by scoredMessage');
 });

@@ -2,26 +2,26 @@
   "_comment": "GENERATED — do not hand-edit. Run node scripts/gen-architecture.mjs.",
   "schemaVersion": 1,
   "generated": {
-    "commit": "b37e98f340dac111cf65ef1940e882a3b1701888",
-    "commitShort": "b37e98f3",
+    "commit": "647d1eb0e2e2124aa42862644b950d825a9c0744",
+    "commitShort": "647d1eb0",
     "commitMeaning": "The source state this map describes. The map is committed on top of it, so this is the PARENT of the commit containing this file.",
-    "branch": "fix/weekly-run-limit",
+    "branch": "fix/week1-waits-for-opening-prices",
     "dirty": true,
     "dirtyPaths": [
       {
         "code": "M",
-        "path": "supabase/functions/process-week-results/index.ts"
+        "path": "supabase/functions/snapshot-week-start/index.ts"
       }
     ],
-    "timestamp": "2026-12-31T00:38:37Z",
-    "sourceHash": "sha256:e27ec638fdbfcf4396693d2d5b38587e256b76a7715a8656d704c23f95c57b2a",
+    "timestamp": "2026-12-31T01:52:20Z",
+    "sourceHash": "sha256:8f752684461b248d1dec9954ad814e01bbe7b390aee80312bc290d801adcdeb0",
     "command": "node scripts/gen-architecture.mjs",
     "generatorVersion": 1
   },
   "dbSnapshot": {
     "present": true,
     "capturedAt": "2026-12-30T03:21:40Z",
-    "ageHours": 21.3,
+    "ageHours": 22.5,
     "ageDays": 0.9,
     "staleAfterDays": 14,
     "stale": false,
@@ -1395,7 +1395,6 @@
           "job-status.test.ts",
           "outcome-record.test.ts",
           "playoff-progression.test.ts",
-          "scoring-eligibility-schedule.test.ts",
           "scoring-eligibility.test.ts",
           "season-completion.test.ts",
           "season-transition.test.ts",
@@ -1406,13 +1405,11 @@
           "week-closed.test.ts"
         ],
         "envVars": [
-          "ALPACA_API_KEY",
-          "ALPACA_API_SECRET",
           "SB_SECRET_KEY_CRON",
           "SB_SECRET_KEY_INTERNAL",
           "SUPABASE_URL"
         ],
-        "lines": 1443
+        "lines": 1293
       },
       "db": null,
       "declared": null,
@@ -1425,7 +1422,7 @@
       "kind": "edge-function",
       "source": {
         "path": "supabase/functions/process-week-results/index.ts",
-        "line": 423
+        "line": 412
       }
     },
     {
@@ -1685,7 +1682,7 @@
           "SB_SECRET_KEY_INTERNAL",
           "SUPABASE_URL"
         ],
-        "lines": 1177
+        "lines": 1194
       },
       "db": null,
       "declared": null,
@@ -1698,7 +1695,7 @@
       "kind": "edge-function",
       "source": {
         "path": "supabase/functions/snapshot-week-start/index.ts",
-        "line": 444
+        "line": 447
       }
     },
     {
@@ -20588,18 +20585,6 @@
     {
       "annotation": null,
       "verified": true,
-      "id": "e.fn.process-week-results->ext.alpaca-data",
-      "from": "fn.process-week-results",
-      "to": "ext.alpaca-data",
-      "protocol": "vendor-https",
-      "payload": "https://data.alpaca.markets/v2",
-      "callSites": [
-        "supabase/functions/_shared/week-price.ts:70"
-      ]
-    },
-    {
-      "annotation": null,
-      "verified": true,
       "id": "e.fn.process-week-results->mod.process-week-results/grouping",
       "from": "fn.process-week-results",
       "to": "mod.process-week-results/grouping",
@@ -20786,7 +20771,7 @@
       "protocol": "postgrest-rpc",
       "payload": "rpc('league_standings_ranked')",
       "callSites": [
-        "supabase/functions/process-week-results/index.ts:156",
+        "supabase/functions/process-week-results/index.ts:145",
         "supabase/functions/process-week-results/standings-sync.ts:71"
       ]
     },
@@ -20811,7 +20796,7 @@
       "protocol": "postgrest-rpc",
       "payload": "rpc('start_league_playoffs')",
       "callSites": [
-        "supabase/functions/process-week-results/index.ts:187"
+        "supabase/functions/process-week-results/index.ts:176"
       ]
     },
     {
@@ -20862,12 +20847,12 @@
       "from": "fn.process-week-results",
       "to": "tbl.drafts",
       "protocol": "postgrest-select",
-      "payload": ".from('drafts').select('user_id, symbol, entry_price, quantity')",
+      "payload": ".from('drafts').select('user_id, symbol, quantity')",
       "columns": [
-        "user_id, symbol, entry_price, quantity"
+        "user_id, symbol, quantity"
       ],
       "callSites": [
-        "supabase/functions/process-week-results/index.ts:762"
+        "supabase/functions/process-week-results/index.ts:740"
       ]
     },
     {
@@ -20927,8 +20912,8 @@
         "id, season_status, current_week, num_weeks, playoff_teams"
       ],
       "callSites": [
-        "supabase/functions/process-week-results/index.ts:280",
-        "supabase/functions/process-week-results/index.ts:372",
+        "supabase/functions/process-week-results/index.ts:269",
+        "supabase/functions/process-week-results/index.ts:361",
         "supabase/functions/process-week-results/season-completion.ts:185",
         "supabase/functions/process-week-results/standings-sync.ts:179",
         "supabase/functions/process-week-results/week-advance.ts:140",
@@ -20965,11 +20950,11 @@
         "week_end"
       ],
       "callSites": [
-        "supabase/functions/process-week-results/index.ts:162",
-        "supabase/functions/process-week-results/index.ts:251",
-        "supabase/functions/process-week-results/index.ts:298",
-        "supabase/functions/process-week-results/index.ts:389",
-        "supabase/functions/process-week-results/index.ts:526",
+        "supabase/functions/process-week-results/index.ts:151",
+        "supabase/functions/process-week-results/index.ts:240",
+        "supabase/functions/process-week-results/index.ts:287",
+        "supabase/functions/process-week-results/index.ts:378",
+        "supabase/functions/process-week-results/index.ts:513",
         "supabase/functions/process-week-results/season-completion.ts:205",
         "supabase/functions/process-week-results/standings-sync.ts:83",
         "supabase/functions/process-week-results/week-advance.ts:158"
@@ -20985,8 +20970,8 @@
       "payload": ".from('matchups').update()",
       "columns": [],
       "callSites": [
-        "supabase/functions/process-week-results/index.ts:1212",
-        "supabase/functions/process-week-results/index.ts:233"
+        "supabase/functions/process-week-results/index.ts:1091",
+        "supabase/functions/process-week-results/index.ts:222"
       ]
     },
     {
@@ -21819,7 +21804,7 @@
       "protocol": "postgrest-rpc",
       "payload": "rpc('schedule_snapshot_retry')",
       "callSites": [
-        "supabase/functions/snapshot-week-start/index.ts:157"
+        "supabase/functions/snapshot-week-start/index.ts:160"
       ]
     },
     {
@@ -21875,7 +21860,7 @@
         "user_id, symbol, quantity"
       ],
       "callSites": [
-        "supabase/functions/snapshot-week-start/index.ts:741"
+        "supabase/functions/snapshot-week-start/index.ts:745"
       ]
     },
     {
@@ -21891,8 +21876,8 @@
         "id, name, current_week, num_weeks, season_status, draft_status"
       ],
       "callSites": [
-        "supabase/functions/snapshot-week-start/index.ts:273",
-        "supabase/functions/snapshot-week-start/index.ts:536"
+        "supabase/functions/snapshot-week-start/index.ts:276",
+        "supabase/functions/snapshot-week-start/index.ts:539"
       ]
     },
     {
@@ -21908,8 +21893,8 @@
         "team1_user_id, team2_user_id, team1_gain, week_start, week_end, created_at"
       ],
       "callSites": [
-        "supabase/functions/snapshot-week-start/index.ts:239",
-        "supabase/functions/snapshot-week-start/index.ts:661"
+        "supabase/functions/snapshot-week-start/index.ts:242",
+        "supabase/functions/snapshot-week-start/index.ts:665"
       ]
     },
     {
@@ -21922,7 +21907,7 @@
       "payload": ".from('matchups').update()",
       "columns": [],
       "callSites": [
-        "supabase/functions/snapshot-week-start/index.ts:787"
+        "supabase/functions/snapshot-week-start/index.ts:791"
       ]
     },
     {
@@ -21937,7 +21922,7 @@
         "${cols}, id"
       ],
       "callSites": [
-        "supabase/functions/snapshot-week-start/index.ts:212"
+        "supabase/functions/snapshot-week-start/index.ts:215"
       ]
     },
     {
@@ -21953,8 +21938,8 @@
         "user_id, symbol, week_end_price"
       ],
       "callSites": [
-        "supabase/functions/snapshot-week-start/index.ts:327",
-        "supabase/functions/snapshot-week-start/index.ts:751"
+        "supabase/functions/snapshot-week-start/index.ts:330",
+        "supabase/functions/snapshot-week-start/index.ts:755"
       ]
     },
     {
@@ -21967,7 +21952,7 @@
       "payload": ".from('week_snapshots').update()",
       "columns": [],
       "callSites": [
-        "supabase/functions/snapshot-week-start/index.ts:397"
+        "supabase/functions/snapshot-week-start/index.ts:400"
       ]
     },
     {
@@ -21980,7 +21965,7 @@
       "payload": ".from('week_snapshots').upsert()",
       "columns": [],
       "callSites": [
-        "supabase/functions/snapshot-week-start/index.ts:1013"
+        "supabase/functions/snapshot-week-start/index.ts:1025"
       ]
     },
     {
@@ -34993,7 +34978,6 @@
         "mod.process-week-results/scoring-eligibility",
         "tbl.trades",
         "tbl.drafts",
-        "ext.alpaca-data",
         "tbl.league_standings",
         "tbl.leagues",
         "pg.complete_league_season"
@@ -35012,7 +34996,7 @@
           "edge": "e.fn.process-week-results->tbl.cron_job_status#upsert",
           "detail": "Job marked running before any work, and ended in exactly one terminal status by runJob. Written through the same-day overwrite rule, so the 22:00Z / Saturday no-op heals cannot replace the 21:15Z run's result.",
           "files": [
-            "supabase/functions/process-week-results/index.ts:472"
+            "supabase/functions/process-week-results/index.ts:459"
           ]
         },
         {
@@ -35020,7 +35004,7 @@
           "edge": "e.fn.process-week-results->tbl.matchups",
           "detail": "Pending matchups: team1_gain IS NULL, week_end in the past, league_type=matchup. The NULL filter is what makes a re-run idempotent.",
           "files": [
-            "supabase/functions/process-week-results/index.ts:545"
+            "supabase/functions/process-week-results/index.ts:532"
           ]
         },
         {
@@ -35028,7 +35012,7 @@
           "edge": "e.fn.process-week-results->mod.process-week-results/grouping",
           "detail": "One batch per (league_id, week_number), sorted week-ascending. Grouping by league alone was the original bug; the sort is load-bearing for week advancement.",
           "files": [
-            "supabase/functions/process-week-results/index.ts:614",
+            "supabase/functions/process-week-results/index.ts:601",
             "supabase/functions/process-week-results/grouping.ts:49"
           ]
         },
@@ -35037,7 +35021,7 @@
           "edge": "e.fn.process-week-results->tbl.week_snapshots",
           "detail": "Per batch, PAGED by id with an exact count (readWeekSnapshots in the private trades-read.ts): a short or count-less read skips the batch as scoring_inputs_fetch_failed rather than scoring on a subset. Presence of any row sets hasSnapshots (logging only); any week_end_price sets hasWeekEndPrices. The per-stock start gate (start-coverage.ts) refuses a manager while any stock held at the open has no start row.",
           "files": [
-            "supabase/functions/process-week-results/index.ts:680",
+            "supabase/functions/process-week-results/index.ts:661",
             "supabase/functions/process-week-results/trades-read.ts:109"
           ]
         },
@@ -35046,8 +35030,8 @@
           "edge": "e.fn.process-week-results->mod.process-week-results/scoring-eligibility",
           "detail": "GUARDS 1 & 2 — decideBatchScoring. A snapshot-less batch is skipped whole: stale_no_snapshots (>72h) or no_snapshots_week_gt_1. Freshness is checked first, and that order is load-bearing for ops labelling.",
           "files": [
-            "supabase/functions/process-week-results/index.ts:838",
-            "supabase/functions/process-week-results/scoring-eligibility.ts:249"
+            "supabase/functions/process-week-results/index.ts:809",
+            "supabase/functions/process-week-results/scoring-eligibility.ts:231"
           ]
         },
         {
@@ -35055,77 +35039,66 @@
           "edge": "e.fn.process-week-results->tbl.trades",
           "detail": "Both reads PAGED by id with an exact count (readLeagueTrades; a short read skips the batch). Mid-week trades inside [weekStart, weekEnd], then a second read bounded to week_end so a post-week sale cannot empty holdings and flip a win to an auto-loss.",
           "files": [
-            "supabase/functions/process-week-results/index.ts:737",
+            "supabase/functions/process-week-results/index.ts:716",
             "supabase/functions/process-week-results/trades-read.ts:83"
           ]
         },
         {
           "n": 8,
           "edge": "e.fn.process-week-results->tbl.drafts",
-          "detail": "Fallback scorer input — only reachable at week 1.",
+          "detail": "The drafted holdings: the ledger proof (all-cash managers) and the per-stock start gate read them.",
           "files": [
-            "supabase/functions/process-week-results/index.ts:762"
+            "supabase/functions/process-week-results/index.ts:740"
           ]
         },
         {
           "n": 9,
-          "edge": "e.fn.process-week-results->ext.alpaca-data",
-          "detail": "Current prices for the fallback scorer only, and only under the `regular` schedule (Guard 3c). One fetchWeekPrices call (_shared/week-price.ts, the price rule shared with both snapshot jobs) with no session bar: the last trade from this week onward, else a sane two-sided IEX midpoint, else the most recent real close from this week's sessions. Never throws: a failed request leaves its symbols unpriced (logged), and a manager holding any unpriced stock is refused (unscoreable_participant_no_current_price; the matchup stays pending), never scored at cost.",
+          "edge": "e.fn.process-week-results->mod.process-week-results/scoring-eligibility",
+          "detail": "GUARD 3a — decideUserScorer picks full | close_incomplete | cash_only | unscoreable per user. A user who held something and has no snapshot row is unscoreable in any week, on any schedule: their matchup waits for the week's own prices.",
           "files": [
-            "supabase/functions/process-week-results/index.ts:927",
-            "supabase/functions/_shared/week-price.ts:201",
-            "supabase/functions/_shared/week-price.ts:594"
+            "supabase/functions/process-week-results/index.ts:908",
+            "supabase/functions/process-week-results/scoring-eligibility.ts:331"
           ]
         },
         {
           "n": 10,
           "edge": "e.fn.process-week-results->mod.process-week-results/scoring-eligibility",
-          "detail": "GUARD 3a — decideUserScorer picks full | close_incomplete | cash_only | fallback | unscoreable per user. A snapshot-less user past week 1 is unscoreable: cumulative-from-entry is all-time P/L, not a weekly delta. index.ts reaches it only through decideUserScorerUnderSchedule (Guard 3c), which turns fallback into unscoreable under any schedule but `regular`.",
+          "detail": "GUARD 3b — decideMatchupScoring refuses any matchup containing an unscoreable participant. Byes gate on team1 only. Refused matchups keep team1_gain NULL and stay pending.",
           "files": [
-            "supabase/functions/process-week-results/index.ts:986",
-            "supabase/functions/process-week-results/scoring-eligibility.ts:355",
-            "supabase/functions/process-week-results/scoring-eligibility.ts:413"
+            "supabase/functions/process-week-results/index.ts:972",
+            "supabase/functions/process-week-results/scoring-eligibility.ts:378"
           ]
         },
         {
           "n": 11,
-          "edge": "e.fn.process-week-results->mod.process-week-results/scoring-eligibility",
-          "detail": "GUARD 3b — decideMatchupScoring refuses any matchup containing an unscoreable participant. Byes gate on team1 only. Refused matchups keep team1_gain NULL and stay pending.",
+          "edge": "e.fn.process-week-results->tbl.matchups#update",
+          "detail": "Winner written: regular-season bye = no result, empty portfolio = auto-loss, else dollar gain, tiebreak percent then playoff seed. A playoff winner then fills its next-round slot BY ADDRESS (playoff_round_number, bracket_position), conditional on the slot being empty.",
           "files": [
-            "supabase/functions/process-week-results/index.ts:1083",
-            "supabase/functions/process-week-results/scoring-eligibility.ts:477"
+            "supabase/functions/process-week-results/index.ts:1095"
           ]
         },
         {
           "n": 12,
-          "edge": "e.fn.process-week-results->tbl.matchups#update",
-          "detail": "Winner written: regular-season bye = no result, empty portfolio = auto-loss, else dollar gain, tiebreak percent then playoff seed. A playoff winner then fills its next-round slot BY ADDRESS (playoff_round_number, bracket_position), conditional on the slot being empty.",
-          "files": [
-            "supabase/functions/process-week-results/index.ts:1216"
-          ]
-        },
-        {
-          "n": 13,
           "edge": "e.fn.process-week-results->tbl.league_standings#update",
           "detail": "Derived, not added: league_standings_ranked(league, week) works the totals out of the scored regular-season games and only the rows that differ are written, as absolute values. Runs first in every run for every league in season (healStandings) and again after each batch, so a failed write is refused, the run is failed and the next one repairs it. The playoffs and the end of the season wait while a league is behind. Completed seasons are never touched.",
           "files": [
-            "supabase/functions/process-week-results/index.ts:1281",
-            "supabase/functions/process-week-results/index.ts:512",
+            "supabase/functions/process-week-results/index.ts:1160",
+            "supabase/functions/process-week-results/index.ts:499",
             "supabase/functions/process-week-results/standings-sync.ts:129"
           ]
         },
         {
-          "n": 14,
+          "n": 13,
           "edge": "e.fn.process-week-results->tbl.leagues#update",
           "detail": "current_week re-read per batch and advanced only when the batch IS the current week and every game of it is scored on both halves — so a guard-skipped week blocks advancement instead of being stepped over. The write is compare-and-set on the week read; a failed read or write refuses (skipped[]) and healMissedWeekAdvances retries it on the next run.",
           "files": [
-            "supabase/functions/process-week-results/index.ts:1303",
+            "supabase/functions/process-week-results/index.ts:1182",
             "supabase/functions/process-week-results/week-advance.ts:271",
             "supabase/functions/process-week-results/week-advance.ts:182"
           ]
         },
         {
-          "n": 15,
+          "n": 14,
           "edge": "e.fn.process-week-results->pg.complete_league_season",
           "detail": "Season end: champion and runner-up from the scored playoff final (round W of W). Every matchup league has playoffs (playoff_teams 2..managers, required since 20261012000000), so there is no standings-only completion path. The rpc's { error } is checked; a failed completion is refused and healUncompletedSeasons retries it on every run.",
           "files": [
@@ -35135,7 +35108,7 @@
           ]
         }
       ],
-      "annotation": "The most defensive path in the codebase, and the reason it is defensive is that a scored matchup is never selected again, so a fabricated score cannot be undone by re-running. (league_standings follows the scored games and repairs itself; the games do not.) Three guards therefore refuse rather than guess. Read them in order: decideBatchScoring kills a whole snapshot-less league-week; decideUserScorer marks an individual snapshot-less user unscoreable past week 1; decideMatchupScoring refuses any matchup containing one. All three exist because the fallback scorer returns cumulative-from-draft-entry P/L, which is only a valid weekly delta in week 1.",
+      "annotation": "The most defensive path in the codebase, and the reason it is defensive is that a scored matchup is never selected again, so a fabricated score cannot be undone by re-running. (league_standings follows the scored games and repairs itself; the games do not.) Three guards therefore refuse rather than guess. Read them in order: decideBatchScoring kills a whole snapshot-less league-week; decideUserScorer marks a user who held something and has no snapshot row unscoreable, in any week; decideMatchupScoring refuses any matchup containing one. A week is scored only from its own stored prices: the function asks for no price, and a game without them waits until the week-start and week-end runs have written them.",
       "unverified": []
     },
     {
@@ -35176,7 +35149,7 @@
           "edge": "e.fn.snapshot-week-start->ext.alpaca-data",
           "detail": "Historical bars for week-start prices.",
           "files": [
-            "supabase/functions/snapshot-week-start/index.ts:264"
+            "supabase/functions/snapshot-week-start/index.ts:267"
           ]
         },
         {
@@ -35184,7 +35157,7 @@
           "edge": "e.fn.snapshot-week-start->tbl.week_snapshots",
           "detail": "ALL-OR-NOTHING per league-week under `regular`; off it each STOCK is written when its price arrives (a stock with no trade yet gets no row until a later run). Completeness and the heal count PER POSITION against the holdings at the open (fixed in 2caf9f8, per position since 2026-12-21); a heal never rewrites an existing row. The close and the scorer refuse a manager while any stock held at the open has no row.",
           "files": [
-            "supabase/functions/snapshot-week-start/index.ts:327"
+            "supabase/functions/snapshot-week-start/index.ts:330"
           ]
         },
         {
@@ -35192,7 +35165,7 @@
           "edge": "e.fn.snapshot-week-start->pg.schedule_snapshot_retry",
           "detail": "Retry scheduling, shared with snapshot-week-end.",
           "files": [
-            "supabase/functions/snapshot-week-start/index.ts:157"
+            "supabase/functions/snapshot-week-start/index.ts:160"
           ]
         }
       ],
@@ -37336,7 +37309,7 @@
   "orphanAnnotations": [],
   "stats": {
     "nodes": 472,
-    "edges": 1099,
+    "edges": 1098,
     "flows": 7,
     "drift": 51,
     "driftHigh": 0,
@@ -37541,8 +37514,8 @@
       "supabase/functions/preview-league/index.ts:108 -> member_invite_resolve",
       "supabase/functions/preview-league/index.ts:34 -> check_and_bump_rate_limit",
       "supabase/functions/preview-league/index.ts:37 -> check_and_bump_rate_limit",
-      "supabase/functions/process-week-results/index.ts:156 -> league_standings_ranked",
-      "supabase/functions/process-week-results/index.ts:187 -> start_league_playoffs",
+      "supabase/functions/process-week-results/index.ts:145 -> league_standings_ranked",
+      "supabase/functions/process-week-results/index.ts:176 -> start_league_playoffs",
       "supabase/functions/process-week-results/season-completion.ts:134 -> complete_league_season",
       "supabase/functions/process-week-results/standings-sync.ts:71 -> league_standings_ranked",
       "supabase/functions/process-week-results/waiver-reset.ts:31 -> reset_due_waiver_orders",
@@ -37556,7 +37529,7 @@
       "supabase/functions/record-trade/preview-gate.ts:72 -> check_and_bump_rate_limit",
       "supabase/functions/refresh-market-calendar/index.ts:189 -> apply_market_calendar",
       "supabase/functions/snapshot-week-end/index.ts:114 -> schedule_snapshot_retry",
-      "supabase/functions/snapshot-week-start/index.ts:157 -> schedule_snapshot_retry",
+      "supabase/functions/snapshot-week-start/index.ts:160 -> schedule_snapshot_retry",
       "supabase/functions/validate-and-record-pick/index.ts:129 -> check_and_bump_rate_limit",
       "supabase/functions/validate-and-record-pick/index.ts:132 -> check_and_bump_rate_limit"
     ],
@@ -37781,16 +37754,16 @@
       "supabase/functions/preview-league/index.ts:92 -> league_invites.select",
       "supabase/functions/preview-league/index.ts:96 -> leagues.select",
       "supabase/functions/preview-league/inviter.ts:38 -> user_profiles.select",
-      "supabase/functions/process-week-results/index.ts:1212 -> matchups.update",
-      "supabase/functions/process-week-results/index.ts:162 -> matchups.select",
-      "supabase/functions/process-week-results/index.ts:233 -> matchups.update",
-      "supabase/functions/process-week-results/index.ts:251 -> matchups.select",
-      "supabase/functions/process-week-results/index.ts:280 -> leagues.select",
-      "supabase/functions/process-week-results/index.ts:298 -> matchups.select",
-      "supabase/functions/process-week-results/index.ts:372 -> leagues.select",
-      "supabase/functions/process-week-results/index.ts:389 -> matchups.select",
-      "supabase/functions/process-week-results/index.ts:526 -> matchups.select",
-      "supabase/functions/process-week-results/index.ts:762 -> drafts.select",
+      "supabase/functions/process-week-results/index.ts:1091 -> matchups.update",
+      "supabase/functions/process-week-results/index.ts:151 -> matchups.select",
+      "supabase/functions/process-week-results/index.ts:222 -> matchups.update",
+      "supabase/functions/process-week-results/index.ts:240 -> matchups.select",
+      "supabase/functions/process-week-results/index.ts:269 -> leagues.select",
+      "supabase/functions/process-week-results/index.ts:287 -> matchups.select",
+      "supabase/functions/process-week-results/index.ts:361 -> leagues.select",
+      "supabase/functions/process-week-results/index.ts:378 -> matchups.select",
+      "supabase/functions/process-week-results/index.ts:513 -> matchups.select",
+      "supabase/functions/process-week-results/index.ts:740 -> drafts.select",
       "supabase/functions/process-week-results/season-completion.ts:185 -> leagues.select",
       "supabase/functions/process-week-results/season-completion.ts:205 -> matchups.select",
       "supabase/functions/process-week-results/standings-sync.ts:102 -> league_standings.upsert",
@@ -37827,17 +37800,17 @@
       "supabase/functions/snapshot-week-end/index.ts:590 -> matchups.update",
       "supabase/functions/snapshot-week-end/index.ts:701 -> week_snapshots.upsert",
       "supabase/functions/snapshot-week-end/index.ts:717 -> week_snapshots.update",
-      "supabase/functions/snapshot-week-start/index.ts:1013 -> week_snapshots.upsert",
-      "supabase/functions/snapshot-week-start/index.ts:212 -> trades.select",
-      "supabase/functions/snapshot-week-start/index.ts:239 -> matchups.select",
-      "supabase/functions/snapshot-week-start/index.ts:273 -> leagues.select",
-      "supabase/functions/snapshot-week-start/index.ts:327 -> week_snapshots.select",
-      "supabase/functions/snapshot-week-start/index.ts:397 -> week_snapshots.update",
-      "supabase/functions/snapshot-week-start/index.ts:536 -> leagues.select",
-      "supabase/functions/snapshot-week-start/index.ts:661 -> matchups.select",
-      "supabase/functions/snapshot-week-start/index.ts:741 -> drafts.select",
-      "supabase/functions/snapshot-week-start/index.ts:751 -> week_snapshots.select",
-      "supabase/functions/snapshot-week-start/index.ts:787 -> matchups.update",
+      "supabase/functions/snapshot-week-start/index.ts:1025 -> week_snapshots.upsert",
+      "supabase/functions/snapshot-week-start/index.ts:215 -> trades.select",
+      "supabase/functions/snapshot-week-start/index.ts:242 -> matchups.select",
+      "supabase/functions/snapshot-week-start/index.ts:276 -> leagues.select",
+      "supabase/functions/snapshot-week-start/index.ts:330 -> week_snapshots.select",
+      "supabase/functions/snapshot-week-start/index.ts:400 -> week_snapshots.update",
+      "supabase/functions/snapshot-week-start/index.ts:539 -> leagues.select",
+      "supabase/functions/snapshot-week-start/index.ts:665 -> matchups.select",
+      "supabase/functions/snapshot-week-start/index.ts:745 -> drafts.select",
+      "supabase/functions/snapshot-week-start/index.ts:755 -> week_snapshots.select",
+      "supabase/functions/snapshot-week-start/index.ts:791 -> matchups.update",
       "supabase/functions/symbol-name/index.ts:68 -> symbols.select",
       "supabase/functions/symbols-search/index.ts:160 -> symbols.select",
       "supabase/functions/symbols-search/index.ts:169 -> symbols.select",
@@ -38133,7 +38106,7 @@
       "supabase/functions/process-week-results/standings-sync.ts:102 on_conflict league_standings (league_id,user_id)",
       "supabase/functions/refresh-symbols/index.ts:170 on_conflict symbols (symbol)",
       "supabase/functions/snapshot-week-end/index.ts:701 on_conflict week_snapshots (league_id,user_id,week_number,symbol)",
-      "supabase/functions/snapshot-week-start/index.ts:1013 on_conflict week_snapshots (league_id,user_id,week_number,symbol)",
+      "supabase/functions/snapshot-week-start/index.ts:1025 on_conflict week_snapshots (league_id,user_id,week_number,symbol)",
       "supabase/migrations/20250819185319_leagues_rules.sql:11 drop leagues_budget_mode_check",
       "supabase/migrations/20250819185319_leagues_rules.sql:2 drop leagues_num_participants_check",
       "supabase/migrations/20251210100000_create_user_profiles.sql:10 create_unique_index user_profiles (LOWER(username) user_profiles_username_unique",

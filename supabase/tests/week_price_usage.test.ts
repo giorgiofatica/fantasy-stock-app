@@ -23,8 +23,9 @@ function sourceFiles(dir: string): string[] {
   return out;
 }
 
-Deno.test('the three scoring functions price through _shared/week-price.ts', () => {
-  for (const fn of SCORING_FUNCTIONS) {
+Deno.test('both snapshot jobs price through _shared/week-price.ts; the scorer asks for no price', () => {
+  assert(!read('process-week-results/index.ts').includes('_shared/week-price.ts'), 'process-week-results scores stored prices only');
+  for (const fn of ['snapshot-week-start', 'snapshot-week-end']) {
     const src = read(`${fn}/index.ts`);
     assert(
       /import \{[^}]*\bfetchWeekPrices\b[^}]*\} from '\.\.\/_shared\/week-price\.ts'/.test(src),

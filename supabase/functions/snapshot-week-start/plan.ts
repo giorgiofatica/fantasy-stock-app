@@ -326,7 +326,7 @@ export function heldVerdict(held: ReadonlyArray<HeldManager>, deadlineMs: number
 import { weekCut, type Coverage as MarketCalendarCoverage, type TradingWindow, type WeekCutRefusal } from '../_shared/week-window.ts';
 import { storedWindowMatches } from '../_shared/week-select.ts';
 import {
-  CLOCK_SKEW_MS, liveWindowFor, prevCloseAllowed, prevCloseRange, type WeekPriceRequest,
+  CLOCK_SKEW_MS, liveWindowFor, prevCloseAllowed, prevCloseRange, type PrevCloseRange, type WeekPriceRequest,
 } from '../_shared/week-price.ts';
 
 export type WeekWindowPlan =
@@ -417,8 +417,44 @@ export const WEEK_START_MAX_ATTEMPTS = 3;
 // midpoint from THIS session (open .. now + skew), and only when the session is
 // today (../_shared/week-price.ts liveWindowFor). Then, on the LAST attempt or
 // for a past session only (prevCloseAllowed), step 5: the most recent real
-// close in the PREV_CLOSE_MAX_SESSIONS calendar sessions before the open.
+// close before the open (startCloseRange).
 // ---------------------------------------------------------------------------
+
+/**
+ * How far back a stock's most recent real close may stand in for its opening price once the
+ * open session is PAST, in sessions (about three months). The days before a past open never
+ * change, so with the usual PREV_CLOSE_MAX_SESSIONS a stock with no trade on our feed in them
+ * was refused by every later run too, and its week was never scored. PRODUCT_RULES (2026-11-17)
+ * rules that out: no week stays unscored because a stock has no price. The number is a bound,
+ * not a ruling: past it the stock has no opening price, the week waits, and the run says so.
+ */
+export const OLDER_CLOSE_MAX_SESSIONS = 60;
+
+/** Step 5's range for an opening price: on the open session's own day the usual one, after it the longer one. PURE. */
+export function startCloseRange(
+  sessions: ReadonlyArray<{ sessionDate: string }>,
+  openSessionDate: string,
+  now: Date,
+): PrevCloseRange | null {
+  const past = now.toISOString().slice(0, 10) > openSessionDate;
+  return prevCloseRange(sessions, openSessionDate, past ? { maxSessions: OLDER_CLOSE_MAX_SESSIONS } : {});
+}
+
+/** The stocks whose close is from before the usual range, with its date: these are named in the run's report. PURE. */
+export function olderCloses(
+  closeDates: ReadonlyMap<string, string>,
+  sessions: ReadonlyArray<{ sessionDate: string }>,
+  openSessionDate: string,
+): Record<string, string> {
+  const usual = prevCloseRange(sessions, openSessionDate);
+  return Object.fromEntries([...closeDates].filter(([, date]) => usual === null || date < usual.fromDate).sort());
+}
+
+/** The report's words for them, or null when there are none. PURE. */
+export function olderCloseNote(closes: Record<string, string>): string | null {
+  const named = Object.entries(closes).sort().map(([symbol, date]) => `${symbol} ${date}`);
+  return named.length === 0 ? null : `opening price from an older close: ${named.join(', ')}`;
+}
 
 export function weekStartPriceRequest(input: {
   symbols: Iterable<string>;
@@ -435,7 +471,7 @@ export function weekStartPriceRequest(input: {
     bar: { sessionDate: window.openSessionDate, field: 'o' },
     live,
     prevClose: prevCloseAllowed(input.attempt, input.maxAttempts, live)
-      ? prevCloseRange(input.sessions, window.openSessionDate)
+      ? startCloseRange(input.sessions, window.openSessionDate, now)
       : null,
   };
 }
