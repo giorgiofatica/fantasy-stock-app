@@ -25,6 +25,8 @@ const root = arg('out') ?? 'local/test-reports';
 const realNow = () => performance.timeOrigin + performance.now();
 const started = realNow();
 const seasons: SeasonResult[] = [];
+/** Name what a season broke as soon as it is over: writing it down can still fail (a trace too long for one string), and a run must never end without saying why. */
+const named = (s: SeasonResult) => { for (const v of s.violations) console.error(`season ${s.seed}: ${v.rule} ${v.what} Expected: ${v.expected}. Found: ${v.found}.`); return s; };
 const scenario = (arg('scenario') ?? 'week') as Scenario;
 const hours = (arg('hours') ?? 'regular') as Hours;
 if (!['regular', 'extended'].includes(hours)) throw new Error(`run.ts: no hours are called ${hours}`);
@@ -43,11 +45,11 @@ if (new Set(plays.map((p) => p.seed)).size !== plays.length) throw new Error('ru
 const jobs = Math.max(1, Number(arg('jobs') ?? navigator.hardwareConcurrency));
 const result = arg('result');
 if (result) { // a child process: one season, handed back as JSON
-  await Deno.writeTextFile(result, JSON.stringify(await runSeason(seeds[0], '', undefined, scenario, hours, answers)));
+  await Deno.writeTextFile(result, JSON.stringify(named(await runSeason(seeds[0], '', undefined, scenario, hours, answers))));
   Deno.exit(0);
 }
 if (plays.length === 1 || jobs === 1) {
-  for (const p of plays) seasons.push(await runSeason(p.seed, '', undefined, p.scenario, p.hours ?? hours, answers));
+  for (const p of plays) seasons.push(named(await runSeason(p.seed, '', undefined, p.scenario, p.hours ?? hours, answers)));
 } else {
   // one process per seed, `jobs` at a time: each has its own clock, database and random stream
   const parts = `${root}/.parts-${Deno.pid}`;
@@ -75,7 +77,6 @@ if (part) { // no report of its own: the last job writes the one report
   const done: Part = { part, commit: new TextDecoder().decode(stdout).trim(), startedAtReal: started, seconds: (realNow() - started) / 1000, seasons: handOver(part, seasons) };
   await Deno.mkdir(root, { recursive: true });
   await Deno.writeTextFile(`${root}/${partFile(part)}`, JSON.stringify(done));
-  for (const s of seasons) for (const v of s.violations) console.log(`season ${s.seed}: ${v.rule} ${v.what} Expected: ${v.expected}. Found: ${v.found}.`);
   const failed = seasons.filter((s) => s.violations.length).length;
   console.log(`${seasons.length} seasons played in ${Math.round(done.seconds)} seconds, ${failed} broke a rule. The whole report is the last job's.`);
   Deno.exit(failed ? 1 : 0);

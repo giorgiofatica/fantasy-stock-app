@@ -212,6 +212,7 @@ export class World {
         if (w.hanging && kind === 'rest/v1' && fn === 'drafts' && e.method === 'POST' && e.status === 201) {
           for (const x of [e.reqBody].flat() as Array<{ league_id: string; pick_number: number }>) w.hanging.current()?.picks.push(`${x.league_id}#${x.pick_number}`);
         }
+        if (fn === 'claim_draft_turn_lease') w.hanging?.current()?.turns.add((e.reqBody as { p_league_id: string }).p_league_id);
         if (!fn || !e.user) return;
         w.replies.push({ at: clock.now(), user: e.user, what: fn, body: e.resBody ?? '' });
         if (kind === 'rest/v1') return;

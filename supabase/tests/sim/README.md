@@ -36,7 +36,8 @@ opens: 7:59:58, 8:30, 8:59:30 and 9:00:03 PM; its list is at the top of `scenari
 request and never answers: over a draft's first two turns, Monday's open, two managers' trades and Friday's close with all its retries; the list is at the top of
 `scenario_hanging_week.ts`. A run the server would stop is stopped after `SERVER_CUT_MS` (`hanging.ts`), an assumption nobody has measured. `hanging-opens` is the same week
 with prices gone from Monday's open until Tuesday's last retry, and two weeks more: some leagues have no opening prices until
-`snapshot-week-start-heal` saves them midweek. Neither is in the nightly run. `outage` breaks the prices from the opening of the
+`snapshot-week-start-heal` saves them midweek. With an even seed they stay gone until after that job's first run on Wednesday, and two managers trade before
+Thursday's run saves what everybody held at the open. Neither is in the nightly run. `outage` breaks the prices from the opening of the
 hours in force: 9:30 AM today, 9:00 PM the evening before on the 23-hour day. Every scenario checks the draft rules D1 to D9 on every league it has, the
 trading rules O2 to O6 and O8, the claim rules C1 to C8 on whatever claims it makes, and the scoring and
 season rules W2, W3, W5 to W10, S1 and S3 to S5 on whatever it scored. The report names every rule of the rubric that was not checked.

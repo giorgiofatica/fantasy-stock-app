@@ -4,7 +4,7 @@
  */
 import { assertEquals } from 'jsr:@std/assert';
 import { Rubric } from './rubric_checks.ts';
-import { checkDraft, choiceAt, type DraftBook, type DraftOpts, type DraftPick, type DraftTape, pickerAt, seatsAt } from './draft_checks.ts';
+import { checkDraft, choiceAt, type DraftBook, type DraftOpts, type DraftPick, type DraftTape, pickerAt, seatsAt, silentIn } from './draft_checks.ts';
 import { type Fault, instant, PriceWorld } from './price_world.ts';
 import { fetchFillPrice } from '../../functions/_shared/alpaca-price.ts';
 import { alpacaGetter, fetchDataPrice } from '../../functions/_shared/price-state.ts';
@@ -197,6 +197,12 @@ Deno.test('D7: a stock whose price did not answer in that very search is passed 
   assertEquals([eighth('S8', ['S10', 'S8'], quiet(7, 'S10')), eighth('S10', [], quiet(7, 'S9'))], [1, 1]); // an earlier search excuses nothing
   assertEquals([eighth('S8', ['S10', 'S9', 'S8'], quiet(8, 'S10')), eighth('S8', [], quiet(8, 'S9'))], [1, 1]); // S9 in the queue, S10 by size: it answered
   assertEquals(eighth('S10', ['S10', 'S8'], quiet(8)), 0);
+});
+Deno.test('D7: a run that searched for two leagues excuses no pick, as nobody can tell whose search went unanswered', () => {
+  const run = (...turns: string[]) => ({ quiet: new Set(['S9', 'S10']), answered: new Set(['S9']), picks: ['A#8', 'B#3'], turns: new Set(turns) });
+  assertEquals([...silentIn([run('A')], 'A')], [[8, ['S10']]]); // S9 was asked for again, and answered
+  assertEquals([...silentIn([run('A', 'B')], 'A')], []);
+  assertEquals([...silentIn([run('A', 'B'), { ...run('B'), picks: ['B#4'] }], 'B')], [[4, ['S10']]]); // each run is judged by itself
 });
 Deno.test('D7: a budget rules out what is too dear and what leaves too little', () => {
   // u4 picks fourth and fifth, the others have three more to buy and take S1 to S3: u4 must keep $40 for S4

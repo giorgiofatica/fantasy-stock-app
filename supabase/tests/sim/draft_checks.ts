@@ -8,6 +8,7 @@
  * out here, never asked of the app.
  */
 import type { World } from './world.ts';
+import type { HangingRun } from './hanging.ts';
 import type { Rubric } from './rubric_checks.ts';
 import { instant } from './price_world.ts';
 
@@ -46,6 +47,14 @@ export interface DraftBook {
   /** By pick: the stocks the search that made it asked for and never got an answer about (hanging.ts). */
   silent?: Map<number, string[]>;
 }
+/**
+ * `silent` of one league. A price request does not say which league it is for, and one sweep can search for several leagues side by
+ * side. So a run that took up the turns of more than one league excuses nothing: D7 then fails a pick it might have to allow, never
+ * the other way round. No scenario drafts two leagues while prices hang; one that does has to tell the searches apart first.
+ */
+export const silentIn = (runs: Array<Pick<HangingRun, 'quiet' | 'answered' | 'picks' | 'turns'>>, leagueId: string): Map<number, string[]> =>
+  new Map(runs.filter((x) => x.turns.size < 2).flatMap((x) => x.picks.filter((k) => k.startsWith(`${leagueId}#`))
+    .map((k) => [Number(k.split('#')[1]), [...x.quiet].filter((s) => !x.answered.has(s))] as [number, string[]])));
 export interface DraftTape {
   priceAt(symbol: string, ms: number): number;
   hasPrice(symbol: string, ms: number): boolean;
@@ -404,7 +413,7 @@ export async function readDraft(w: World, leagueId: string): Promise<DraftBook> 
         ? [{ at: c.at, user: c.user, symbol: String(x.symbol), ok: a.ok === true, reason: a.reason }] : [];
     }),
     stocks: new Map(stocks.map((s) => [s.symbol, { draftable: s.is_draftable, categories: s.cats ?? [], cap: orNull(s.cap) }])),
-    silent: new Map((w.hanging?.runs ?? []).flatMap((x) => x.picks.filter((k) => k.startsWith(`${leagueId}#`)).map((k) => [Number(k.split('#')[1]), [...x.quiet].filter((s) => !x.answered.has(s))] as [number, string[]]))),
+    silent: silentIn(w.hanging?.runs ?? [], leagueId),
     anyStock: l.allow_undraftable as unknown as boolean,
     queues: w.rpcCalls.filter((c) => c.fn === 'set_draft_queue' && c.req.p_league_id === leagueId && (c.res as { ok?: boolean } | undefined)?.ok === true).map((c) => ({ at: c.at, user: c.user, symbols: c.req.p_symbols as string[] })),
   };

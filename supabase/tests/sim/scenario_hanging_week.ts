@@ -71,7 +71,12 @@ export async function playHanging(w: World, noOpens = false): Promise<HangingFac
   const one = async (sql: string, p: unknown[] = []) => (await w.sqlOwner.query<{ n: number }>(sql, p)).rows[0].n;
   const need = (what: string, met: boolean) => { if (met) say(`came up: ${what}`); else facts.missing.push(what); };
   const none = { data: null, error: { message: 'the server stopped it' } } as unknown as Reply;
-  const ask = (m: { id: string }, fn: string, body: Record<string, unknown>) => async () => await w.asks(fn, () => w.as(m.id).functions.invoke(fn, { body }) as PromiseLike<Reply>) ?? none;
+  /** A manager's request. The app always has to answer it itself: one the server stopped is no refusal, whatever the play expected. */
+  const ask = (m: { id: string }, fn: string, body: Record<string, unknown>) => async () => {
+    const at = clock.now(), r = await w.asks(fn, () => w.as(m.id).functions.invoke(fn, { body }) as PromiseLike<Reply>);
+    if (r === null) facts.surprises.push({ what: `A manager's request (${fn}) was never answered: the server stopped it.`, expected: 'an answer, yes or no', found: `none after ${(clock.now() - at) / 1000} s`, at });
+    return r ?? none;
+  };
   const until = (t: number) => w.scheduler.runUntil(t);
 
   const ids = await manyLeagues(w, LEAGUES, say, true), last = ids.at(-1)!;

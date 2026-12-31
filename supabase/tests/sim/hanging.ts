@@ -25,6 +25,7 @@ export interface HangingRun {
   /** Its requests that hung, and those of them that had no limit of their own. */ hung: number; unlimited: string[];
   /** The stocks whose price it asked for and got no answer about, those it did get one about, and the draft picks it made (`league#pick`). */
   quiet: Set<string>; answered: Set<string>; picks: string[];
+  /** The leagues whose draft turn it took up. */ turns: Set<string>;
   /** Requests on their way now: those that hang, and all others. */ asleep: number; busy: number;
 }
 interface Sleep { run: HangingRun; until: number; end: () => void }
@@ -78,7 +79,7 @@ export class Hanging {
 
   /** Start one run of a job. `done` is its answer once it has ended by itself, or null once it was stopped. */
   async start<T>(no: number, fn: string, work: () => Promise<T>): Promise<{ run: HangingRun; done: Promise<T | null> }> {
-    const run: HangingRun = { no, fn, at: clock.now(), hung: 0, unlimited: [], quiet: new Set(), answered: new Set(), picks: [], asleep: 0, busy: -1 }, later: Promise<unknown>[] = [];
+    const run: HangingRun = { no, fn, at: clock.now(), hung: 0, unlimited: [], quiet: new Set(), answered: new Set(), picks: [], turns: new Set(), asleep: 0, busy: -1 }, later: Promise<unknown>[] = [];
     this.runs.push(run);
     const stopped = new Promise<null>((r) => this.stops.set(run, () => r(null)));
     const whole = label.run({ run, later }, async () => {

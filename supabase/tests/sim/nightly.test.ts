@@ -83,3 +83,11 @@ Deno.test('nightly: the workflow plays each part in a job of its own, and always
   assertEquals([...yml.matchAll(/^permissions:\n((?: {2}.*\n)+)/gm)].map((m) => m[1]), ['  contents: read\n']);
   assertEquals(rulesIn(await at('docs/testing/RUBRIC.md')).sort(), [...RUBRIC_IDS].sort());
 });
+
+Deno.test('run.ts: what a season broke is named even when writing its result down fails', async () => {
+  // the night season cannot be played on today's hours: it breaks RUN at once. The result has nowhere to go.
+  const { success, stderr } = await new Deno.Command('deno', { stdout: 'null', stderr: 'piped',
+    args: ['run', '--frozen', '--allow-all', new URL('./run.ts', import.meta.url).pathname, '--seed', '7', '--scenario', 'night', '--result', '/no-such-folder/7.json'] }).output();
+  const said = new TextDecoder().decode(stderr);
+  assertEquals([success, /^season 7: RUN The season could not be played to its end/m.test(said), said.includes('No such file or directory')], [false, true, true]);
+});
