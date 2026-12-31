@@ -925,6 +925,25 @@ Deno.test({ ...OPTS, name: '2a: a league that fails EVERY firing and spends the 
   }
 });
 
+Deno.test({ ...OPTS, name: '2a (regular): both jobs start at the league the firing minute names, on the regular hours too, so the run limit never leaves the same leagues for last' }, async () => {
+  const db = await freshDb();
+  try {
+    await seedBudgetLeagues(db);
+    await db.query(`update trading_schedule_in_force set schedule = 'regular'`);
+    await db.query(`delete from drafts where symbol like 'TH%'`);
+    let minute = Date.parse('2026-12-21T15:05:00Z');
+    while (firingOffset(minute, 3) !== 2) minute += 60_000; // the third league first, then the first two
+    for (const fn of ['snapshot-week-start', 'snapshot-week-end'] as const) {
+      const r = await withClock(() => minute, () => fire(db, fn));
+      const order = (r.body.results as Row[]).map((x) => x.leagueId);
+      assertEquals([order[0], order.at(-1)], [LEAGUE_B, LEAGUE_A], `${fn}: ${JSON.stringify(order)}`);
+    }
+    assertEquals(await coverage(db), { 'Budget A:U2': [1, 1, 1], 'Budget B:U2': [1, 1, 1] });
+  } finally {
+    await db.close();
+  }
+});
+
 Deno.test({ ...OPTS, name: '2a (week END): a league that fails EVERY close and spends the budget cannot starve the league behind it: the firing order rotates' }, async () => {
   const db = await freshDb();
   badFails = 'end';

@@ -78,6 +78,11 @@ function env(k: string) { return Deno.env.get(k) ?? ''; }
 // ~3 days covers a normal week_end -> cron run plus a retry.
 const FALLBACK_MAX_AGE_HOURS = 72;
 
+// Once a run is this old it asks for no more latest prices, so a supplier that hangs (up to about 30 s a
+// league) cannot keep it going until the platform stops it at 150 s, before its ending status. The
+// managers left without a price are refused and stay pending; leagues with stored prices are scored.
+const LATEST_PRICE_READ_BY_MS = 90_000;
+
 // Simple response helper
 const json = (b: unknown, s = 200) =>
   new Response(JSON.stringify(b), {
@@ -911,7 +916,11 @@ Deno.serve(async (req) => {
           ledger: ledgerStates.get(userId),
         }, scheduleInForce) === 'fallback'
       );
-      if (ALPACA_KEY && ALPACA_SECRET && symbols.size > 0 && needsLatestPrice) {
+      const priceReadTooLate = needsLatestPrice && Date.now() - now.getTime() >= LATEST_PRICE_READ_BY_MS;
+      if (priceReadTooLate) {
+        console.error(`League ${leagueId} week ${weekNumber}: no latest price asked for, the run is past ${LATEST_PRICE_READ_BY_MS / 1000}s; left for the next run`);
+      }
+      if (ALPACA_KEY && ALPACA_SECRET && symbols.size > 0 && needsLatestPrice && !priceReadTooLate) {
         // A trade or sane midpoint from this week onward, else step 5: the most
         // recent real close from this week's sessions (never one from before it).
         // All in ../_shared/week-price.ts scoringPriceRequest (pure, tested).
