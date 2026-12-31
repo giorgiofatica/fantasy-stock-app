@@ -791,21 +791,42 @@ building anything, and don't reopen a rule without him.
     - **How far back is the builder's bound, not a rule:** 60 trading days, about three
       months, as the Orchestrator proposed (the saved calendar reaches further). A stock
       past it has no opening price and its league waits, and the run says so.
-    - The Planner's conditions: the run's report names each stock priced this way and
-      the date of the close used, and the row keeps its source (`prev_close`), so an old
-      opening price is never silent.
+    - The Planner's condition: the run's report names each stock priced this way and
+      the date of the close used, so an old opening price is never silent. As built,
+      the run's saved status carries "opening price from an older close:" with each
+      stock and date (`olderCloseNote`, read by the Planner at `647d1eb0`).
+      - *(Corrected the same evening.)* The Planner first also asked that the saved row
+        keep where its price came from. It cannot: `week_snapshots` has no such column,
+        and `prev_close` lives only in the run's result and log (the Orchestrator's
+        correction; the Planner had not checked the table). The saved status line is
+        the record. A column would be a migration and is not asked for.
     - What it costs, accepted: that one stock's gain for the week is measured from a
       close that can be weeks old, so it takes in moves from before the week. One stock
       of one portfolio, at a real sale price, against a league that never moves again.
+    - **Also accepted, and wider than this case: nothing in the app knows about a share
+      split** (found by the Orchestrator; the Planner found no split handling in
+      `supabase/functions` on main `28a20f9c` and no ruling on it here). The supplier's
+      daily prices are not adjusted for splits, so a split between the old close and
+      the week gives a wrong gain. That was already true of the five days; 60 makes it
+      a little more likely. The same holds for a stock that splits inside a week, with
+      no stand-in involved. No work on it now. It belongs with the bought-out case in
+      the plan the Planner owes for what happens to a held stock when its company does
+      something to its shares.
     - What it does not settle: a stock with no trade in the whole week still has no
       closing price (a close from before the week is never a week's closing price), so
       a stock that has stopped trading still holds its league. That is the bought-out
       ruling below, not built, and the plan the Planner owes.
-    - It is a case of today's hours and of the one exchange. On the longer hours the
-      week's edges are read from every exchange's trades (the price spec, section 7).
-    - Not built. With it the first-week change (Trading, "A game is never scored from
-      the draft price; it waits") can merge: without it that change would leave such a
-      league's first week unscored, where the draft-price stand-in used to score it.
+    - It was found on today's hours and the one exchange. On the longer hours the
+      week's edges are read from every exchange's trades (the price spec, section 7),
+      and the build applies the longer look-back there too.
+    - With it the first-week change (Trading, "A game is never scored from the draft
+      price; it waits") can merge: without it that change would leave such a league's
+      first week unscored, where the draft-price stand-in used to score it.
+    - Built the same evening, not on main: `647d1eb0`, local, on the branch of the
+      first-week change (`05044f03`) and the run-limit fix. Read by the Planner
+      (`snapshot-week-start/plan.ts`): `OLDER_CLOSE_MAX_SESSIONS = 60`, used only when
+      today's date is after the opening day's. Its checks and an independent review
+      were still running (the Orchestrator's account).
   - **A stock held on Monday, sold in the week, with no trade on Friday: its league's week
     closes a few minutes after the others, and that is accepted** (the Planner's reading,
     2026-12-26; raised by the Orchestrator as STATUS item 88, with the recommendation to
