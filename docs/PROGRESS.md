@@ -38,6 +38,7 @@ Entries begin with the Recorder's first pass.
 - #825 (the earlier part of this record, and a new rule with its plan: one card per claim on the Claims report, not built) merged at 3:09 PM PT, its CI green. #826 (simulator checks of that report) was open.
 - **Later that afternoon (the Orchestrator's account):** the one-card-per-claim change is built and the Design Lead passed it; not on `main`. #826 is green and not merged (read by me). For Thursday's 6:30 AM PT open, Giorgio was asked to place two claims; not yet confirmed.
 - **Evening (read by me on GitHub):** #826 merged at 4:25 PM PT, CI green; nothing to deploy. #827, one card per claim on the Claims report, was open with green checks.
+- #827 merged at 7:08 PM PT (app only; no build with it is recorded). The new Claims report rules (C11 to C13) have not yet run in a nightly.
 
 ## 2026-12-29
 
