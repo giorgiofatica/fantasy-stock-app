@@ -48,6 +48,12 @@ Deno.test('timing: each firing is after the opening day and before the close, wi
     const lastRetryEnds = Date.parse(`${friday}T${hhmm}`) + (3 * 2.5 + 2 * 5) * 60_000;
     assert(lastRetryEnds < etWallClockToUtc(friday, '13:00').getTime(), friday);
   }
+  // A holiday Friday: the week closes on Thursday. Thursday's run and its retries end before the earliest that
+  // can be, a half day.
+  for (const thursday of ['2026-12-31', '2027-03-25', '2027-06-17', '2027-12-23']) {
+    const end = Date.parse(`${thursday}T${hr.padStart(2, '0')}:${mi.padStart(2, '0')}:00Z`) + (3 * 2.5 + 2 * 5) * 60_000;
+    assert(end < etWallClockToUtc(thursday, '13:00').getTime(), thursday);
+  }
 });
 
 Deno.test({

@@ -3,7 +3,8 @@
 -- WHY. The opening prices are asked for on Monday and Tuesday only (snapshot-week-start, -1505z, -window, and
 --   their two retries). If the price supplier gives none of those runs an answer, nothing asks again until the
 --   next Sunday evening or Monday, so the week cannot be closed or scored on its Friday: every game that waits
---   is scored a week late. The league simulator played it (rule W3, 2026-12-30): one hang from Monday's open to
+--   is scored a week late. The league simulator played it (rule W3, 2026-12-30; scenario hanging-opens, which
+--   lands in its own pull request): one hang from Monday's open to
 --   Tuesday's last retry left 4 of 16 leagues a week late on today's hours, and all 16 on the 23-hour hours.
 --   A week that opens on a Tuesday (holiday Monday) has only that one day of runs.
 --
@@ -15,12 +16,18 @@
 --                                                                    is before the week's close in both clock
 --                                                                    seasons, on a half day too (18:00Z at the
 --                                                                    earliest), so Friday's runs close and score it.
+--                                                                    When Friday is a holiday the week closes on
+--                                                                    Thursday: Wednesday's and Thursday's are before
+--                                                                    the close, and Friday's is still before the
+--                                                                    week-end run (21:05Z).
 --
 --   A league whose opening prices are all saved is left alone: no price is asked for and nothing is written
---   (per-position gate, snapshot-week-start/plan.ts classifyPositionCoverage). A missing one is the opening
---   day's own price, read from history, never today's. No X-Retry-Attempt: each firing is attempt 1.
+--   (per-position gate, snapshot-week-start/plan.ts classifyPositionCoverage). A missing one is read from
+--   history by the rule Tuesday's run already uses: the opening day's price, or an earlier close when the stock
+--   has none that day. Never today's price. No X-Retry-Attempt: each firing is attempt 1.
 --
--- KNOWN AND ACCEPTED: a week whose opening prices the supplier cannot give before the week's close is still late.
+-- KNOWN AND ACCEPTED: a week whose opening prices cannot be read by Friday's last retry (about 15:20Z) is still
+--   late. Nothing asks for them again before that Friday's week-end run.
 --
 -- HOW. cron.schedule(job_name text, schedule text, command text), as every cron migration here. The command is
 --   the post of snapshot-week-start-window: apikey read from vault.decrypted_secrets ('cron_apikey'), no key
