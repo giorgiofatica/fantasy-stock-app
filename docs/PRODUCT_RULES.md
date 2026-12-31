@@ -2571,6 +2571,33 @@ building anything, and don't reopen a rule without him.
     - How the rule is kept, and it is the Planner's design: scoring has no setting of its
       own. The week's start and end are taken from the same window the trade gate reads, so
       the two cannot be set apart; a test fails if they ever differ.
+    - **A game is never scored from the draft price; it waits** (2026-12-30; the
+      Planner's reading of the rule above for a rare case, not his words, and he can
+      overrule it. Asked by the Orchestrator after a simulator finding; not taken to him).
+      - The case, on today's hours only: a manager in a league's first week who has no
+        saved opening prices when Friday's scoring runs is scored by a stand-in, the
+        gain from the draft price to a latest price from one exchange
+        (`process-week-results/scoring-eligibility.ts`, the `fallback` scorer, read by
+        the Planner on main `28a20f9c`). The opening prices must have been missing from
+        Monday to Friday, past every retry and repair run. Planted by the Test Lead and
+        never seen in production; in its plays with a supplier that hangs, the prices
+        were saved the same Monday (its account).
+      - Why it is not good enough: in the Test Lead's play 10 of 28 such games had
+        another winner than Monday's opening prices would have given (its account). His
+        rule asks for "an accurate reflection of what has happened from start to
+        finish", and the app tells managers the week runs from Monday's open. A scored
+        game is never scored again, so a wrong one stays.
+      - The reading: on any hours, a game with a manager whose opening prices are not
+        saved is not scored. It waits and is scored once they are saved, as every later
+        week already does and as the first week already does off the regular hours
+        (Guard 3c in the same file; the price spec, section 7). The week-start and
+        week-end jobs can still write a finished week's rows from that week's own
+        prices, so the wait ends by itself.
+      - For the build, the Planner's recommendation and the Orchestrator's to order:
+        make that guard hold on the regular hours too, in `process-week-results` alone,
+        and ship it with the run-limit fix, which deploys the same function. Not left
+        for the switch: the switch has no date, and every new league has a first week.
+        The stand-in's code can go in a cleanup later. Not built.
   - **A week is scored on the hours it was traded on, and the switch waits for every
     finished week to be scored** (the Planner's reading, 2026-12-26, agreed by the
     Orchestrator; not his words, and not put to him). It follows from "the scoring window
