@@ -2726,6 +2726,25 @@ building anything, and don't reopen a rule without him.
           because later weeks wait this way today and a score from the draft price is
           wrong for good. Until it is built the simulator's play fails W3, as a known
           failure with this entry as its reason, not as an excused one. Not built.
+        - **The same on the longer hours, and wider** (the Test Lead's play that
+          evening, seed 1 on `079e66be`; its account). Prices hang from just before the
+          week opens on Sunday at 9:00 PM Eastern until Tuesday at 10:22 AM, just past
+          the last retry: no league has opening prices by Friday, all 32 games of 16
+          leagues wait, the prices are saved the next Sunday at 8:25 PM, and week 1 is
+          scored a full week late with right gains. Weeks 2 and 3 are on time. A hang
+          that ends five minutes earlier, inside that last retry, is caught up for all
+          16 leagues on the longer hours and for 12 of 16 on today's.
+          - Not played: one waiting stock that holds back only its own manager's games.
+          - So the repair run is wanted before the switch, not after it. By the
+            season plan's own test (its section 4, item 3) a known failure means the
+            23-hour season is not done until the run is on main and this play passes.
+        - As the simulator lists it (`sim/hanging-prices` @ `0969cd89`; the Test
+          Lead's account): the season fails and the report names the game as known. The
+          entry matches only a game whose opening prices were saved after its week was
+          over and that was scored with the next week; a game never scored, or scored
+          later than that, shows as new. The check does not yet know the one accepted
+          wait (prices the supplier could not give before the close); that comes with
+          the play, once the repair run exists.
   - **A week is scored on the hours it was traded on, and the switch waits for every
     finished week to be scored** (the Planner's reading, 2026-12-26, agreed by the
     Orchestrator; not his words, and not put to him). It follows from "the scoring window

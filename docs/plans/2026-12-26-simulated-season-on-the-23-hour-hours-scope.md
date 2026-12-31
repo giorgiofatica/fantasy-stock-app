@@ -10,7 +10,8 @@ still Giorgio's.
 round (A to G), then this.
 
 **Played and passed, 2026-12-30**, on main `98c4aebc` (pull request 823): section 8, as
-built. Still open there: the nightly's 23-hour part, chosen and not yet on main.
+built. Still open there: the nightly's 23-hour part, chosen and not yet on main, and
+one known failure found the same evening (a week that waited is scored a week late).
 
 Facts are from `origin/main` @ `98726e05`. The Planner read the files named and ran nothing.
 Times are Eastern, the market's clock.
@@ -455,6 +456,15 @@ play. The season's own plays found no fault in the app.
   They are not among the 53 rules of item 2, which was counted on `98c4aebc`; main's
   rubric now has 56.
 - The price request that hangs: its own piece of work.
+- **Added the same evening: one known failure, so item 3 is open again.** Not on
+  `98c4aebc`'s plays, which stand. On the first-week fix (`079e66be`, not on main) the
+  Test Lead played a supplier that hangs across the week's opening for about a day:
+  the games wait, as they should, and are scored a week late (W3), on today's hours and
+  on the 23-hour day (`sim/hanging-prices` @ `0969cd89`; its account). The Planner's
+  reading is that "never a week late" holds, and the remedy is a week-start repair run
+  mid-week (PRODUCT_RULES, Trading, "A game that waited is still not to be scored a
+  week late"). The season is done again when that run is on main and the play passes
+  with the list of known failures empty.
 
 **What this does not show.** That the real supplier behaves at night as the made-up one
 does. Every report says what is measured, what is assumed and what is invented, and the
