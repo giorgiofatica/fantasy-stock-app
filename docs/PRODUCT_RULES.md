@@ -2762,6 +2762,21 @@ building anything, and don't reopen a rule without him.
             still running.
           - The migration's own note, and the one accepted wait: a week whose opening
             prices the supplier cannot give before the week's close is still late.
+          - *(Made exact the same evening, from the independent review; the
+            Orchestrator's account.)* The accepted wait is a little wider than "before
+            the week's close". A repair is in time only until Friday's last retry,
+            about 15:20Z (10:20 AM Eastern in winter): nothing asks for opening prices
+            between then and that Friday's week-end run. So a supplier that is down
+            from Monday's open and comes back on Friday afternoon still leaves the week
+            late. Accepted by the Planner as the same wait: it takes four days of
+            outage. Wherever this entry and the rubric say "before the week's close",
+            read "before Friday's last repair try".
+          - A stock with no price on the opening day gets an earlier close in these
+            runs, by the same rule Tuesday's run already uses (the review).
+          - The branch moved to `8246364f`: the header and one test changed, for a
+            week that closes on a Thursday; the migration's statements are the same
+            (read by the Planner: only comment lines differ). The review found no
+            blocker (the Orchestrator's account).
         - As the simulator lists it (`sim/hanging-prices` @ `0969cd89`; the Test
           Lead's account): the season fails and the report names the game as known. The
           entry matches only a game whose opening prices were saved after its week was
