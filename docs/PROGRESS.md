@@ -23,6 +23,13 @@ verified by query, build number with its commit).
 
 Entries begin with the Recorder's first pass.
 
+## 2026-12-31
+
+- **Merged, not deployed (read on GitHub):** #829 at 9:32 AM PT: a first week waits for its opening prices and is never scored from the draft price. Held with #828 until Friday's scoring is checked; the live functions still behave as before.
+- **This morning's 6:30 AM PT open had no claims** (the Orchestrator's account of Giorgio's query): nothing went wrong and nothing was proven. Next open: Monday 1-4.
+- **The nightly PASSED on `81924ca5`**, 9:47 to 10:15 AM PT (the Test Lead's note; I read the run and report): 21 of 21 seasons, no rule broken, and the Claims report checked in a scheduled nightly for the first time. Today's hours only.
+- **The mid-week repair of opening prices is in production** (#830 merged at 10:25 AM PT, read by me; Giorgio pushed its migration and its checks passed, the Orchestrator's account). A new job looks again Wednesday to Friday; its first run is Friday 7:05 AM PT, so it is not proven.
+
 ## 2026-12-30
 
 - **Merged, not confirmed live (read on GitHub):** #818 (the Claims report lists a claim under the date it filled; one migration to push), #819 (week-price read: stock order inside a page no longer matters; two functions to deploy), #820 (night prices: no smallest-size check, by Giorgio's 12-28 ruling; seven functions to deploy before the hours switch). #817, the 12-29 record with the new database snapshot, merged at 10:23 PM PT on 12-29. #821, a ready check for the hours switch, is open.
@@ -32,6 +39,14 @@ Entries begin with the Recorder's first pass.
 - **The night price rule (#820) is deployed**, seven functions at 1:43 PM PT from `a69374af`, each compared with 0 different (the Orchestrator's verified note; I ran nothing). No effect on today's hours, and no live night price has been read, so it is not proven at night.
 - Merged (read on GitHub): #821, the pre-switch check (a practice run at 11:07 AM PT said not ok to switch, as it should); #822, a reworded line on the Stocks first-visit card (in no build; reaches phones with build 19); #823, simulator seasons on the 23-hour day (test code; not in the nightly yet).
 - **The Test Lead on #823 (I ran no test):** 230 simulator tests passed and nine seasons broke no rule on the merged code. Not done yet: all 40 seasons on one commit of `main` (running now). The nightly still plays today's hours only; the new stricter checks first run in it on 12-31. CI on `98c4aebc` was not finished when I read it.
+- **About 2:04 PM PT:** CI on `98c4aebc` finished `success` (all eight checks, read by me). #824 (more simulator test code; nothing to deploy) merged at 2:03 PM PT, `main` `336481da`, its CI still running. The Test Lead: 18 of 40 seasons on `98c4aebc` played, all passed; the rest are not done.
+- **About 2:13 PM PT:** CI on `336481da` finished `success` (all eight checks, read by me). The Test Lead: 20 of 40 season plays done, all passed.
+- **About 3:53 PM PT, the 23-hour season plan passed whole** (the Test Lead ran it; I read the four reports): 40 of 40 seasons on the 23-hour hours or over a change of hours, and 21 of 21 on today's hours, all on `98c4aebc`, no rule broken. The price supplier is made up, so it says nothing about real night prices. The nightly still plays today's hours only.
+- #825 (the earlier part of this record, and a new rule with its plan: one card per claim on the Claims report, not built) merged at 3:09 PM PT, its CI green. #826 (simulator checks of that report) was open.
+- **Later that afternoon (the Orchestrator's account):** the one-card-per-claim change is built and the Design Lead passed it; not on `main`. #826 is green and not merged (read by me). For Thursday's 6:30 AM PT open, Giorgio was asked to place two claims; not yet confirmed.
+- **Evening (read by me on GitHub):** #826 merged at 4:25 PM PT, CI green; nothing to deploy. #827, one card per claim on the Claims report, was open with green checks.
+- #827 merged at 7:08 PM PT (app only; no build with it is recorded). The new Claims report rules (C11 to C13) have not yet run in a nightly.
+- #828 merged at 7:19 PM PT (CI green): the three weekly jobs give up and retry when the price supplier hangs. Held back from deploy until Friday's scoring is checked. #829 (a first week waits for its opening prices) is open.
 
 ## 2026-12-29
 

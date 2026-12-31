@@ -4748,6 +4748,15 @@
             "username": "postgres"
         },
         {
+            "jobid": 87,
+            "active": true,
+            "command": "\n  SELECT net.http_post(\n    url := 'https://haiaaifjcclsvmkfqgmd.supabase.co/functions/v1/snapshot-week-start',\n    headers := jsonb_build_object(\n      'Content-Type', 'application/json',\n      'apikey', (SELECT decrypted_secret FROM vault.decrypted_secrets WHERE name = 'cron_apikey' LIMIT 1)\n    ),\n    body := '{}'::jsonb,\n    timeout_milliseconds := 180000\n  );\n  ",
+            "jobname": "snapshot-week-start-heal",
+            "database": "postgres",
+            "schedule": "5 15 * * 3,4,5",
+            "username": "postgres"
+        },
+        {
             "jobid": 61,
             "active": true,
             "command": "\n  SELECT net.http_post(\n    url := 'https://haiaaifjcclsvmkfqgmd.supabase.co/functions/v1/snapshot-week-start',\n    headers := jsonb_build_object(\n      'Content-Type', 'application/json',\n      'apikey', (SELECT decrypted_secret FROM vault.decrypted_secrets WHERE name = 'cron_apikey' LIMIT 1)\n    ),\n    body := '{}'::jsonb,\n    timeout_milliseconds := 180000\n  );\n  ",
@@ -7815,7 +7824,7 @@
             "securityDefiner": false
         }
     ],
-    "capturedAt": "2026-12-30T03:21:40Z",
+    "capturedAt": "2026-12-31T18:33:53Z",
     "publications": [
         {
             "table": "drafts",
