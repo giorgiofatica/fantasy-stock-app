@@ -23,6 +23,11 @@ verified by query, build number with its commit).
 
 Entries begin with the Recorder's first pass.
 
+## 2026-12-31
+
+- **Merged, not deployed (read on GitHub):** #829 at 9:32 AM PT: a first week waits for its opening prices and is never scored from the draft price. Held with #828 until Friday's scoring is checked; the live functions still behave as before.
+- **Not read yet:** this morning's claims check at the 6:30 AM PT open.
+
 ## 2026-12-30
 
 - **Merged, not confirmed live (read on GitHub):** #818 (the Claims report lists a claim under the date it filled; one migration to push), #819 (week-price read: stock order inside a page no longer matters; two functions to deploy), #820 (night prices: no smallest-size check, by Giorgio's 12-28 ruling; seven functions to deploy before the hours switch). #817, the 12-29 record with the new database snapshot, merged at 10:23 PM PT on 12-29. #821, a ready check for the hours switch, is open.
