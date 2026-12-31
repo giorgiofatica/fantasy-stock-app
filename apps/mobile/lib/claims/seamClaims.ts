@@ -103,7 +103,8 @@ export function seamClaimsRpc(name: string, args: Record<string, unknown>, knob:
     case 'get_claims_report': {
       if (knob.fail) return fail();
       const fill = (served: number, position: number, user: string, sym: string, price: number, sell: string | null, sellPrice: number | null) => ({ served, position, user_id: user, symbol: sym, quantity: 1, price, sell_symbol: sell, sell_quantity: sell ? 1 : null, sell_price: sellPrice });
-      return ok([fill(1, 1, 'paolo', 'AMD', 152.3, 'QCOM', 158.4), fill(2, 3, me, 'AMGN', 187.2, 'DIS', 112.4), fill(3, 4, 'luca', 'ABNB', 131.55, 'TGT', 142.1)]);
+      // `me` wins twice, with luca served in between: two cards for one manager, the second paid from cash.
+      return ok([fill(1, 1, 'paolo', 'AMD', 152.3, 'QCOM', 158.4), fill(2, 3, me, 'AMGN', 187.2, 'DIS', 112.4), fill(3, 3, 'luca', 'ABNB', 131.55, 'TGT', 142.1), fill(4, 5, me, 'LOW', 245.6, null, null)]);
     }
     default:
       return null;

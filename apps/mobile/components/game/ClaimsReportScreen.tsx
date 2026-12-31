@@ -1,9 +1,9 @@
 /* eslint-disable @typescript-eslint/no-use-before-define -- RN styles-at-bottom idiom: `styles` is declared below and only referenced inside the render, which runs after module init, so there is no TDZ. See CLAUDE.md ("ESLint (mobile)"). */
 /**
  * ClaimsReportScreen: what the claims run filled, one day at a time (board #call-league-activity, A): "‹ League", the title, a day
- * picker, and one card per manager in the order they were served, "Priority: 1st", with Bought and Sold. A claim paid from cash has no
- * Sold line. THE PICKER LISTS ONLY THE DAYS THE SERVER NAMES (get_claims_report_days: days on which a claim filled), never a day the
- * app works out. A claim that did not fill appears nowhere. Active members only (the server's gate).
+ * picker, and one card per filled claim in the order served, "Priority: 1st", with Bought and Sold (Giorgio's pick of 2026-12-30: as ESPN's
+ * report, a manager who won twice has two cards). A claim paid from cash has no Sold line. THE PICKER LISTS ONLY THE DAYS THE SERVER NAMES
+ * (get_claims_report_days: days on which a claim filled), never a day the app works out. A claim that did not fill appears nowhere. Active members only (the server's gate).
  *
  * THE DAY PICKER (Giorgio's pick, 2026-12-01, the redrawn A): the date opens IN PLACE. A card grows from the date itself: its first row IS
  * the date, at exactly the date's position with the chevron flipped, and the other report days run down beneath it. No gap, nothing
@@ -108,8 +108,9 @@ export function ClaimsReportScreen() {
   } else {
     body = (
       <View style={styles.stack}>
+        {/* Keyed by place: one manager can have two cards, and the reply names no claim id. */}
         {reportCards(shown?.rows ?? []).map((c) => (
-          <TradeCard key={c.userId} name={names.nameOf(c.userId)} me={names.isMe(c.userId)} right={c.place ? CLAIM_COPY.priority(c.place) : null} fills={c.fills} />
+          <TradeCard key={c.place} name={names.nameOf(c.userId)} me={names.isMe(c.userId)} right={CLAIM_COPY.priority(c.place)} fills={[c.fill]} />
         ))}
         <Text variant="caption" tone="secondary" maxFontSizeMultiplier={TEXT_MAX_SCALE} style={styles.center}>{COPY.alpacaCredit}</Text>
       </View>
