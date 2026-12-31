@@ -767,6 +767,45 @@ building anything, and don't reopen a rule without him.
     elsewhere. Fuller market coverage is part of the price-supplier decision. A stock that
     has stopped trading for good (delisted) is a separate case that this rule makes
     necessary to design: its last price cannot be used for ever.
+  - **Once the opening day is past, a stock with no opening price takes its most recent
+    real close, however many days back** (2026-12-30; the Planner's reading of the rule
+    above for a rare case, asked by the Orchestrator; not his words, not put to him, and
+    he can overrule it).
+    - The case, on today's hours, read by the Planner on main `28a20f9c`
+      (`_shared/week-price.ts`, `snapshot-week-start/plan.ts`): a week's opening price is
+      the opening day's own price on the one exchange we read, and failing that the most
+      recent real close of the five trading days before it. A held stock with no trade
+      on that exchange on any of those six days gets no opening price, and since the
+      days are past no later run finds one. The week-start job writes nothing for a
+      league until every stock has a price, so the whole league's week is never scored
+      and the league never reaches its next week (the Orchestrator's account of an
+      independent review; the Planner read the two files and ran nothing). How often a
+      stock that can be drafted goes six days with no trade there is not known.
+    - That is the state his words rule out: "any state where a week stays unscored
+      because a stock has no price". Five days was the builder's limit, not a ruling of
+      his: his words set no age on the last real sale price.
+    - **The reading:** when the opening day is already past, so that waiting can find
+      nothing better, the job looks further back and takes the most recent real close.
+      For every week, not only the first. On the opening day itself nothing changes:
+      the day's own price, then the five days, then the job tries again.
+    - **How far back is the builder's bound, not a rule:** 60 trading days, about three
+      months, as the Orchestrator proposed (the saved calendar reaches further). A stock
+      past it has no opening price and its league waits, and the run says so.
+    - The Planner's conditions: the run's report names each stock priced this way and
+      the date of the close used, and the row keeps its source (`prev_close`), so an old
+      opening price is never silent.
+    - What it costs, accepted: that one stock's gain for the week is measured from a
+      close that can be weeks old, so it takes in moves from before the week. One stock
+      of one portfolio, at a real sale price, against a league that never moves again.
+    - What it does not settle: a stock with no trade in the whole week still has no
+      closing price (a close from before the week is never a week's closing price), so
+      a stock that has stopped trading still holds its league. That is the bought-out
+      ruling below, not built, and the plan the Planner owes.
+    - It is a case of today's hours and of the one exchange. On the longer hours the
+      week's edges are read from every exchange's trades (the price spec, section 7).
+    - Not built. With it the first-week change (Trading, "A game is never scored from
+      the draft price; it waits") can merge: without it that change would leave such a
+      league's first week unscored, where the draft-price stand-in used to score it.
   - **A stock held on Monday, sold in the week, with no trade on Friday: its league's week
     closes a few minutes after the others, and that is accepted** (the Planner's reading,
     2026-12-26; raised by the Orchestrator as STATUS item 88, with the recommendation to
