@@ -2806,6 +2806,12 @@ building anything, and don't reopen a rule without him.
             of known failures empty. In the Test Lead's runs before the merge it passed
             10 of 10 with the repair run (seeds 1 to 5, both sets of hours), and failed
             W3 again with the repair run taken out (its account).
+          - Since (2026-12-31, later): that play is on main as pull request 832
+            (`080d8cbd`), the list of known failures is empty, and on the merged commit
+            it passed on both sets of hours (the Orchestrator's account; the Planner
+            read the empty list and the rubric's W3 note there). So the simulator no
+            longer knows of a week scored late for our own job times. What is still
+            not shown: the job repairing a week in production.
         - As the simulator lists it (`sim/hanging-prices` @ `0969cd89`; the Test
           Lead's account): the season fails and the report names the game as known. The
           entry matches only a game whose opening prices were saved after its week was
