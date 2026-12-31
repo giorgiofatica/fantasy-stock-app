@@ -2135,6 +2135,24 @@ building anything, and don't reopen a rule without him.
     Those stocks are live-priced, in batches. "No legal stock" is reported only after
     that. While prices are unavailable (a vendor outage, shown as Paused), the turn
     keeps retrying and fills on its own once prices come back.
+    - **A queued stock whose price did not answer is passed over** (2026-12-30; the
+      Planner's reading of the rules above for a rare case, asked by the Orchestrator
+      after a simulator finding on rubric rule D7; not his words, not put to him, and he
+      can overrule it). A stock whose price did not answer during an auto-pick's search
+      does not count as the first legal stock: the search goes on to the next in the
+      queue, and the first is not asked again in that search.
+      - The case (the Test Lead's play, the Orchestrator's account; the Orchestrator
+        read `_shared/auto-pick.ts` on main and the Planner its limits): the price
+        supplier hangs, each request waits 5 seconds, and the first queued stock uses
+        about 20 seconds with no answer. If prices come back just then, the second
+        queued stock is picked. Seen when prices came back 23.5 to 38.5 seconds after
+        the clock ran out. Before and after that window the pick was the first stock.
+      - Why it stands: a stock is legal only at its live price, and with no answer
+        there is none to judge it at. The pick made is legal, at a live price, and the
+        manager's own next choice. One stock not stopping the search is on purpose
+        ("the auto pick has to work"), and asking the first again would add waiting to
+        a turn that is already late, against "The auto-pick is instant".
+      - No code changes. The rubric's D7 gets the same line.
   - **A manager's own pick is priced wherever the auto-pick can price it** (the Planner's
     reading, 2026-12-23; not a ruling of his). If the app can get a current price for a
     stock for the auto-pick, it does not tell the manager who is there that the stock has
