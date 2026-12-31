@@ -1,6 +1,6 @@
 # Claims report: one card per claim, numbered in the order served
 
-Status: the Planner's plan, 2026-12-30, from Giorgio's pick the same day. Built and passed by the Design Lead on 2026-12-30 (the Orchestrator's account); not on `main` yet.
+Status: the Planner's plan, 2026-12-30, from Giorgio's pick the same day. Built and passed by the Design Lead on 2026-12-30 (the Orchestrator's account); not on `main` yet (#827, open).
 For the Orchestrator. The app only: no migration, no function, no deploy.
 
 ## What he ruled
