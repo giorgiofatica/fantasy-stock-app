@@ -13,8 +13,7 @@
  *   - TIMING over a fixture calendar (both clock seasons, Monday and Friday holidays, half days), with the
  *     slowest run (150 s) before each retry.
  *   - SUNDAY MEETS NOTHING NEW: every new firing is between a week's close and the next open; a bracket
- *     seeded Sunday gets the window a Saturday one gets; the `regular` week-1 fallback asks the same
- *     prices on Sunday as on Saturday; the scoring and season steps have no day-of-week branch.
+ *     seeded Sunday gets the window a Saturday one gets; the scoring and season steps have no day-of-week branch.
  *   - THE OUTAGES, replayed over the live cron rows with the real due / close / scorer decisions: without
  *     the two jobs the week waits until Friday; with them it is scored Saturday or Sunday. A whole-weekend
  *     outage still waits until Friday (known and accepted).
@@ -32,8 +31,7 @@ import { etWallClockToUtc, weekCut, type Coverage, type TradingWindow, type Week
 import { parseTradingCalendarRows, type TradingCalendarRow } from '../functions/_shared/trading-calendar.ts';
 import { buildCloseWork, planCloseWindow, WEEK_END_MAX_ATTEMPTS, type ExistingSnapshot } from '../functions/snapshot-week-end/close.ts';
 import { decideWeekClosed } from '../functions/process-week-results/week-closed.ts';
-import { decideBatchScoring, decideUserScorerUnderSchedule, userWeekEndPricesComplete } from '../functions/process-week-results/scoring-eligibility.ts';
-import { scoringPriceRequest } from '../functions/_shared/week-price.ts';
+import { decideUserScorer, userWeekEndPricesComplete } from '../functions/process-week-results/scoring-eligibility.ts';
 import { retryAttemptFrom } from '../functions/_shared/retry-attempt.ts';
 import { weekWindow as nominalWeekWindow } from '../functions/_shared/schedule.ts';
 
@@ -402,23 +400,6 @@ Deno.test({
       }
     });
 
-    await t.step('SUNDAY, the 72-hour fallback under regular: allowed, and it asks for the same prices as Saturday', () => {
-      for (const mon of weeks) {
-        const c = cutOf('regular', mon);
-        const saturday = at(addDays(mon, 5), '15:00');
-        const sunday = at(addDays(mon, 6), '15:00');
-        const age = (sunday.getTime() - c.close.getTime()) / 3_600_000;
-        assertEquals(decideBatchScoring({ hasSnapshots: false, weekAgeHours: age, weekNumber: 1, fallbackMaxAgeHours: 72 }), { action: 'proceed' }, `${mon}: ${age} h`);
-        const a = scoringPriceRequest(['AAPL'], c.open.toISOString(), saturday);
-        const b = scoringPriceRequest(['AAPL'], c.open.toISOString(), sunday);
-        // Same trade window (from the week's open, no upper bound) and no session bar; the previous-close
-        // range only gains the weekend day, which has no bar.
-        assertEquals([b.bar, b.live], [a.bar, a.live], mon);
-        assertEquals(b.prevClose!.fromDate, a.prevClose!.fromDate, mon);
-        assertEquals([a.prevClose!.toDate, b.prevClose!.toDate], [addDays(mon, 5), addDays(mon, 6)], mon);
-      }
-    });
-
     await t.step('SUNDAY, the code: no day-of-week read of the run\'s own instant in scoring, closing or the season steps', async () => {
       const hits: string[] = [];
       for (const dir of ['process-week-results', 'snapshot-week-end']) {
@@ -473,11 +454,11 @@ Deno.test({
           continue;
         }
         if (!decideWeekClosed(e.at, anchor, { windows: windows[s], coverage }).closed) continue;
-        const kind = decideUserScorerUnderSchedule({
+        const kind = decideUserScorer({
           hasSnapshot: true,
           hasWeekEndPrices: userWeekEndPricesComplete([{ weekEndPrice: row.week_end_price ?? null }]),
           weekNumber: 2,
-        }, s);
+        });
         if (kind === 'full') return { at: e.at, job: e.job };
       }
       throw new Error(`${s} ${mon}: never scored`);

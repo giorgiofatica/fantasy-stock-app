@@ -8,41 +8,11 @@
  * ./playoff-progression.ts. The console.log lines are kept byte-identical so the
  * operational log surface does not change; they are the scorer's only side effect.
  *
- * calculatePortfolio (the week-1 snapshot-less fallback) and its types were moved
- * here the same way, with ONE behaviour fix: SKIP draft rows are excluded and draft
- * quantity is `Number(q) || 0`, not `|| 1` (see the comment in its draft loop).
- * It also no longer values an unpriced holding at its cost: it names it in `unpriced`
- * and the handler refuses the matchup.
- *
  * scoreCashOnlyUser is the one addition: the scorer for a user whose ledger proves
  * they held NOTHING at week_start AND NOTHING at week_end (scorer kind 'cash_only'
  * in ./scoring-eligibility.ts). See that module for why both boundaries matter.
  */
 
-import { SKIP_SYMBOL } from '../_shared/draft-validation.ts';
-
-export interface PortfolioHolding {
-  symbol: string;
-  quantity: number;
-  totalCost: number;
-}
-
-export interface UserPortfolio {
-  userId: string;
-  holdings: PortfolioHolding[];
-  totalCost: number;
-  totalValue: number;
-  gain: number;
-  /**
-   * Held symbols with no usable price (missing, 0, negative, not a number), sorted.
-   * NON-EMPTY MEANS `gain` AND `totalValue` MUST NOT BE USED: they leave these
-   * holdings' real value out. The caller refuses the manager instead.
-   */
-  unpriced: string[];
-}
-
-/** A position is held above this net quantity (userNetHoldings, ../_shared/draft-validation.ts). */
-const HELD_QTY_EPSILON = 1e-9;
 export interface WeekSnapshot {
   symbol: string;
   quantity: number;
@@ -260,91 +230,4 @@ export function scoreCashOnlyUser(
 ): UserScore {
   const score = calculateUserScore(userId, [], midWeekTrades);
   return { ...score, hasPositions: hasLedgerHistory };
-}
-
-// Calculate user's portfolio from drafts and trades (fallback if no snapshots)
-export function calculatePortfolio(
-  userId: string,
-  drafts: any[],
-  trades: any[],
-  prices: Map<string, number>
-): UserPortfolio {
-  const holdings = new Map<string, PortfolioHolding>();
-
-  // Process drafts. SKIP sentinel rows (a forfeited pick: symbol 'SKIP', qty 0)
-  // are not holdings, and quantity is `Number(q) || 0` — the old `|| 1` turned
-  // every SKIP row into a 1-share 'SKIP' holding, which made a genuinely empty
-  // roster read hasPositions:true and put 'SKIP' in the price request. Same
-  // semantics as userNetHoldings in ../_shared/draft-validation.ts.
-  for (const draft of drafts.filter(d => d.user_id === userId)) {
-    const sym = draft.symbol?.toUpperCase();
-    if (!sym || sym === SKIP_SYMBOL) continue;
-
-    const qty = Number(draft.quantity) || 0;
-    const price = Number(draft.entry_price || 0);
-
-    if (!holdings.has(sym)) {
-      holdings.set(sym, { symbol: sym, quantity: 0, totalCost: 0 });
-    }
-    const h = holdings.get(sym)!;
-    h.quantity += qty;
-    h.totalCost += price * qty;
-  }
-
-  // Process trades
-  for (const trade of trades.filter(t => t.user_id === userId)) {
-    const sym = trade.symbol?.toUpperCase();
-    if (!sym) continue;
-
-    const qty = Number(trade.quantity || 0);
-    const price = Number(trade.price || 0);
-
-    if (!holdings.has(sym)) {
-      holdings.set(sym, { symbol: sym, quantity: 0, totalCost: 0 });
-    }
-    const h = holdings.get(sym)!;
-
-    if (trade.action === 'buy') {
-      h.quantity += qty;
-      h.totalCost += price * qty;
-    } else if (trade.action === 'sell') {
-      const avgCost = h.quantity > 0 ? h.totalCost / h.quantity : price;
-      h.quantity -= qty;
-      h.totalCost -= avgCost * qty;
-    }
-  }
-
-  // Calculate totals
-  let totalCost = 0;
-  let totalValue = 0;
-  const holdingsArray: PortfolioHolding[] = [];
-  const unpriced: string[] = [];
-
-  for (const h of holdings.values()) {
-    // The same threshold as userNetHoldings: rounding dust left by a full sale (0.1 bought three
-    // times, 0.3 sold) is not a holding. It needs no price, adds nothing to the totals, and does
-    // not count as a position, so a manager who sold everything still has an empty portfolio.
-    if (!(h.quantity > HELD_QTY_EPSILON)) continue;
-
-    // Counted PER STOCK HELD. A missing price was once replaced by the average cost, which
-    // scored the stock at exactly $0.00: one failed price request wrote a final result and a
-    // standings row from numbers nobody measured.
-    const price = prices.get(h.symbol);
-    const priced = price !== undefined && Number.isFinite(price) && price > 0;
-    if (!priced) unpriced.push(h.symbol);
-    const value = priced ? price * h.quantity : h.totalCost;
-
-    totalCost += h.totalCost;
-    totalValue += value;
-    holdingsArray.push(h);
-  }
-
-  return {
-    userId,
-    holdings: holdingsArray,
-    totalCost,
-    totalValue,
-    gain: totalValue - totalCost,
-    unpriced: unpriced.sort(),
-  };
 }

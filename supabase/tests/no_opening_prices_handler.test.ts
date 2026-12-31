@@ -1,33 +1,25 @@
 /**
- * The snapshot-less fallback scorer through the REAL process-week-results handler,
- * under each schedule (price spec docs/plans/2026-12-05-prices-in-the-added-hours-spec.md
- * section 7, "Also before price_ready"; Guard 3c in
- * supabase/functions/process-week-results/scoring-eligibility.ts).
+ * A week with no stored prices, through the REAL process-week-results handler, under each schedule.
  *
- * The fallback scores a week-1 manager who has NO week_snapshots row from a
- * one-exchange LATEST price (`feed=iex`, trades/quotes `latest`). Off `regular`
- * that price may never score a week, so the fallback is made unreachable there:
- *   - under `regular`: exactly today's behaviour. The latest price is read, the
- *     matchup is scored from it (cumulative from draft entry), ONE result PATCH;
- *   - under `extended`: no price is read at all, NO result PATCH, and the matchup is
- *     refused per participant with the existing reason
- *     'unscoreable_participant_no_snapshot' (the rule working: a 200, refused count in
- *     the status message). team1_gain stays NULL.
- *   - with the schedule NOT read (the rpc failed, or no schedule in force): refused the
- *     same way, but that is a failed read, so the run ends 'failed' with a 503 and a
- *     message naming the schedule read (spec section 7 as accepted 2026-12-18), and a
- *     second run with a working read SCORES the same matchup.
+ * The rule (PRODUCT_RULES, Trading, "Scoring always takes in the whole of the market's hours", 2026-12-02):
+ * a game is scored from the week's own opening and closing prices, never from anything else. A manager who
+ * held a stock and has no week_snapshots row, in week 1 as in any other, is refused: nothing is written, the
+ * matchup stays pending ('unscoreable_participant_no_snapshot'), and the first run after the rows are saved
+ * scores it once. No price is ever asked for. Until 2026-12-30 week 1 under `regular` was scored from the
+ * draft price to a latest price instead, which could name another winner.
+ *
+ * A schedule that could not be read is a failed read: the run ends 'failed' with a 503, whatever it scored.
  *
  * HOW (the matchup_outcome_reason_handler.test.ts pattern): Deno.serve is replaced
  * while the module loads so the handler is captured; globalThis.fetch is a fake
- * PostgREST (one pending week-1 matchup, no snapshots, two drafted managers, the
- * trading calendar under the chosen schedule) and a fake Alpaca whose every call is
- * recorded. The scored week is LAST week (Monday to Friday before the current one),
+ * PostgREST (one pending week-1 matchup, its snapshot rows or none, two drafted managers, the
+ * trading calendar under the chosen schedule) and an Alpaca that is down, whose every
+ * call is recorded: there must be none. The scored week is LAST week (Monday to Friday before the current one),
  * so it is closed under any schedule whatever day the test runs; the stored week_end
  * is an hour ago so the 72-hour stale guard never fires first.
  *
  * Run:
- *   deno test --allow-read --allow-env supabase/tests/fallback_scorer_schedule_handler.test.ts
+ *   deno test --allow-read --allow-env supabase/tests/no_opening_prices_handler.test.ts
  */
 import { assert, assertEquals } from 'jsr:@std/assert';
 import { FakeStandings } from './fake_standings.ts';
@@ -112,13 +104,15 @@ function matchupRow(): Json {
   };
 }
 
-// Both managers drafted 10 shares at 100 and hold them (no trades); NO week_snapshots row.
+// Both managers drafted 10 shares at 90 and hold them (no trades).
 const DRAFTS = [
-  { user_id: A, symbol: 'AAA', entry_price: 100, quantity: 10 },
-  { user_id: B, symbol: 'BBB', entry_price: 100, quantity: 10 },
+  { user_id: A, symbol: 'AAA', entry_price: 90, quantity: 10 },
+  { user_id: B, symbol: 'BBB', entry_price: 90, quantity: 10 },
 ];
-// The one-exchange latest trade the fallback reads: AAA 120 (+$200, 20%), BBB 105 (+$50, 5%).
-const LATEST = { AAA: 120, BBB: 105 };
+// The week's stored prices: A 100 -> 120 (+$200, 20%), B 100 -> 105 (+$50, 5%).
+const ROW_A = { user_id: A, symbol: 'AAA', quantity: 10, week_start_price: 100, week_end_price: 120, entered_mid_week: false };
+const ROW_B = { user_id: B, symbol: 'BBB', quantity: 10, week_start_price: 100, week_end_price: 105, entered_mid_week: false };
+const ROWS = [ROW_A, ROW_B];
 
 const JSON_HEADERS = { 'content-type': 'application/json', 'content-range': '*/0' };
 const ok = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: JSON_HEADERS });
@@ -153,17 +147,13 @@ const db: {
   matchup: Json;
   drafts: Json[];
   trades: Json[];
-  /** This league's week_snapshots rows (none, for every fallback test but the mixed one). */
+  /** This league's week_snapshots rows. */
   snapshots: Json[];
-  /** The latest trade per symbol; a symbol absent here has no trade at all. */
-  latest: Record<string, number>;
-  /** Every price request answers 500. */
-  alpacaDown: boolean;
   /** Another league is due to move to its next week: the read that decides it 'fails', or the step goes through. */
   stuckLeague?: 'fails' | 'heals';
   /** How many waiver orders the weekly reset says it reset (none when unset). */
   waiverResets?: number;
-} = { result: null, withSnapshottedLeague: false, waiverFails: false, matchup: {}, drafts: DRAFTS, trades: [], snapshots: [], latest: LATEST, alpacaDown: false };
+} = { result: null, withSnapshottedLeague: false, waiverFails: false, matchup: {}, drafts: DRAFTS, trades: [], snapshots: ROWS };
 
 // SCOPE fixture: a second league whose week-2 matchup is fully snapshotted (C 100 -> 110, D 100 -> 105).
 const LEAGUE2 = '33333333-3333-3333-3333-333333333333';
@@ -205,13 +195,7 @@ async function run(schedule: Schedule): Promise<Run> {
 
     if (url.hostname !== 'stub.supabase.test') {
       alpaca.push(url);
-      if (db.alpacaDown) return ok({ message: 'internal error' }, 500);
-      if (url.pathname.endsWith('/stocks/trades/latest')) {
-        const t = new Date(Date.now() - 30 * 60_000).toISOString();
-        const syms = (url.searchParams.get('symbols') ?? '').split(',').filter(Boolean);
-        return ok({ trades: Object.fromEntries(syms.filter((s) => s in db.latest).map((s) => [s, { p: db.latest[s], t }])) });
-      }
-      return ok({});
+      return ok({ message: 'internal error' }, 500);
     }
     const p = url.pathname;
     const fromTable = table.answer(method, url, body);
@@ -301,45 +285,37 @@ async function load(): Promise<Handler> {
 const resultPatches = (r: Run) => r.patches.filter((x) => x.id === `eq.${MATCHUP}`);
 const lastStatus = (r: Run) => r.statusWrites.at(-1);
 
-Deno.test('PARITY under `regular`: the snapshot-less week-1 matchup is scored from the latest price, exactly as today', async () => {
-  db.result = null;
-  const r = await run('regular');
-  assertEquals(r.status, 200, JSON.stringify(r.body));
-  // The latest price was read, from the one-exchange feed (today's scoringPriceRequest).
-  const latest = r.alpaca.filter((u) => u.pathname.endsWith('/stocks/trades/latest'));
-  assertEquals(latest.length, 1, r.alpaca.map(String).join('\n'));
-  assertEquals(latest[0].searchParams.get('feed'), 'iex');
-  // One result PATCH, the fallback's cumulative-from-entry numbers: A +$200 (20%), B +$50 (5%).
-  const results = resultPatches(r);
-  assertEquals(results.length, 1);
-  const b = results[0].body;
-  assertEquals(
-    [b.winner_user_id, b.team1_gain, b.team2_gain, b.team1_percent_gain, b.team2_percent_gain, b.outcome_reason],
-    [A, 200, 50, 20, 5, 'dollar_gain'],
-  );
-  assertEquals(r.body.processed, 1);
-  assertEquals(r.body.skipped ?? [], []);
-  assertEquals(lastStatus(r)?.status, 'success', JSON.stringify(r.statusWrites));
-  assertEquals(r.body.schedule_read, undefined);
-});
+const resetDb = () => Object.assign(db, { result: null, matchup: {}, drafts: DRAFTS, trades: [], snapshots: ROWS });
+const REASON = 'unscoreable_participant_no_snapshot';
 
-Deno.test('OFF regular (extended, schedule READ): the fallback is unreachable; no latest price, nothing written, refused per participant', async () => {
-  db.result = null;
-  const r = await run('extended');
-  assertEquals(r.status, 200, JSON.stringify(r.body));
-  assertEquals(r.alpaca.map(String), [], 'no price may be read for a scorer that cannot run');
-  assertEquals(resultPatches(r), [], 'scored from a latest price off regular');
-  assertEquals(r.body.processed, 0);
-  // Refused PER PARTICIPANT with the existing reason; this is the rule working, not a failed read.
-  // The entry names the schedule that refused it, so it reads apart from a genuine missing snapshot.
-  assertEquals(r.body.skipped, [{
-    league_id: LEAGUE, week_number: 1, matchup_id: MATCHUP, reason: 'unscoreable_participant_no_snapshot', schedule: 'extended',
-  }]);
-  assertEquals(r.body.schedule_read, undefined);
-  assert(String(lastStatus(r)?.error_message).includes('1 refused by eligibility guards'), String(lastStatus(r)?.error_message));
-  // J2: a run that had a closed week to score and scored nothing is never a success.
-  assertEquals(lastStatus(r)?.status, 'failed', JSON.stringify(r.statusWrites));
-});
+for (const schedule of ['regular', 'extended'] as const) {
+  for (const [who, rows] of [['neither manager has', []], ['one manager does not have', [ROW_A]]] as const) {
+    Deno.test(`${schedule}, week 1, ${who} an opening price saved: the game WAITS (no price asked for, nothing written), and is scored ONCE when the rows are there`, async () => {
+      resetDb();
+      try {
+        db.snapshots = [...rows];
+        const first = await run(schedule);
+        assertEquals(first.alpaca.map(String), [], 'a price was asked for');
+        assertEquals([resultPatches(first), first.standings, db.result], [[], [], null], 'a result was written without the week\'s own prices');
+        assertEquals(first.body.skipped, [{ league_id: LEAGUE, week_number: 1, matchup_id: MATCHUP, reason: REASON }]);
+        // J2: a run that had a closed week to score and scored nothing is never a success.
+        assertEquals([first.status, first.body.processed, lastStatus(first)?.status], [200, 0, 'failed']);
+        assert(String(lastStatus(first)?.error_message).includes('1 refused by eligibility guards'), String(lastStatus(first)?.error_message));
+
+        db.snapshots = ROWS; // the week-start and week-end runs have written them
+        const second = await run(schedule);
+        const [b] = resultPatches(second).map((x) => x.body);
+        assertEquals([b.winner_user_id, b.team1_gain, b.team2_gain, b.team1_percent_gain, b.team2_percent_gain, b.outcome_reason], [A, 200, 50, 20, 5, 'dollar_gain']);
+        assertEquals([second.status, second.body.processed, second.body.skipped ?? [], lastStatus(second)?.status], [200, 1, [], 'success']);
+        assertEquals(second.alpaca.map(String), []);
+        const third = await run(schedule);
+        assertEquals([third.status, resultPatches(third).length, third.body.processed], [200, 0, 0], 'scored once');
+      } finally {
+        resetDb();
+      }
+    });
+  }
+}
 
 Deno.test('J2: a week that has not closed is waiting, not refused: the run stays a success', async () => {
   resetDb();
@@ -402,8 +378,8 @@ Deno.test('J2: a waiver order reset that goes through is work, also when the onl
 
 for (const [exit, schedule, set, note] of [
   ['the waiver reset failed', 'regular', () => { db.waiverFails = true; }, 'waiver order reset FAILED'],
-  ['a snapshot-less manager was refused with the schedule unread', 'unreadable', () => {}, '2 snapshot-less manager(s) refused'],
-  ['the schedule was unread and nobody was refused for it', 'unreadable', () => {
+  ['a manager was refused and the schedule was unread', 'unreadable', () => { db.snapshots = []; }, '1 refused by eligibility guards'],
+  ['the schedule was unread and nobody was refused', 'unreadable', () => {
     db.result = { scored: 'already' };
     db.withSnapshottedLeague = true;
   }, 'trading calendar read FAILED'],
@@ -442,7 +418,8 @@ Deno.test('J2: a season step that was due and refused makes the run FAILED, thou
 });
 
 Deno.test('J2: one matchup scored and one refused in the same run is FAILED too, with both counts; the scored one stands', async () => {
-  db.result = null;
+  resetDb();
+  db.snapshots = [];
   db.withSnapshottedLeague = true;
   try {
     const r = await run('extended');
@@ -452,155 +429,50 @@ Deno.test('J2: one matchup scored and one refused in the same run is FAILED too,
     assert(said.startsWith('processed 1 matchups; 1 refused by eligibility guards'), said);
   } finally {
     db.withSnapshottedLeague = false;
-  }
-});
-
-for (const [schedule, why] of [['unreadable', 'the read failed'], ['none', 'no schedule in force']] as const) {
-  Deno.test(`schedule NOT read (${schedule}): refused, and the run ends FAILED with a 503 naming the schedule read; never a 200 with the matchup in skipped[]`, async () => {
-    db.result = null;
-    const r = await run(schedule);
-    assertEquals(r.alpaca.map(String), [], 'no latest price is read when the schedule is unknown');
-    assertEquals(resultPatches(r), [], 'scored with the schedule unknown');
-    assertEquals(r.body.processed, 0);
-    // The run says WHY, three ways: HTTP, the status row, and the body.
-    assertEquals(r.status, 503, JSON.stringify(r.body));
-    const last = lastStatus(r);
-    assertEquals(last?.status, 'failed', JSON.stringify(r.statusWrites));
-    const msg = String(last?.error_message);
-    assert(msg.includes('schedule read FAILED (public.trading_calendar_windows: ' + why + ')'), msg);
-    assert(msg.includes('2 snapshot-less manager(s) refused'), msg); // both managers: neither has a snapshot
-    assertEquals([r.body.schedule_read, r.body.fallback_refused_schedule_unread], ['failed', 2], JSON.stringify(r.body));
-    assertEquals(r.body.skipped, [{
-      league_id: LEAGUE, week_number: 1, matchup_id: MATCHUP, reason: 'unscoreable_participant_no_snapshot', schedule_read: 'failed',
-    }]);
-  });
-}
-
-Deno.test('ORDER: a failed waiver reset AND a schedule-read refusal: the waiver branch answers, and it still fails with 503 and BOTH notes', async () => {
-  db.result = null;
-  db.waiverFails = true;
-  try {
-    const r = await run('unreadable');
-    assertEquals(r.status, 503, JSON.stringify(r.body));
-    assertEquals([r.body.waiver_reset, r.body.schedule_read, r.body.fallback_refused_schedule_unread], ['failed', 'failed', 2]);
-    const msg = String(lastStatus(r)?.error_message);
-    assertEquals(lastStatus(r)?.status, 'failed');
-    const s = msg.indexOf('; schedule read FAILED'), w = msg.indexOf('; waiver order reset FAILED');
-    assert(s > 0 && w > s, `the schedule note, then the waiver note: ${msg}`);
-    assertEquals(resultPatches(r), []);
-  } finally {
-    db.waiverFails = false;
-  }
-  // The waiver failure alone (schedule read fine, nothing refused) keeps today's answer: 200 and 'failed'.
-  db.waiverFails = true;
-  try {
-    const r = await run('regular');
-    assertEquals([r.status, lastStatus(r)?.status, r.body.waiver_reset, r.body.schedule_read], [200, 'failed', 'failed', undefined]);
-    assert(!String(lastStatus(r)?.error_message).includes('schedule read'), String(lastStatus(r)?.error_message));
-  } finally {
-    db.waiverFails = false;
-    db.result = null;
-  }
-});
-
-Deno.test('RECOVERABLE: run 1 cannot read the schedule (refused, failed); run 2 reads it and SCORES the same matchup', async () => {
-  db.result = null;
-  const first = await run('unreadable');
-  assertEquals([first.status, lastStatus(first)?.status, resultPatches(first).length], [503, 'failed', 0]);
-  assertEquals(db.result, null, 'run 1 must leave the matchup pending (team1_gain NULL)');
-
-  const second = await run('regular');
-  assertEquals(second.status, 200, JSON.stringify(second.body));
-  assertEquals(lastStatus(second)?.status, 'success', JSON.stringify(second.statusWrites));
-  const results = resultPatches(second);
-  assertEquals(results.length, 1, 'run 2 scores the matchup run 1 refused');
-  assertEquals([results[0].body.winner_user_id, results[0].body.team1_gain, results[0].body.team2_gain], [A, 200, 50]);
-  assertEquals(second.body.processed, 1);
-
-  // And it is scored once: a third run finds nothing pending.
-  const third = await run('regular');
-  assertEquals([third.status, resultPatches(third).length, third.body.processed], [200, 0, 0]);
-  db.result = null;
-});
-
-Deno.test('SCOPE: with the schedule unread, ONLY the snapshot-less fallback is refused; a snapshotted matchup in the same run is scored as today', async () => {
-  db.result = null;
-  db.withSnapshottedLeague = true;
-  try {
-    const r = await run('unreadable');
-    // The snapshotted league-week is scored exactly as under a working read: C +$100 (10%), D +$50 (5%).
-    const scored = r.patches.filter((x) => x.id === `eq.${MATCHUP2}`);
-    assertEquals(scored.length, 1, JSON.stringify(r.body));
-    assertEquals([scored[0].body.winner_user_id, scored[0].body.team1_gain, scored[0].body.team2_gain, scored[0].body.outcome_reason],
-      [C, 100, 50, 'dollar_gain']);
-    // Only the fallback matchup is refused, and the run still fails, saying why.
-    assertEquals(resultPatches(r), []);
-    assertEquals((r.body.skipped ?? []).map((x: Json) => [x.matchup_id, x.reason, x.schedule_read]), [[MATCHUP, 'unscoreable_participant_no_snapshot', 'failed']]);
-    assertEquals([r.status, r.body.processed, lastStatus(r)?.status], [503, 1, 'failed']);
-    assert(String(lastStatus(r)?.error_message).startsWith('processed 1 matchups'), String(lastStatus(r)?.error_message));
-  } finally {
-    db.withSnapshottedLeague = false;
-  }
-});
-
-// ---------------------------------------------------------------------------
-// An UNPRICED holding is never scored at its cost (PRODUCT_RULES: "A missing number never shows as
-// zero"). The price request can fail, be skipped (no keys), or answer 0; the matchup is refused.
-// ---------------------------------------------------------------------------
-const REASON = 'unscoreable_participant_no_current_price';
-const resetDb = () => Object.assign(db, { result: null, matchup: {}, drafts: DRAFTS, trades: [], snapshots: [], latest: LATEST, alpacaDown: false });
-/** Refused: no result, no standings, the matchup pending, and the entry names every unpriced stock. */
-function assertRefused(r: Run, symbols: string[]) {
-  assertEquals([resultPatches(r), r.standings], [[], []], 'a result or standings row was written from a missing price');
-  assertEquals(db.result, null);
-  assertEquals(r.body.processed, 0);
-  assertEquals(r.body.skipped, [{ league_id: LEAGUE, week_number: 1, matchup_id: MATCHUP, reason: REASON, unpriced_symbols: symbols }]);
-  assertEquals([r.status, lastStatus(r)?.status], [200, 'failed'], JSON.stringify(r.statusWrites));
-  assert(String(lastStatus(r)?.error_message).includes('1 refused by eligibility guards'), String(lastStatus(r)?.error_message));
-}
-
-const UNPRICED_CASES: Array<[string, () => void, string[]]> = [
-  ['every price request FAILED', () => { db.alpacaDown = true; }, ['AAA', 'BBB']],
-  ['NO ALPACA KEYS (the fetch is skipped)', () => { Deno.env.delete('ALPACA_API_KEY'); }, ['AAA', 'BBB']],
-  ['one stock has no price, the other side is priced', () => { db.latest = { BBB: 105 }; }, ['AAA']],
-  ['one stock answers a price of 0', () => { db.latest = { AAA: 0, BBB: 105 }; }, ['AAA']],
-  ['one of a manager\'s TWO stocks is unpriced', () => {
-    db.drafts = [...DRAFTS, { user_id: A, symbol: 'ZZZ', entry_price: 50, quantity: 4 }];
-  }, ['ZZZ']],
-  ['a BYE whose manager holds an unpriced stock', () => { db.matchup = { team2_user_id: null }; db.latest = { BBB: 105 }; }, ['AAA']],
-];
-for (const [name, setup, symbols] of UNPRICED_CASES) {
-  Deno.test(`UNPRICED under \`regular\`: ${name}: refused, nothing written; the next run with prices scores it once`, async () => {
     resetDb();
+  }
+});
+
+for (const [schedule, note] of [
+  ['unreadable', 'trading calendar read FAILED'], ['none', 'schedule read FAILED (public.trading_calendar_windows: no schedule in force)'],
+] as const) {
+  Deno.test(`schedule NOT read (${schedule}): a week that is certainly over is still scored from its stored prices, one without them still waits, and the run ends FAILED with a 503 naming the read`, async () => {
+    resetDb();
+    db.snapshots = [];
+    db.withSnapshottedLeague = true;
     try {
-      setup();
-      const first = await run('regular');
-      assertRefused(first, symbols);
-      // Prices come back.
-      Deno.env.set('ALPACA_API_KEY', FAKE_ENV.ALPACA_API_KEY);
-      Object.assign(db, { alpacaDown: false, latest: { ...LATEST, ZZZ: 60 } });
-      const second = await run('regular');
-      const zzz = db.drafts.length > 2 ? 40 : 0;
-      const bye = 'team2_user_id' in db.matchup;
-      assertEquals(resultPatches(second).map((x) => [x.body.team1_gain, x.body.team2_gain]), [[200 + zzz, bye ? null : 50]]);
-      assertEquals(second.standings.map((x) => [x.user_id, x.points_for]), bye ? [[A, 200]] : [[A, 200 + zzz], [B, 50]]);
-      assertEquals([second.body.processed, second.body.skipped], [1, []]);
+      const r = await run(schedule);
+      // The league with rows is scored exactly as under a working read: C +$100 (10%), D +$50 (5%).
+      const scored = r.patches.filter((x) => x.id === `eq.${MATCHUP2}`).map((x) => x.body);
+      assertEquals(scored.map((b) => [b.winner_user_id, b.team1_gain, b.team2_gain, b.outcome_reason]), [[C, 100, 50, 'dollar_gain']], JSON.stringify(r.body));
+      assertEquals([resultPatches(r), r.body.skipped.map((x: Json) => x.matchup_id ?? x.league_id).length], [[], 1]);
+      assertEquals([r.status, r.body.processed, r.body.schedule_read, lastStatus(r)?.status], [503, 1, 'failed', 'failed'], JSON.stringify(r.body));
+      const said = String(lastStatus(r)?.error_message);
+      assert(said.startsWith('processed 1 matchups') && said.includes(note), said);
+      assertEquals(r.alpaca.map(String), []);
     } finally {
-      Deno.env.set('ALPACA_API_KEY', FAKE_ENV.ALPACA_API_KEY);
+      db.withSnapshottedLeague = false;
       resetDb();
     }
   });
 }
 
-Deno.test('UNPRICED in a PARTLY snapshotted week 1: the snapshot-less manager\'s stock is never asked for, so they are refused, not scored $0', async () => {
+Deno.test('ORDER: a failed waiver reset AND an unread schedule: the waiver branch answers, and it still fails with 503 and BOTH notes', async () => {
   resetDb();
+  db.waiverFails = true;
   try {
-    db.snapshots = [{ user_id: A, symbol: 'AAA', quantity: 10, week_start_price: 100, week_end_price: 110, entered_mid_week: false }];
-    assertRefused(await run('regular'), ['BBB']);
-    // week-start and week-end heal B's row: scored from both baselines.
-    db.snapshots = [...db.snapshots, { user_id: B, symbol: 'BBB', quantity: 10, week_start_price: 100, week_end_price: 105, entered_mid_week: false }];
-    assertEquals(resultPatches(await run('regular')).map((x) => [x.body.team1_gain, x.body.team2_gain]), [[100, 50]]);
+    const r = await run('none');
+    assertEquals([r.status, r.body.waiver_reset, r.body.schedule_read, lastStatus(r)?.status], [503, 'failed', 'failed', 'failed'], JSON.stringify(r.body));
+    const msg = String(lastStatus(r)?.error_message);
+    const s = msg.indexOf('; schedule read FAILED'), w = msg.indexOf('; waiver order reset FAILED');
+    assert(s > 0 && w > s, `the schedule note, then the waiver note: ${msg}`);
+    // The waiver failure alone (schedule read fine, nothing refused): 200 and 'failed'.
+    resetDb();
+    const alone = await run('regular');
+    assertEquals([alone.status, lastStatus(alone)?.status, alone.body.waiver_reset, alone.body.schedule_read], [200, 'failed', 'failed', undefined]);
+    assert(!String(lastStatus(alone)?.error_message).includes('schedule read'), String(lastStatus(alone)?.error_message));
   } finally {
+    db.waiverFails = false;
     resetDb();
   }
 });
@@ -609,22 +481,21 @@ Deno.test('72 HOURS: a refused week 1 past the stale limit is refused as stale_n
   resetDb();
   try {
     db.matchup = { week_end: new Date(Date.now() - 73 * HOUR).toISOString() };
-    const stale = await run('regular'); // prices are back, but a latest price is too old to stand for the close
+    db.snapshots = [];
+    const stale = await run('regular');
     assertEquals([resultPatches(stale), stale.standings, stale.body.skipped[0].reason], [[], [], 'stale_no_snapshots']);
-    db.snapshots = [
-      { user_id: A, symbol: 'AAA', quantity: 10, week_start_price: 100, week_end_price: 110, entered_mid_week: false },
-      { user_id: B, symbol: 'BBB', quantity: 10, week_start_price: 100, week_end_price: 105, entered_mid_week: false },
-    ];
-    assertEquals(resultPatches(await run('regular')).map((x) => [x.body.team1_gain, x.body.team2_gain]), [[100, 50]]);
+    db.snapshots = ROWS;
+    assertEquals(resultPatches(await run('regular')).map((x) => [x.body.team1_gain, x.body.team2_gain]), [[200, 50]]);
   } finally {
     resetDb();
   }
 });
 
-Deno.test('UNCHANGED: an empty portfolio still auto-loses and is never "unpriced"', async () => {
+Deno.test('UNCHANGED: a manager who never drafted needs no opening price, and still auto-loses', async () => {
   resetDb();
   try {
     db.drafts = [DRAFTS[0]]; // B never drafted
+    db.snapshots = [ROW_A];
     const r = await run('regular');
     assertEquals(resultPatches(r).map((x) => [x.body.winner_user_id, x.body.team1_gain, x.body.team2_gain, x.body.outcome_reason]),
       [[A, 200, 0, 'team2_empty_auto_loss']]);
@@ -633,23 +504,19 @@ Deno.test('UNCHANGED: an empty portfolio still auto-loses and is never "unpriced
   }
 });
 
-// A full sale can leave floating-point dust (0.1 bought three times, 0.3 sold: 5.6e-17 shares). That is an
-// empty portfolio, whether or not the sold stock still has a price.
-for (const [name, latest] of [['still priced', { ...LATEST, DUST: 11 }], ['with no price', LATEST]] as const) {
-  Deno.test(`a manager who SOLD EVERYTHING, leaving rounding dust of a stock ${name}, auto-loses as an empty portfolio`, async () => {
+// A full sale can leave floating-point dust (0.1 bought three times, 0.3 sold: 5.6e-17 shares). That is no holding.
+Deno.test('a manager who sold everything before the week, leaving rounding dust, sits in cash: no opening price is missing, and $0 is their score', async () => {
+  resetDb();
+  try {
+    db.snapshots = [ROW_A];
+    db.drafts = [DRAFTS[0], ...[1, 2, 3].map(() => ({ user_id: B, symbol: 'DUST', entry_price: 10, quantity: 0.1 }))];
+    db.trades = [{ user_id: B, symbol: 'DUST', action: 'sell', quantity: 0.3, price: 12, created_at: new Date(Date.now() - 30 * DAY).toISOString() }];
+    const r = await run('regular');
+    assertEquals(resultPatches(r).map((x) => [x.body.winner_user_id, x.body.team1_gain, x.body.team2_gain, x.body.outcome_reason]), [[A, 200, 0, 'dollar_gain']], JSON.stringify(r.body));
+  } finally {
     resetDb();
-    try {
-      db.latest = latest;
-      db.drafts = [DRAFTS[0], ...[1, 2, 3].map(() => ({ user_id: B, symbol: 'DUST', entry_price: 10, quantity: 0.1 }))];
-      db.trades = [{ user_id: B, symbol: 'DUST', action: 'sell', quantity: 0.3, price: 12, created_at: new Date(Date.now() - 2 * HOUR).toISOString() }];
-      const r = await run('regular');
-      assertEquals(resultPatches(r).map((x) => [x.body.winner_user_id, x.body.team1_gain, x.body.team2_gain, x.body.outcome_reason]),
-        [[A, 200, 0, 'team2_empty_auto_loss']], JSON.stringify(r.body));
-    } finally {
-      resetDb();
-    }
-  });
-}
+  }
+});
 
 Deno.test('restore env', () => {
   for (const [k, v] of SAVED_ENV) {

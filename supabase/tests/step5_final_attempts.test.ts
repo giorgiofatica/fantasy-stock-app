@@ -22,13 +22,12 @@
  *      site passes a constant in place of the run's attempt.
  * The run instants come from the cron schedules themselves (pg_cron runs in GMT).
  *
- * process-week-results has no attempt number: scoringPriceRequest always asks for
- * step 5 over the week's sessions, so every one of its crons does.
+ * process-week-results asks for no price at all: it scores the prices those two stored.
  */
 import { assert, assertEquals, assertNotEquals, assertStringIncludes } from 'jsr:@std/assert';
 import { migrationFiles, scheduledJobs, type ScheduledJob } from './cron_jobs.ts';
 import { retryAttemptFrom } from '../functions/_shared/retry-attempt.ts';
-import { scoringPriceRequest, type WeekPriceRequest } from '../functions/_shared/week-price.ts';
+import { type WeekPriceRequest } from '../functions/_shared/week-price.ts';
 import { WEEK_START_MAX_ATTEMPTS, weekStartPriceRequest } from '../functions/snapshot-week-start/plan.ts';
 import { WEEK_END_MAX_ATTEMPTS, weekEndPriceRequest } from '../functions/snapshot-week-end/close.ts';
 import type { CalendarSession } from '../functions/_shared/week-window.ts';
@@ -160,9 +159,9 @@ for (const [fn, builder, maxName] of [
   });
 }
 
-Deno.test('source: process-week-results prices with scoringPriceRequest from the matchup week start', async () => {
+Deno.test('source: process-week-results asks for no price at all (a week is scored from its stored prices)', async () => {
   const src = await read('supabase/functions/process-week-results/index.ts');
-  assertStringIncludes(src, 'fetchWeekPrices(scoringPriceRequest(symbols, weekStart, new Date()),');
+  for (const x of ['week-price', 'week-edge-price', 'alpaca.markets', 'ALPACA_API']) assert(!src.includes(x), x);
 });
 
 // ---------------------------------------------------------------------------
@@ -276,27 +275,5 @@ Deno.test('week end, the Saturday and Sunday runs (20270101000000): attempt 1 on
       assertEquals(req.live, null);
       assertEquals(req.prevClose, { fromDate: '2026-11-16', toDate: '2026-11-19' }, `${day} attempt ${r.attempt}`);
     }
-  }
-});
-
-Deno.test('process-week-results, the Sunday run (20270101000000): step 5 over the week, through today', async () => {
-  const cron = await job('process-weekly-matchups-heal-sun');
-  assertStringIncludes(cron.command, '/functions/v1/process-week-results');
-  const weekStart = '2026-11-16T14:30:00+00:00';
-  assertEquals(scoringPriceRequest(SYMBOLS, weekStart, firesAt(cron.schedule, '2026-11-22')).prevClose, { fromDate: '2026-11-16', toDate: '2026-11-22' });
-});
-
-Deno.test('process-week-results: the Fri 21:15Z, Fri 22:00Z and Sat 15:00Z crons ask for step 5 over the week', async () => {
-  const weekStart = '2026-11-16T14:30:00+00:00'; // matchups.week_start as PostgREST returns it
-  for (const [name, day, to] of [
-    ['process-weekly-matchups', '2026-11-20', '2026-11-20'],
-    ['process-weekly-matchups-heal-2200z', '2026-11-20', '2026-11-20'],
-    ['process-weekly-matchups-heal-sat', '2026-11-21', '2026-11-21'],
-  ] as const) {
-    const cron = await job(name);
-    assertStringIncludes(cron.command, '/functions/v1/process-week-results');
-    const req = scoringPriceRequest(SYMBOLS, weekStart, firesAt(cron.schedule, day));
-    assertEquals(req.prevClose, { fromDate: '2026-11-16', toDate: to }, name);
-    assertEquals(req.live, { fromMs: Date.parse(weekStart) }, name);
   }
 });

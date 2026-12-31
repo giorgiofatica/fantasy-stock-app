@@ -9,7 +9,7 @@
  * missing row exists the next run scores it (the refusal clears by itself). Under `regular` the same
  * fully-snapshotted week scores exactly as it does under `extended` once complete.
  *
- * HOW (the fallback_scorer_schedule_handler.test.ts pattern): Deno.serve is replaced while the module
+ * HOW (the no_opening_prices_handler.test.ts pattern): Deno.serve is replaced while the module
  * loads so the handler is captured; globalThis.fetch is a fake PostgREST (one pending week-2 matchup,
  * two weeks back so it is certainly over; drafts; week_snapshots from `db.snapshots`; the trading
  * calendar under the chosen schedule). Alpaca is never needed: every scored manager has rows.

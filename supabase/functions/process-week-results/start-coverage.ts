@@ -20,7 +20,7 @@
  * once the missing row is written (and the week closed) the next run scores the matchup.
  *
  * A manager with NO rows is not gated here: the existing snapshot-less paths decide them
- * unchanged ('cash_only', 'unscoreable', or under `regular` at week 1 the fallback). So under
+ * unchanged ('cash_only', or 'unscoreable'). So under
  * `regular`, whose writer is all-or-nothing over the league, every manager with rows has all of
  * them and this gate passes everyone it passed before: results are unchanged.
  *
