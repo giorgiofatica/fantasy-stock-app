@@ -7,9 +7,10 @@ import { bookOf, TRADERS } from './scenario_trading.ts';
 const MIN = 60_000;
 export const MON = '2027-01-04', TUE = '2027-01-05';
 const DRAFT_AT = '2027-01-03T15:00:00Z'; // Sunday 10:00 AM ET, every league
+const LATER = '2027-01-03T17:00:00Z';
 
-/** `n` equal-stakes leagues of the same four managers, drafted. */
-export async function manyLeagues(w: World, n: number, say: (t: string) => void): Promise<string[]> {
+/** `n` equal-stakes leagues of the same four managers, drafted. `lastWaits`: the last one's draft has only just started, two hours after the others'. */
+export async function manyLeagues(w: World, n: number, say: (t: string) => void, lastWaits = false): Promise<string[]> {
   clock.set('2027-01-03T08:30:00Z');
   await w.seedMarket('2026-12-01', '2027-03-31');
   for (const m of TRADERS) await w.signUp(m.id, m.name);
@@ -19,7 +20,7 @@ export async function manyLeagues(w: World, n: number, say: (t: string) => void)
     const made = await boss.from('leagues').insert({
       name: `Sim hanging ${i + 1}`, commissioner_id: TRADERS[0].id, invite_code: 'SIMXXX', num_participants: 4, num_rounds: 3,
       stake_mode: 'fixed_notional', notional_per_slot: 10000, allow_undraftable: false, league_type: 'matchup',
-      duration_days: 30, num_weeks: 4, playoff_teams: 2, draft_status: 'not_started', draft_date: DRAFT_AT,
+      duration_days: 30, num_weeks: 4, playoff_teams: 2, draft_status: 'not_started', draft_date: lastWaits && i === n - 1 ? LATER : DRAFT_AT,
     }).select().single();
     if (made.error || !made.data) throw new Error(`create league ${i + 1} refused: ${made.error?.message}`);
     const l = made.data as { id: string; invite_code: string };
@@ -32,11 +33,13 @@ export async function manyLeagues(w: World, n: number, say: (t: string) => void)
     ids.push(l.id);
   }
   await w.scheduler.runUntil(Date.parse(DRAFT_AT) + 6_000);
-  for (const id of ids) await playDraft(w, id, TRADERS, '', () => {});
+  const drafted = lastWaits ? n - 1 : n;
+  for (const id of ids.slice(0, drafted)) await playDraft(w, id, TRADERS, '', () => {});
   const done = (await w.sqlOwner.query<{ n: number }>(`select count(*)::int n from leagues where draft_status = 'completed'`)).rows[0].n;
-  if (done !== n) throw new Error(`${done} of ${n} drafts finished`);
-  w.phase = 'season';
-  say(`${n} leagues drafted`);
+  if (done !== drafted) throw new Error(`${done} of ${drafted} drafts finished`);
+  say(`${drafted} leagues drafted`);
+  if (lastWaits) await w.scheduler.runUntil(Date.parse(LATER) + 6_000);
+  else w.phase = 'season';
   return ids;
 }
 

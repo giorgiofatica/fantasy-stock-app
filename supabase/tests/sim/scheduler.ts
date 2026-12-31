@@ -147,6 +147,10 @@ export class Scheduler {
       }
       this.record({ at, job: job.jobname, kind: 'handler', fn, status: res.status, faulted: res.faulted, wrote: res.wrote, distrusted: res.distrusted });
     }
+    await this.flush();
+  }
+  /** The checks after each run that has ended, before anything else happens. */
+  private async flush() {
     for (const r of this.pending.splice(0)) await this.hooks.after?.(r);
   }
   /** One firing outside its schedule, at this very moment: a job that starts late in its minute. */
@@ -157,6 +161,8 @@ export class Scheduler {
   }
   private record(r: JobRun) { r.no = this.runs.length; this.runs.push(r); this.hooks.onRun?.(r); this.pending.push(r); }
   private pending: JobRun[] = [];
+  /** While a draft is open: when the interval job last fired (or the draft was first seen open). It keeps its pace however small the steps are in which the clock is moved. */
+  private beat: number | null = null;
 
   /** Advance the sim clock to `endMs`, firing every job at its real times. Returns the number of firings. */
   async runUntil(endMs: number): Promise<number> {
@@ -166,11 +172,13 @@ export class Scheduler {
       const jobs = await this.jobs();
       const open = await this.hooks.draftOpen();
       const busy = (await this.hooks.claimsBusy?.()) ?? false;
+      if (!open) this.beat = null;
+      else if (this.beat === null) this.beat = now;
       // The next instant any job fires.
       let next = Infinity;
       for (const j of jobs) {
         const iv = intervalMs(j.schedule);
-        if (iv !== null) { if (open) next = Math.min(next, now + iv); continue; }
+        if (iv !== null) { if (open) next = Math.min(next, Math.max(this.beat! + iv, now + 1)); continue; }
         if (CLAIM_JOBS.has(j.jobname) && !busy) continue;
         next = Math.min(next, nextFiring(j.schedule, now));
       }
@@ -178,9 +186,10 @@ export class Scheduler {
       if (!busy && this.hooks.claimsOpensAt) { const t = await this.hooks.claimsOpensAt(); if (t !== null && t > now) next = Math.min(next, t); }
       const wakes = this.hooks.wakesAt?.() ?? Infinity;
       // at one instant the jobs go first: once the clock is there, their firing is no longer ahead
-      if (wakes < next && wakes <= endMs) { this.clock.set(Math.max(now, wakes)); await this.hooks.wake!(); continue; }
+      if (wakes < next && wakes <= endMs) { this.clock.set(Math.max(now, wakes)); await this.hooks.wake!(); await this.flush(); continue; }
       if (next > endMs) { this.clock.set(endMs); return fired; }
       this.clock.set(next);
+      if (open) this.beat = next; // it takes part in every step
       for (const j of jobs) {
         const iv = intervalMs(j.schedule);
         // The interval job: every step it takes part in (a step is 2 s while a draft is open, else the

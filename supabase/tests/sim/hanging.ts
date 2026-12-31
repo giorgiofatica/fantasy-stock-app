@@ -63,6 +63,8 @@ export class Hanging {
     run.busy++;
     try { return await work(); } finally { run.busy--; if (run.cut) await new Promise<never>(() => {}); }
   }
+  /** The run whose request this is. */
+  current(): HangingRun | undefined { return label.getStore()?.run; }
   /** A request that hangs is not "busy". */
   async asleep<T>(p: Promise<T>): Promise<T> {
     const run = label.getStore()!.run;

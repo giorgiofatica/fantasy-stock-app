@@ -58,3 +58,14 @@ Deno.test({ ...OPTS, name: 'hanging: a job due at the very moment a request ends
   assertEquals(fired, ['60', '120']);
   assertEquals(did.slice(5, 8), ['job', 'a6 TimeoutError 60', 'a7 TimeoutError 70']);
 });
+
+Deno.test({ ...OPTS, name: 'the 2-second job keeps its pace when the clock is moved one second at a time, and while requests hang' }, async () => {
+  const h = world(), fired: number[] = [];
+  const db = { query: (q: string) => Promise.resolve({ rows: q.includes('from cron.job where coalesce') ? [{ jobname: 'sweep', schedule: '2 seconds', command: 'job', jobid: 1 }] : [] }),
+    exec: (q: string) => { if (q === 'job') fired.push((clock.now() - T0) / 1000); return Promise.resolve([]); } };
+  // deno-lint-ignore no-explicit-any
+  const s = new Scheduler(db as any, clock, { deliver: () => Promise.reject(new Error('nothing is posted')), draftOpen: () => Promise.resolve(true), draftOpensAt: () => Promise.resolve(null), wakesAt: () => h.next(), wake: () => h.wake() });
+  await job(h, 'a', 1, [], 5_000);
+  for (let t = 1; t <= 9; t++) await s.runUntil(T0 + t * 1_000);
+  assertEquals(fired, [2, 4, 6, 8]);
+});

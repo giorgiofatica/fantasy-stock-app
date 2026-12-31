@@ -60,7 +60,8 @@ export function sessionBounds(date: string): { open: number; lastMinute: number;
  * supplier does not take, so EVERY request with it in is a 400, whoever else it asked for. It counts as broken for that stock
  * only: the others can be asked for without it.
  */
-export type FaultKind = 'timeout' | 'refuse' | 'no_trade' | 'left_out' | 'unpriced' | 'bad';
+/** `hangs`: never answered (hanging.ts makes the request wait; to the checks it is a failure like the others). */
+export type FaultKind = 'hangs' | 'timeout' | 'refuse' | 'no_trade' | 'left_out' | 'unpriced' | 'bad';
 export interface Fault { kind: FaultKind; from: number; to: number; symbols?: string[]; match?: RegExp }
 
 /**
@@ -77,7 +78,7 @@ interface Ask { named: string[]; path: string; /** One-minute bars of `iex`: wha
 interface Pass { at: number; asked: Ask[]; before?: Pass }
 
 /** Did the supplier fail the request, rather than answer it? */
-const failed = (f?: Fault) => f?.kind === 'refuse' || f?.kind === 'timeout' || f?.kind === 'bad';
+const failed = (f?: Fault) => f?.kind === 'refuse' || f?.kind === 'timeout' || f?.kind === 'hangs' || f?.kind === 'bad';
 /** The stocks a request names. */
 const namedIn = (url: URL): string[] => {
   const one = /\/stocks\/([^/]+)\/(?:trades|quotes|bars|snapshot)/.exec(url.pathname)?.[1];
@@ -412,6 +413,7 @@ export class PriceWorld {
     if (fault) {
       this.broken.push({ at: now, run: this.job?.no, symbols: namedIn(url).filter((s) => fault.kind === 'bad' ? fault.symbols!.includes(s) : fault.kind !== 'left_out' || this.leftOut(s, now)) });
     }
+    if (fault?.kind === 'hangs') throw new Error('simulator: a request that should hang was answered: it belongs to no run (World.asks)');
     if (fault?.kind === 'timeout') throw new DOMException('The operation timed out.', 'TimeoutError');
     if (fault?.kind === 'bad') return new Response(JSON.stringify({ message: `invalid symbol: ${fault.symbols![0]}` }), { status: 400, headers: JSON_H });
     if (fault?.kind === 'refuse') return new Response(JSON.stringify({ message: 'forbidden' }), { status: 403, headers: JSON_H });

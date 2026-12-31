@@ -5,7 +5,7 @@
  *
  * Import order matters: `./boot.ts` first (installs the sim clock before any handler loads).
  */
-import { Hanging } from './hanging.ts';
+import { Hanging, type HangingRun } from './hanging.ts';
 import { clock, seedRandom } from './boot.ts';
 import { PGlite } from 'npm:@electric-sql/pglite@0.2';
 import { createClient, type SupabaseClient } from 'jsr:@supabase/supabase-js@2';
@@ -150,6 +150,15 @@ export class World {
   /** Price requests that hang (hanging.ts), once a scenario has asked for them: runs of jobs can overlap from then on. */
   hanging: Hanging | null = null;
   letHang(cutMs?: number): Hanging { return this.hanging = new Hanging(() => this.rest.idle(), cutMs); }
+  private answers = new Map<HangingRun, Promise<unknown>>();
+  /** Every price request hangs from `from` to `to`, and the checks know it. */
+  hangs(from: number, to: number) { this.hanging!.spells.push({ from, to }); this.prices.faults.push({ kind: 'hangs', from, to }); }
+  /** A manager's own request while prices may hang: the clock and the jobs go on until it is answered. Null: the server stopped it. */
+  async asks<T>(fn: string, call: () => PromiseLike<T>): Promise<T | null> {
+    const { run, done } = await this.hanging!.start(-1, fn, async () => await call());
+    while (run.ended === undefined) await this.scheduler.runUntil(Math.min(clock.now() + 1_000, Math.max(clock.now(), this.hanging!.next())));
+    return await done;
+  }
   private restore: (() => void) | null = null;
   /** Direct SQL as the table owner, queued behind every gateway request (one connection, one role at a time). */
   sqlOwner = {
@@ -180,7 +189,10 @@ export class World {
     w.restore = install(w.rest, {
       alpaca: (url, signal) => {
         const hung = w.hanging?.request(url, signal);
-        return hung ? w.hanging!.asleep(hung) : w.prices.alpaca(url);
+        if (hung) return w.hanging!.asleep(hung);
+        const run = w.hanging?.current();
+        if (run) w.prices.during({ no: run.no, fn: run.fn }); // runs overlap: each request is its own run's
+        try { return w.prices.alpaca(url); } finally { if (run) w.prices.during(null); }
       },
       around: (work) => w.hanging ? w.hanging.around(work) : work(),
       tag: opts.sharedHandlers ? 'shared' : `w${++WORLDS}`,
@@ -245,8 +257,15 @@ export class World {
           method: 'POST', headers: { 'content-type': 'application/json', ...headers }, body: JSON.stringify(body ?? {}),
         });
         if (w.hanging) {
-          const { done } = await w.hanging.start(no, fn, post);
-          return { status: 0, body: null, later: done.then((r) => r ? { status: r.status } : { cut: true }) };
+          const before = from, { run, done } = await w.hanging.start(no, fn, post);
+          const answer = async (r: Response | null) => {
+            if (!r) return { cut: true, faulted: true };
+            let b: unknown = null; try { b = await r.json(); } catch { /* none */ }
+            return { status: r.status, faulted: run.hung > 0 || w.faultHits > hits, wrote: before === null ? undefined : [before, await last()] as [number, number],
+              distrusted: (b as { edgeReadBudget?: { distrustedBatches?: number } } | null)?.edgeReadBudget?.distrustedBatches };
+          };
+          if (run.ended === undefined) { const later = done.then(answer); w.answers.set(run, later); return { status: 0, body: null, later }; }
+          return { status: 0, body: null, ...await answer(await done) };
         }
         w.prices.during({ no, fn });
         const res = await post();
@@ -257,7 +276,10 @@ export class World {
           distrusted: (b as { edgeReadBudget?: { distrustedBatches?: number } } | null)?.edgeReadBudget?.distrustedBatches };
       },
       wakesAt: () => w.hanging?.next() ?? Infinity,
-      wake: () => w.hanging!.wake(),
+      wake: async () => { // a run that ends now has told the scheduler so before anything else happens
+        await w.hanging!.wake();
+        for (const [run, later] of w.answers) if (run.ended !== undefined) { w.answers.delete(run); await later; }
+      },
       onRun: (r) => w.log.job(r),
       after: async (r) => { await w.savePrices(); for (const f of w.afterJob) await f(r); },
     });

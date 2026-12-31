@@ -137,12 +137,14 @@ export async function checkJobEnded(w: World, r: Rubric, job: string, fn: string
   // day, ../../functions/_shared/job-status-io.ts) at a terminal status. A later no-op run the same
   // day KEEPS the earlier row by design (the same-day overwrite rule), so "this run wrote nothing" is
   // fine; "the day has no row at all" is not: a run whose status writes were lost has no ending status.
+  // another run of the same job may still be waiting for a price (hanging.ts): its row is not final yet
+  const going = (f: string) => w.hanging?.runs.some((x) => x.fn === f && x.ended === undefined) ?? false;
   if (fn !== undefined && keepsStatus(fn)) {
     const day = new Date(since).toISOString().split('T')[0];
     const today = (await w.sqlOwner.query<{ status: string }>(
       `select status from cron_job_status where job_name = $1 and run_date = $2`, [fn, day])).rows;
     r.examined('J1');
-    if (!today.some((x) => x.status !== 'running')) {
+    if (!today.some((x) => x.status !== 'running') && !going(fn)) {
       r.fail({
         rule: 'J1', at: since,
         what: `Job ${job} (${fn}) ended and its status row for ${day} is ${today.length ? 'not at an ending status' : 'missing'}.`,
@@ -155,6 +157,7 @@ export async function checkJobEnded(w: World, r: Rubric, job: string, fn: string
     `select job_name, run_date::text, status, updated_at, error_message from cron_job_status where status = 'running'`)).rows;
   r.examined('J1');
   for (const row of rows) {
+    if (going(row.job_name)) continue;
     const key = `${row.job_name}|${row.run_date}`;
     if (r.stuck.has(key)) continue;
     r.stuck.add(key);
