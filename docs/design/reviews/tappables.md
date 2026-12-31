@@ -86,12 +86,12 @@ Destination kinds: `route` (expo-router), `tab` (tab bar), `sheet` (a state sett
 | `components/game/ActivityList.tsx:75` | LoadFailed | onRetry | `onRetry` | prop onRetry (the caller's) |  |
 | `components/game/ActivityList.tsx:94` | Pressable | onPress | `activity.loadMore` | prop activity.loadMore |  |
 | `components/game/ClaimsReportScreen.tsx:99` | LoadFailed | onRetry | `retry` | fn retry |  |
-| `components/game/ClaimsReportScreen.tsx:123` | BackControl | onPress | `back` | route replace('/(tabs)/league'); route back |  |
-| `components/game/ClaimsReportScreen.tsx:129` | BackControl | onPress | `back` | route replace('/(tabs)/league'); route back |  |
-| `components/game/ClaimsReportScreen.tsx:142` | Pressable | onPress | `openDays` | sheet setOpen({ x, y, w }) | `(days?.length ?? 0) < 2` |
-| `components/game/ClaimsReportScreen.tsx:155` | Pressable | onPress | `inline: () => setOpen(null)` | sheet setOpen(null) |  |
-| `components/game/ClaimsReportScreen.tsx:163` | Pressable | onPress | `inline: () => setOpen(null)` | sheet setOpen(null) |  |
-| `components/game/ClaimsReportScreen.tsx:173` | Pressable | onPress | `inline: () => { setPicked(d); setOpen(null); }` | sheet setOpen(null) |  |
+| `components/game/ClaimsReportScreen.tsx:124` | BackControl | onPress | `back` | route replace('/(tabs)/league'); route back |  |
+| `components/game/ClaimsReportScreen.tsx:130` | BackControl | onPress | `back` | route replace('/(tabs)/league'); route back |  |
+| `components/game/ClaimsReportScreen.tsx:143` | Pressable | onPress | `openDays` | sheet setOpen({ x, y, w }) | `(days?.length ?? 0) < 2` |
+| `components/game/ClaimsReportScreen.tsx:156` | Pressable | onPress | `inline: () => setOpen(null)` | sheet setOpen(null) |  |
+| `components/game/ClaimsReportScreen.tsx:164` | Pressable | onPress | `inline: () => setOpen(null)` | sheet setOpen(null) |  |
+| `components/game/ClaimsReportScreen.tsx:174` | Pressable | onPress | `inline: () => { setPicked(d); setOpen(null); }` | sheet setOpen(null) |  |
 | `components/game/DraftBlockersCard.tsx:90` | Pressable | onPress | `onPress` | prop onPress (the caller's) | `disabled \|\| loading` |
 | `components/game/DraftBlockersCard.tsx:136` | Button | onPress | `onShareInvite` | prop onShareInvite (the caller's) |  |
 | `components/game/DraftBlockersCard.tsx:141` | Button | onPress | `onRetryInvite` | prop onRetryInvite (the caller's) |  |
