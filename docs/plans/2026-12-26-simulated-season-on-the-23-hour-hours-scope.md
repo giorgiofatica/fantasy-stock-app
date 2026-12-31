@@ -468,6 +468,10 @@ play. The season's own plays found no fault in the app.
   - 2026-12-31: the first-week fix is on main (pull request 829, `81924ca5`). The
     repair run is built and reviewed on a local branch
     (`feat/week-start-midweek-repair`), not on main and not pushed.
+  - 2026-12-31, later: the repair run is on main (pull request 830, `e1875962`) and
+    its migration is pushed (the Orchestrator's account). Item 3 stays open until the
+    play of the hanging opening is on main and passes there with the list of known
+    failures empty.
 
 **What this does not show.** That the real supplier behaves at night as the made-up one
 does. Every report says what is measured, what is assumed and what is invented, and the

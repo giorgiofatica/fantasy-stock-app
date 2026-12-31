@@ -2788,6 +2788,24 @@ building anything, and don't reopen a rule without him.
             week that closes on a Thursday; the migration's statements are the same
             (read by the Planner: only comment lines differ). The review found no
             blocker (the Orchestrator's account).
+        - Since (2026-12-31, 10:26 AM Pacific): on main as pull request 830
+          (`e1875962`), and in production. He pushed `20270105000000` the same day and
+          ran its checks file, which answered "pass": true: one active job,
+          `snapshot-week-start-heal`, on `5 15 * * 3,4,5`, posting to
+          `snapshot-week-start` (the Orchestrator's account of his run; the Planner saw
+          neither). Read by the Planner on main `e78631b9`: the saved list of
+          production's jobs (`docs/architecture/db-snapshot.json`, taken again after
+          the push) holds that job.
+          - It has not fired yet. Its first firing is Friday 2027-01-01 at 15:05Z, on
+            the week-start function as deployed, which is still without pull requests
+            828 and 829. That Friday is a market holiday after a week that closed on
+            Thursday, so a run that does nothing is the expected result and shows only
+            that the job fires and ends. The first firing that can show a repair, or a
+            clean run with nothing to do in an open week, is Wednesday 2027-01-06.
+          - Not on main yet: the simulator's play of the hanging opening with the list
+            of known failures empty. In the Test Lead's runs before the merge it passed
+            10 of 10 with the repair run (seeds 1 to 5, both sets of hours), and failed
+            W3 again with the repair run taken out (its account).
         - As the simulator lists it (`sim/hanging-prices` @ `0969cd89`; the Test
           Lead's account): the season fails and the report names the game as known. The
           entry matches only a game whose opening prices were saved after its week was
