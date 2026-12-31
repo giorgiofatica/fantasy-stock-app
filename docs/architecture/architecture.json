@@ -2,8 +2,8 @@
   "_comment": "GENERATED — do not hand-edit. Run node scripts/gen-architecture.mjs.",
   "schemaVersion": 1,
   "generated": {
-    "commit": "e773cb38ff69c6a813fae54c0cb48b9ee748d4ee",
-    "commitShort": "e773cb38",
+    "commit": "647d1eb0e2e2124aa42862644b950d825a9c0744",
+    "commitShort": "647d1eb0",
     "commitMeaning": "The source state this map describes. The map is committed on top of it, so this is the PARENT of the commit containing this file.",
     "branch": "fix/week1-waits-for-opening-prices",
     "dirty": true,
@@ -11,17 +11,9 @@
       {
         "code": "M",
         "path": "supabase/functions/snapshot-week-start/index.ts"
-      },
-      {
-        "code": "M",
-        "path": "supabase/functions/snapshot-week-start/plan.test.ts"
-      },
-      {
-        "code": "M",
-        "path": "supabase/functions/snapshot-week-start/plan.ts"
       }
     ],
-    "timestamp": "2026-12-31T01:47:11Z",
+    "timestamp": "2026-12-31T01:52:20Z",
     "sourceHash": "sha256:8f752684461b248d1dec9954ad814e01bbe7b390aee80312bc290d801adcdeb0",
     "command": "node scripts/gen-architecture.mjs",
     "generatorVersion": 1
@@ -29,7 +21,7 @@
   "dbSnapshot": {
     "present": true,
     "capturedAt": "2026-12-30T03:21:40Z",
-    "ageHours": 22.4,
+    "ageHours": 22.5,
     "ageDays": 0.9,
     "staleAfterDays": 14,
     "stale": false,
@@ -1690,7 +1682,7 @@
           "SB_SECRET_KEY_INTERNAL",
           "SUPABASE_URL"
         ],
-        "lines": 1193
+        "lines": 1194
       },
       "db": null,
       "declared": null,

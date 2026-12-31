@@ -1034,7 +1034,8 @@ Deno.serve(async (req) => {
           continue;
         }
         totalSnapshots += snapshots.length;
-        // Named in the run's report only once written, so an old opening price is never silent.
+        // Named in this run's report only once written. A later run the same day can replace the
+        // status row (../_shared/job-status.ts); the log line stays.
         for (const s of snapshots) if (older[s.symbol]) olderWritten[s.symbol] = older[s.symbol];
       }
 
