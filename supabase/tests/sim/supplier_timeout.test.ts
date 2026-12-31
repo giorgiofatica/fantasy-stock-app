@@ -39,8 +39,10 @@ Deno.test({ ...OPTS, name: 'supplier timeout on week-start: failed read, nothing
     assertEquals(await snaps(), 0, 'a timed-out read wrote no snapshot row (no price invented)');
     // The incomplete run answers 200 and says so in its status row: `retrying` (a retry is scheduled),
     // never `success` (nothing was written) and never left at `running` (J1).
+    // This day's row only: the midweek repair job already ran in the week before, with nothing to do.
+    const today = new Date(clock.now()).toISOString().slice(0, 10);
     assertEquals(r.status, 200, 'the handler answered normally');
-    const st = (await w.sqlOwner.query<{ status: string }>(`select status from cron_job_status where job_name = 'snapshot-week-start'`)).rows.map((x) => x.status);
+    const st = (await w.sqlOwner.query<{ status: string }>(`select status from cron_job_status where job_name = 'snapshot-week-start' and run_date = $1`, [today])).rows.map((x) => x.status);
     assertEquals(st, ['retrying'], 'the timed-out run recorded itself as retrying, not success, not running');
 
     // Cleared: a later run recovers, with the world's own opening prices
