@@ -29,6 +29,7 @@ Entries begin with the Recorder's first pass.
 - **This morning's 6:30 AM PT open had no claims** (the Orchestrator's account of Giorgio's query): nothing went wrong and nothing was proven. Next open: Monday 1-4.
 - **The nightly PASSED on `81924ca5`**, 9:47 to 10:15 AM PT (the Test Lead's note; I read the run and report): 21 of 21 seasons, no rule broken, and the Claims report checked in a scheduled nightly for the first time. Today's hours only.
 - **The mid-week repair of opening prices is in production** (#830 merged at 10:25 AM PT, read by me; Giorgio pushed its migration and its checks passed, the Orchestrator's account). A new job looks again Wednesday to Friday; its first run is Friday 7:05 AM PT, so it is not proven.
+- #832 merged at 10:57 AM PT (test code and the nightly workflow; nothing to deploy): the nightly gets a 23-hour job, first run Friday, not yet seen; new seasons where the price supplier never answers are not in the nightly.
 
 ## 2026-12-30
 
