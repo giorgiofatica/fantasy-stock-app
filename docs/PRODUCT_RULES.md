@@ -4063,14 +4063,15 @@ building anything, and don't reopen a rule without him.
         (`plans/2026-12-30-claims-report-one-card-per-claim.md`). Not built; it reaches
         phones with the build that carries it. Until then the app shows one card per
         manager with the place at the moment of the fill.
-        - Since (2026-12-30, afternoon): built on a branch, not on main.
-          `feat/claims-report-one-card` @ `20532b8b`, local. Read there by the Planner:
+        - Since (2026-12-30, afternoon): built, not on main. Pull request 827, open
+          (`feat/claims-report-one-card`, built at `20532b8b`). Read there by the Planner:
           `reportCards` returns one card per row with its place in the list as the
           number, the screen keys each card by that place, the reply's `position` is no
           longer read, and the fixture has one manager winning twice with another
-          served in between. All app checks passed on it, 4,947 tests (the
-          Orchestrator's account). It waits for the Design Lead's gate on the captures,
-          and so for his OK to start the iPhone simulator.
+          served in between. All app checks passed on it, 4,947 tests, the pull
+          request's checks are green, and the Design Lead passed the captures (all
+          three the Orchestrator's account, by the evening of 2026-12-30). The merge is
+          his.
       - His second paragraph is the rule as built and changes nothing: while the market
         is open a buy goes through at once, first come first served, and moves nobody in
         the order; while it is closed a claim waits for the opening, and the order

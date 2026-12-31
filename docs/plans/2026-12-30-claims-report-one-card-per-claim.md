@@ -1,8 +1,9 @@
 # Claims report: one card per claim, numbered in the order served
 
 Status: the Planner's plan, 2026-12-30, from Giorgio's pick the same day. Built the same
-day on `feat/claims-report-one-card` @ `20532b8b` (local, not on main; read by the
-Planner and as planned), waiting for the Design Lead's gate on the captures.
+day (`feat/claims-report-one-card`, at `20532b8b`; read by the Planner and as planned).
+Pull request 827, open and not merged; the Design Lead passed the captures (the
+Orchestrator's account).
 For the Orchestrator. The app only: no migration, no function, no deploy.
 
 ## What he ruled
