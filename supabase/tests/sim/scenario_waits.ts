@@ -70,7 +70,9 @@ export async function playWaits(w: World, outage = false): Promise<ClaimFacts> {
   const extended = w.prices.hours === 'extended';
   // these claims need four or five stocks a league each night that have a price at 9 PM; the quiet ones are made quiet
   w.prices.added.busy = 13;
+  /** What came up: by itself (in some league), and with the league's name after it. */
   const came = new Set<string>();
+  const inLeague = (what: string, l: OpenLeague) => `${what} (${l.name})`;
 
   const leagues = await openLeagues(w, say, act);
   facts.leagueIds = leagues.map((l) => l.id);
@@ -176,7 +178,7 @@ export async function playWaits(w: World, outage = false): Promise<ClaimFacts> {
         out.push(`${name(c.uid)} ${c.symbol} ${got}${at ? ` at ${new Date(at).toISOString().slice(5, 16)}` : ''}`);
       }
       say(`${good ? 'came up' : 'DID NOT COME UP'}: ${x.what} (${x.claims[0].l.name}): ${out.join('; ')}`);
-      if (good) came.add(x.what);
+      if (good) came.add(x.what).add(inLeague(x.what, x.claims[0].l));
       else facts.notPlayed.push(`${x.what} (${x.claims[0].l.name}, ${of}): ${out.join('; ')}`);
     }
   };
@@ -282,9 +284,14 @@ export async function playWaits(w: World, outage = false): Promise<ClaimFacts> {
     skip(NEEDED.lostFirst, cs[0].l);
   };
 
-  /** The one ahead waits with both choices; the one behind can have the second, which waits for no price, at once. */
-  const behindWins = async (cs: Cast[]) => {
-    if (came.has(NEEDED.behindWins)) return;
+  /**
+   * The one ahead waits with both choices; the one behind can have the second, which waits for no price, at once. Budget is
+   * tried until it came up there, whatever the other leagues had: there, money decides who can have the stock.
+   */
+  const behindWins = async (all: Cast[]) => {
+    for (const cs of [all.filter((c) => c.l === B && !came.has(inLeague(NEEDED.behindWins, B))), all.filter((c) => c.l !== B && !came.has(NEEDED.behindWins))]) if (cs.length) await behindWinsIn(cs);
+  };
+  const behindWinsIn = async (cs: Cast[]) => {
     for (const c of cs) {
       const got = choose<[string, string, string, string, string, string]>([() => c.managers(), ([x]) => c.managers().filter((y) => c.order.indexOf(y) > c.order.indexOf(x)), ([x]) => c.held(x).filter(canBeBusy), ([, y]) => c.held(y).filter(canBeBusy), () => c.free().filter(canBeQuiet), () => c.free().filter(canBeBusy)],
         (x, y, dx, dy, q, r) => c.fits(x, q, dx) && c.fits(x, r, dx) && c.fits(y, r, dy));
@@ -676,5 +683,7 @@ export async function playWaits(w: World, outage = false): Promise<ClaimFacts> {
 
   const wanted: string[] = outage ? Object.entries(fails).filter(([k]) => !extended || (k !== 'firstLate' && k !== 'inTime')).map(([, what]) => what) : [...Object.values(NEEDED) as string[], ...(extended ? [NIGHT_ONLY] : [])];
   facts.missing.push(...wanted.filter((x) => !came.has(x)));
+  // a try that found nobody for it says nothing when a later one, in the same league, did
+  facts.notPlayed = [...new Set(facts.notPlayed)].filter((x) => !came.has(x));
   return facts;
 }

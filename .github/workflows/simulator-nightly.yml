@@ -24,7 +24,7 @@ env:
   DENO_VERSION: "2.9.4"
 
 jobs:
-  # The planned seasons in two parts, side by side, each with its own time limit. What each part plays is
+  # The planned seasons in three parts, side by side, each with its own time limit. What each part plays is
   # written in supabase/tests/sim/nightly.ts, and nowhere else.
   seasons:
     name: Play the whole seasons
@@ -74,12 +74,37 @@ jobs:
           overwrite: true # a second try of a failed job hands over again
           if-no-files-found: error
 
+  # A small set on the 23-hour market day (not in force yet) and over a change of hours.
+  longer:
+    name: Play the 23-hour day
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed # v2.0.5
+        with:
+          deno-version: ${{ env.DENO_VERSION }}
+          cache: true
+      - name: Play the seasons
+        run: deno run --frozen --allow-read --allow-env --allow-write=local/test-reports --allow-run=git,deno supabase/tests/sim/run.ts --part longer
+      - name: Hand the results over
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: part-longer
+          path: local/test-reports/part-longer.json
+          retention-days: 3
+          overwrite: true # a second try of a failed job hands over again
+          if-no-files-found: error
+
   # The one report. It runs even when a part failed, and fails itself when a part is missing, empty or from
-  # another commit, when a planned season was not played once, or when a rule of RUBRIC.md was checked in
-  # neither part.
+  # another commit, when a planned season was not played once, or when a rule of RUBRIC.md was checked
+  # in no season on today's hours.
   report:
     name: League simulator (nightly)
-    needs: [seasons, rest]
+    needs: [seasons, rest, longer]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 10
