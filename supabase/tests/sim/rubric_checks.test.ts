@@ -8,7 +8,7 @@
  * must pass, and each broken one must fail for its own reason.
  */
 import { assertEquals } from 'jsr:@std/assert';
-import { checkGateway, checkHoldings, checkSeasonEnded, checkSqlJobs, Rubric } from './rubric_checks.ts';
+import { checkGateway, checkHoldings, checkReadsTrusted, checkSeasonEnded, checkSqlJobs, Rubric } from './rubric_checks.ts';
 import { PriceWorld } from './price_world.ts';
 import type { World } from './world.ts';
 import type { JobRun } from './scheduler.ts';
@@ -91,6 +91,16 @@ Deno.test('CLOSE: the kept week-start row of a stock bought back must carry the 
   assertEquals(await broken([['SBO', 40]], BACK.slice(0, 2), [unpriced, mid('SBK', 46)]), []);
   assertEquals(await broken([['SBO', 40]], BACK, [unpriced, mid('SBK', 46)], ['SBO']), [], "its own price request was broken after this close");
   assertEquals(await broken([['SBO', 40]], BACK, [unpriced, mid('SBK', 46)], ['SBK']), ['CLOSE: SBO: expected a closing price above zero, found null'], "another stock's broken request excuses nothing");
+});
+
+Deno.test('READ: an answer for many stocks that the run did not trust is a failure, and a run that says nothing is not counted', () => {
+  const r = new Rubric(), run = { job: 'snapshot-week-end', fn: 'snapshot-week-end', at: Date.parse(CLOSE) };
+  checkReadsTrusted(r, run);
+  assertEquals([r.counts.get('READ'), r.violations.length], [undefined, 0]);
+  checkReadsTrusted(r, { ...run, distrusted: 0 });
+  assertEquals([r.counts.get('READ'), r.violations.length], [1, 0]);
+  checkReadsTrusted(r, { ...run, distrusted: 2 });
+  assertEquals([r.counts.get('READ'), r.violations.map((v) => `${v.rule} ${v.found}`)], [2, ['READ 2 not trusted']]);
 });
 
 Deno.test('GATE: a request the stand-in could not answer is reported once, with how often', () => {

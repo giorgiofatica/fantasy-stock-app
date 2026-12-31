@@ -22,8 +22,6 @@ export interface ClaimTape {
   sessionAt(ms: number): { date: string; open: number; close: number } | null;
   /** The first window that opens after `ms`. */
   nextSession(ms: number): { date: string; open: number };
-  /** Do the hours in force open the trading day in the evening before it? */
-  readonly evening: boolean;
   /** A trading day's regular session, whatever the hours in force. */
   regular(date: string): { open: number; close: number };
   /** The stock's first real price of that day's session. A price of zero, or one that rounds to it, is none. */
@@ -42,6 +40,8 @@ export interface ClaimTape {
   readBroken(symbol: string, from: number, to: number, run?: number): boolean;
   /** Did a run at `at` leave the stock unread: one bad name in a shared request, or a cap? `of`: which run, and every stock its league's claims need. */
   leftUnread?(symbol: string, at: number, opening: boolean, of?: { run?: number; stocks?: string[] }): boolean;
+  /** Does the supplier leave the stock out of its answers then, as if it had no price? Nobody who asks can tell the two apart. */
+  leftOut?(symbol: string, ms: number): boolean;
   /** Could a live trade have had a price for the stock then, whoever claimed it? */
   tradable?(symbol: string, ms: number): boolean;
   /** The price a live trade fills at then. */
@@ -62,12 +62,14 @@ export const HOLD = 10 * MIN;
 
 export interface Found { at: number; price: number }
 const real = (p: Found | null) => (p && cents(p.price) > 0 ? p : null);
+/** Does this trading day open on the evening before it (the 23-hour day), and not at 9:30 AM? */
+export const byEvening = (tape: Pick<ClaimTape, 'regular'>, day: { date: string; open: number }) => day.open < tape.regular(day.date).open;
 /** The price a run at `t` finds for a stock (C8), or null: then its claim waits. */
 export function runPrice(tape: ClaimTape, sym: string, t: number, day: { date: string; open: number }, opening: boolean): Found | null {
-  const reg = tape.regular(day.date);
+  const reg = tape.regular(day.date), morning = opening && !byEvening(tape, day);
   /** The 9:30 opening takes nothing from after 9:40. */
-  const until = opening && !tape.evening ? reg.open + HOLD : Infinity;
-  if (opening && !tape.evening) {
+  const until = morning ? reg.open + HOLD : Infinity;
+  if (morning) {
     // the 9:30 opening: the stock's opening price that day, once its minute is whole
     const first = real(tape.firstPrice(sym, day.date));
     if (first && first.at <= until && first.at + MIN <= t) return first;
@@ -76,7 +78,7 @@ export function runPrice(tape: ClaimTape, sym: string, t: number, day: { date: s
     const q = tape.liveQuote(sym, t);
     return q === null ? null : real({ at: t, price: q });
   }
-  if (opening && !tape.evening && t < reg.open + QUOTE_FROM) return null;
+  if (morning && t < reg.open + QUOTE_FROM) return null;
   const last = real(tape.lastTradeAt(sym, t));
   if (last && last.at >= reg.open && last.at <= until) return last;
   // (a quote is of the minute it is read in)
