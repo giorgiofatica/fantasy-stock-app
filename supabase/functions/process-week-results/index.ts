@@ -19,7 +19,6 @@ import {
   decideUserScorerUnderSchedule,
   decideMatchupScoring,
   fallbackRefusedBySchedule,
-  latestPriceFallbackAllowed,
   ledgerPositionState,
   userWeekEndPricesComplete,
   BATCH_SKIP_REASON,
@@ -78,6 +77,11 @@ function env(k: string) { return Deno.env.get(k) ?? ''; }
 // using current prices. Beyond this we refuse rather than fabricate results.
 // ~3 days covers a normal week_end -> cron run plus a retry.
 const FALLBACK_MAX_AGE_HOURS = 72;
+
+// Once a run is this old it asks for no more latest prices, so a supplier that hangs (up to about 30 s a
+// league) cannot keep it going until the platform stops it at 150 s, before its ending status. The
+// managers left without a price are refused and stay pending; leagues with stored prices are scored.
+const LATEST_PRICE_READ_BY_MS = 90_000;
 
 // Simple response helper
 const json = (b: unknown, s = 200) =>
@@ -900,9 +904,23 @@ Deno.serve(async (req) => {
 
       // Fetch current prices
       let prices = new Map<string, number>();
-      // Only under `regular` (Guard 3c): these prices feed ONLY the fallback scorer,
-      // which no other schedule may reach, so off `regular` no latest price is read.
-      if (ALPACA_KEY && ALPACA_SECRET && symbols.size > 0 && latestPriceFallbackAllowed(scheduleInForce)) {
+      // These prices feed ONLY the fallback scorer, so they are read only when a manager here
+      // reaches it (week 1, no snapshot, and `regular` only: Guard 3c). Every other league is scored
+      // from stored prices and waits for no supplier: one that hangs costs 10 s a league, and a run
+      // of many leagues was stopped by the platform before its ending status (2026-12-30).
+      const needsLatestPrice = [...userIds].some((userId) =>
+        decideUserScorerUnderSchedule({
+          hasSnapshot: (userSnapshots.get(userId)?.length ?? 0) > 0,
+          hasWeekEndPrices: userWeekEndPricesComplete(userSnapshots.get(userId) || []),
+          weekNumber,
+          ledger: ledgerStates.get(userId),
+        }, scheduleInForce) === 'fallback'
+      );
+      const priceReadTooLate = needsLatestPrice && Date.now() - now.getTime() >= LATEST_PRICE_READ_BY_MS;
+      if (priceReadTooLate) {
+        console.error(`League ${leagueId} week ${weekNumber}: no latest price asked for, the run is past ${LATEST_PRICE_READ_BY_MS / 1000}s; left for the next run`);
+      }
+      if (ALPACA_KEY && ALPACA_SECRET && symbols.size > 0 && needsLatestPrice && !priceReadTooLate) {
         // A trade or sane midpoint from this week onward, else step 5: the most
         // recent real close from this week's sessions (never one from before it).
         // All in ../_shared/week-price.ts scoringPriceRequest (pure, tested).

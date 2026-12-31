@@ -605,6 +605,46 @@ Deno.test('UNPRICED in a PARTLY snapshotted week 1: the snapshot-less manager\'s
   }
 });
 
+Deno.test('STORED PRICES: a league whose managers all have snapshot rows is scored without asking for any price, so a supplier that is down or hangs cannot hold it up', async () => {
+  resetDb();
+  try {
+    db.alpacaDown = true;
+    db.snapshots = [
+      { user_id: A, symbol: 'AAA', quantity: 10, week_start_price: 100, week_end_price: 110, entered_mid_week: false },
+      { user_id: B, symbol: 'BBB', quantity: 10, week_start_price: 100, week_end_price: 105, entered_mid_week: false },
+    ];
+    const r = await run('regular');
+    assertEquals(r.alpaca.map(String), []);
+    assertEquals(resultPatches(r).map((x) => [x.body.team1_gain, x.body.team2_gain]), [[100, 50]]);
+    assertEquals([r.status, lastStatus(r)?.status], [200, 'success']);
+  } finally {
+    resetDb();
+  }
+});
+
+Deno.test('RUN LIMIT: a run past 90 s asks for no more latest prices: the fallback manager is refused and pending, a league with stored prices is still scored, and the next run scores the rest', async () => {
+  resetDb();
+  db.withSnapshottedLeague = true;
+  const realNow = Date.now;
+  try {
+    // Every reading of the clock is 30 s after the one before: the supplier hung for the leagues before these.
+    let t = realNow();
+    Date.now = () => (t += 30_000);
+    const slow = await run('regular');
+    Date.now = realNow;
+    assertEquals(slow.alpaca.map(String), []);
+    assertEquals(slow.patches.filter((x) => x.id === `eq.${MATCHUP2}`).length, 1, JSON.stringify(slow.body));
+    assertEquals([resultPatches(slow), (slow.body.skipped ?? []).map((x: Json) => [x.matchup_id, x.reason])], [[], [[MATCHUP, REASON]]]);
+    assertEquals([slow.status, lastStatus(slow)?.status], [200, 'failed']);
+    const next = await run('regular');
+    assertEquals([next.alpaca.length > 0, resultPatches(next).length], [true, 1]);
+  } finally {
+    Date.now = realNow;
+    db.withSnapshottedLeague = false;
+    resetDb();
+  }
+});
+
 Deno.test('72 HOURS: a refused week 1 past the stale limit is refused as stale_no_snapshots (still pending), and scores once its snapshot rows exist', async () => {
   resetDb();
   try {
