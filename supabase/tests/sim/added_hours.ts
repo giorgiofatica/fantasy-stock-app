@@ -25,7 +25,8 @@
  *              stocks above $100 keep a 40-share lot too, as one does that was above $250 when its lot was last set.
  *   sip        history only, every trade of every hour once it is 15 minutes old; a request that reaches into the
  *              last 15 minutes answers 403 (measured). It holds the night, 9 PM to 4 AM (measured 2026-12-28). A
- *              quote's size later in the night, and of a stock under $10, is assumed.
+ *              quote's size later in the night, and of a stock under $10, is assumed. `answers` plays
+ *              both the other way.
  * So a stock has a live price from 9 PM to 4 AM if it is busy, from 9:30 AM to 4 PM as today, and never in between.
  */
 import { etWallClockToUtc } from '../../functions/_shared/week-window.ts';
@@ -43,7 +44,10 @@ export function hash(...parts: (string | number)[]): number {
 
 export type Hours = 'regular' | 'extended';
 /** How much a stock trades outside the regular session. `day`: its exchange has no overnight session at all. */
-export type Kind = 'busy' | 'middle' | 'rare' | 'day';
+export type Kind = 'busy' | 'middle' | 'rare' | 'day' | /** It trades in the regular session only. */ 'shut';
+/** What the supplier answers where nobody has measured it: as assumed below, or the other way in one of the two things that matter most. */
+export const ANSWERS = ['usual', 'no-night-history', 'small-quotes'] as const;
+export type Answers = typeof ANSWERS[number];
 export interface Trade { t: number; p: number }
 /** What a stock's price is at a moment: `live` may be traded on, a price that is not live is its last real trade. */
 export interface PriceNow { price: number; live: boolean; at: number }
@@ -88,7 +92,14 @@ export class AddedHours {
 
   /** Out of 20 stocks, how many are quoted all night. A scenario that needs many of them says so before anything is priced. */
   busy = 9;
-  kind(sym: string): Kind {
+  /** `no-night-history`: the all-exchange history has no trade from 8 PM to 4 AM. `small-quotes`: every overnight quote is for one to four shares, or has nothing on one side; as good as any other. Set before anything is priced. */
+  answers: Answers = 'usual';
+  private readonly shut = new Map<string, number>();
+  /** From `ms` on the stock trades only in the regular session. Nothing before it changes, so a season may say so for a stock somebody holds. */
+  shutFrom(sym: string, ms: number) { this.shut.set(sym, ms); }
+  kind(sym: string, ms = Infinity): Kind {
+    const from = this.shut.get(sym);
+    if ((from !== undefined && ms >= from) || hash(this.seed, sym, 'shut') % 20 === 0) return 'shut';
     const k = hash(this.seed, sym, 'kind') % 20;
     return k < this.busy ? 'busy' : k < 14 ? 'middle' : k < 18 ? 'rare' : 'day';
   }
@@ -140,8 +151,8 @@ export class AddedHours {
     if (!this.hasPrice(sym, minuteMs) || this.silent(sym, minuteMs)) return [];
     if (this.regular(minuteMs)) return [{ t: minuteMs, p: this.tape(sym, minuteMs) }];
     if (!this.sessionAt(minuteMs)) return [];
-    const kind = this.kind(sym), night = this.night(minuteMs);
-    if (night && kind === 'day') return [];
+    const kind = this.kind(sym, minuteMs), night = this.night(minuteMs);
+    if (kind === 'shut' || (night && kind === 'day')) return [];
     // spells of three hours without a single trade
     const quiet = { busy: 5, middle: 25, rare: 60, day: 25 }[kind];
     if (hash(this.seed, sym, 'quiet', Math.floor(minuteMs / (3 * HOUR))) % 100 < quiet) return [];
@@ -152,8 +163,10 @@ export class AddedHours {
     if (this.planned(sym, minuteMs)) return at.map((o) => ({ t: minuteMs + o, p: base }));
     return at.map((o, i) => ({ t: minuteMs + o, p: Math.max(1, Math.round(base * (1 + ((hash(this.seed, sym, 'by', minuteMs / MIN, i) % 21) - 10) / 10_000) * 100) / 100) }));
   }
+  /** What the all-exchange history has of a minute: its trades, unless this supplier leaves the night out. The week's edges are read from it. */
+  private history(sym: string, minuteMs: number): Trade[] { return this.answers === 'no-night-history' && this.night(minuteMs) ? [] : this.trades(sym, minuteMs); }
   private bar(sym: string, minuteMs: number) {
-    const ps = this.trades(sym, minuteMs).map((x) => x.p);
+    const ps = this.history(sym, minuteMs).map((x) => x.p);
     return ps.length ? { t: new Date(minuteMs).toISOString(), o: ps[0], h: Math.max(...ps), l: Math.min(...ps), c: ps[ps.length - 1], v: 100 * ps.length } : null;
   }
   /** The last trade at or before `ms`, up to nine days back. `only`: of the minutes that pass it. */
@@ -164,7 +177,7 @@ export class AddedHours {
     out = null;
     for (let m = Math.floor(ms / MIN) * MIN, i = 0; i < 9 * 1440; i++, m -= MIN) {
       if (only === 'night' && !this.night(m)) continue;
-      const t = this.trades(sym, m).filter((x) => x.t <= ms).pop();
+      const t = (only === 'night' ? this.trades(sym, m) : this.history(sym, m)).filter((x) => x.t <= ms).pop();
       if (t) { out = t; break; }
     }
     if (this.lasts.size > 20_000) this.lasts.clear();
@@ -173,15 +186,15 @@ export class AddedHours {
   }
   /** The first trade in [from, to], or null. */
   firstTrade(sym: string, from: number, to: number): Trade | null {
-    for (let m = Math.floor(from / MIN) * MIN; m <= to; m += MIN) { const t = this.trades(sym, m).find((x) => x.t >= from && x.t <= to); if (t) return t; }
+    for (let m = Math.floor(from / MIN) * MIN; m <= to; m += MIN) { const t = this.history(sym, m).find((x) => x.t >= from && x.t <= to); if (t) return t; }
     return null;
   }
 
   // ── overnight quotes ──────────────────────────────────────────────────────────────────────
   /** The overnight feed's latest quote at `ms`, or null when it never had one. The two sides sit a whole number of cents either side of the price. */
   private quote(sym: string, ms: number): Quote | null {
-    const kind = this.kind(sym);
-    if (kind === 'day' || !this.hasPrice(sym, ms)) return null;
+    const kind = this.kind(sym, ms);
+    if (kind === 'day' || kind === 'shut' || !this.hasPrice(sym, ms)) return null;
     let t: number, wide: number, few = false, bare = false, shares = 10; // `shares`: of a quote that is not fresh
     const roll = hash(this.seed, sym, 'quote', Math.floor(ms / MIN)) % 1000, price = this.tape(sym, Math.floor(ms / MIN) * MIN);
     const lot40 = price > 250 || (price >= 100 && hash(this.seed, sym, 'lot') % 2 === 0);
@@ -202,10 +215,11 @@ export class AddedHours {
     }
     const mid = this.tape(sym, Math.floor(t / MIN) * MIN), half = Math.max(1, Math.round(mid * wide * 50));
     const bp = (Math.round(mid * 100) - half) / 100, ap = (Math.round(mid * 100) + half) / 100, which = Math.floor(roll / 8) % 3; // a handful on both sides, or on one
+    const all = this.answers === 'small-quotes' && this.night(ms);
     const size = (side: 'bid' | 'ask') => {
       const n = hash(this.seed, sym, side, Math.floor(ms / MIN));
-      if (few && which !== (side === 'bid' ? 1 : 2)) return 1 + (n % 4);
       if (bare && (which === 1) === (side === 'bid')) return 0;
+      if (all || (few && which !== (side === 'bid' ? 1 : 2))) return 1 + (n % 4);
       return shares || (lot40 ? 40 + (n % 32) : price < 25 ? 103 + (n % 42) : 100 * (1 + (n % 9)));
     };
     return { t, bp, ap, bs: size('bid'), as: size('ask') };
@@ -261,7 +275,7 @@ export class AddedHours {
   }
   /** The week's last price: its last trade before the window closes. NaN when it had none all week. */
   weekEnd(sym: string, weekOpen: number, weekClose: number): number {
-    for (let m = Math.floor((weekClose - 1) / MIN) * MIN; m >= weekOpen; m -= MIN) { const t = this.trades(sym, m).pop(); if (t) return t.p; }
+    for (let m = Math.floor((weekClose - 1) / MIN) * MIN; m >= weekOpen; m -= MIN) { const t = this.history(sym, m).pop(); if (t) return t.p; }
     return NaN;
   }
 
@@ -301,7 +315,7 @@ export class AddedHours {
       if (!has(s)) return out;
       const add = (at: number) => {
         if (h[2] === 'bars') { const b = at >= from && at <= to ? this.bar(s, at) : null; if (b) out.push(b); return; }
-        const ts = this.trades(s, at).filter((t) => t.t >= from && t.t <= to).map((t) => ({ t: new Date(t.t).toISOString(), p: t.p, s: 100, x: 'V' }));
+        const ts = this.history(s, at).filter((t) => t.t >= from && t.t <= to).map((t) => ({ t: new Date(t.t).toISOString(), p: t.p, s: 100, x: 'V' }));
         if (ts.length && this.odd(s, at)) ts[ts.length - 1].p = Math.round(ts[ts.length - 1].p * 103) / 100;
         out.push(...(desc ? ts.reverse() : ts));
       };

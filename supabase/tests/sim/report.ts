@@ -9,6 +9,7 @@
  */
 import { KNOWN } from './known_failures.ts';
 import { pt } from './simlog.ts';
+import type { Answers } from './added_hours.ts';
 import { RULES, type Violation } from './rubric_checks.ts';
 
 export interface SeasonResult {
@@ -16,6 +17,8 @@ export interface SeasonResult {
   scenario: string;
   /** Added to the replay command (which scenario). */
   flags?: string;
+  /** What the made-up supplier answered on the 23-hour day where nobody has measured the real one. */
+  answers?: Answers;
   hours: string;
   violations: Violation[];
   counts: Record<string, number>;
@@ -48,9 +51,19 @@ export interface RunInfo { kind: string; code: string; startedAtReal: number; se
 
 const ids = (letter: string, n: number) => Array.from({ length: n }, (_, i) => `${letter}${i + 1}`);
 /** Every rule id of docs/testing/RUBRIC.md (rubric_ids.test.ts holds this list to the file). */
-export const RUBRIC_IDS = [...ids('D', 10), ...ids('O', 8), ...ids('C', 10), ...ids('W', 10), ...ids('S', 5), ...ids('J', 6), ...ids('P', 4)];
+export const RUBRIC_IDS = [...ids('D', 10), ...ids('O', 8), ...ids('C', 13), ...ids('W', 10), ...ids('S', 5), ...ids('J', 6), ...ids('P', 4)];
 const pad = (n: number, w = 4) => String(n).padStart(w, '0');
 const row = (...c: (string | number)[]) => `| ${c.join(' | ')} |`;
+
+/** What of the made-up supplier's night was measured on the real one, and what nobody has: the app is shown to keep its rules against this supplier, no more. */
+function supplierLines(answers: Answers[]): string[] {
+  const either = (other: Answers, usual: string, instead: string) => answers.includes(other) ? (answers.length > 1 ? `${usual} in some of these seasons, and ${instead} in the others` : instead) : usual;
+  return [
+    '- Measured on the real supplier (free plan): overnight quotes from 8:00 PM to 4:00 AM, then one last wide quote that stays all day; how old and how wide a busy and a rare stock\'s quote is; history that is refused until it is 15 minutes old; the one-exchange feed silent from 4:00 PM to 8:00 AM.',
+    `- Assumed: ${either('no-night-history', 'the history holds the trades made from 8:00 PM to 4:00 AM', 'the history holds no trade made from 8:00 PM to 4:00 AM')}; ${either('small-quotes', 'a busy stock\'s overnight quote is for 40 shares or more on each side', 'every overnight quote is for one to four shares a side')}; quotes that are fresh from 9:00 PM on; what one request for many overnight quotes answers; the one-exchange feed silent from 8:00 to 9:30 AM; 5:00 PM as the close on a half day. The real supplier was looked at for the first three on one night (2026-12-28, 9:00 to 9:05 PM): it held those trades, its busy stocks showed 40 shares or more on each side, and they were fresh from the start.`,
+    '- Invented: how many stocks trade at night, and how much. How many claims or starting prices had to wait here says nothing about how many will.',
+  ];
+}
 
 export function failurePage(run: RunInfo, s: SeasonResult, v: Violation): string {
   const where = [v.league && `league ${v.league}`, v.week && `week ${v.week}`, v.user && `manager ${v.user}`].filter(Boolean).join(', ');
@@ -86,6 +99,8 @@ export function reportMd(run: RunInfo): string {
     known.length ? `${head} ${fresh ? `NEW: ${fresh} failure${fresh === 1 ? '' : 's'} not on the known list.` : 'Nothing new: every failure is on the known list.'}` : head,
     `Code: ${run.code}. Hours: ${hours}. Took ${Math.max(1, Math.round(run.seconds))} second${Math.round(run.seconds) === 1 ? '' : 's'}.`, '',
   ];
+  const long = all.filter((s) => /23-hour/.test(s.hours));
+  if (long.length) out.push('## The made-up price supplier on the 23-hour day', '', ...supplierLines([...new Set(long.map((s) => s.answers ?? 'usual'))]), '');
   if (problems.length) out.push('## Why this run is not complete', '', ...problems.map((p) => `- ${p}`), '');
   if (run.parts?.length) out.push('## Played side by side', '', row('Part', 'Seasons', 'Playing time'), row('---', '---', '---'), ...run.parts.map((p) => row(p.name, p.seasons, took(p.seconds))), '');
   if (known.length) {

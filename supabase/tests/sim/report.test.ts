@@ -31,6 +31,17 @@ Deno.test('a job one season fires and another leaves out is not listed as never 
     '- Scheduled jobs fired in part of this run only (some seasons leave them out, or stop them once the draft is over): claims_run.',
   ]);
 });
+Deno.test('a run on the 23-hour day says what of its supplier was measured and what was assumed', () => {
+  const s = (over: Partial<SeasonResult>) => ({ ...season(WEEK), notFired: [], fired: {}, skipped: {}, notes: [], w4Gaps: [], w4CentGaps: [], load: { supplierPerRun: 0, supplierJob: '', dbPerRun: 0, dbJob: '', jobRuns: 0 }, ...over } as unknown as SeasonResult);
+  const said = (...all: SeasonResult[]) => reportMd(run('verify', all)).split('\n').filter((l) => /^- (Measured|Assumed|Invented)/.test(l));
+  assertEquals(said(s({ hours: "today's" })), []);
+  const [measured, usual, invented] = said(s({ hours: '23-hour', answers: 'usual' }));
+  assertEquals([measured.startsWith('- Measured on the real supplier'), invented.startsWith('- Invented: ')], [true, true]);
+  assertEquals([usual.includes('the history holds the trades made from'), usual.includes('is for 40 shares or more on each side;')], [true, true]);
+  assertEquals(said(s({ hours: '23-hour', answers: 'no-night-history' }))[1].includes('Assumed: the history holds no trade made from 8:00 PM to 4:00 AM;'), true);
+  const both = said(s({ hours: '23-hour', answers: 'usual' }), s({ hours: "today's, then 23-hour", answers: 'small-quotes' }))[1];
+  assertEquals(both.includes('in some of these seasons, and every overnight quote is for one to four shares a side in the others'), true);
+});
 Deno.test('a job one season judged is not listed as not judged, and a J2 that saw nothing undone says so', () => {
   const s = (over: Partial<SeasonResult>) => ({
     ...season(WEEK), counts: { J2: 5 }, notFired: [], fired: {}, skipped: {}, notes: [], w4Gaps: [], w4CentGaps: [], load: { supplierPerRun: 0, supplierJob: '', dbPerRun: 0, dbJob: '', jobRuns: 0 }, ...over,

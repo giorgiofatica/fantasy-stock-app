@@ -33,6 +33,9 @@ export const RULES: Record<string, string> = {
   C8: "A claim that fills in the opening run on the regular hours fills at each stock's opening price that day, whichever minute the run writes it. Every other fill, in the evening opening run or for a claim that waited, is at each stock's price in the run that fills it, the buy and the sale from the same run: a live quote outside the regular session, and inside it a price from that day's regular session. Never a price from before that session, and never a last trade at night.",
   C9: "While a claim waits for a price, its stock's or its sale's, nobody in its league can buy the stock it claims. While a claim waits for any reason, its manager cannot sell the stock that pays for it. A claim that waits only behind its own manager's earlier claim blocks no buy.",
   C10: "While a manager's earlier claim waits, no later claim of theirs costs it its fill. The later one runs when it leaves the manager's holdings, slots, cash and unspent proceeds no worse for the claims that wait, or when there is clearly room for every one of them as well. Otherwise it waits, and it is not failed.",
+  C11: 'The Claims report lists every claim that was won, once, under the New York date of the moment it filled, and lists no other claim. A date is offered only if a claim filled on it.',
+  C12: "What the Claims report shows for a claim, the stock and shares it bought and their price, and the same for a stock it sold, is what that claim's own trades record.",
+  C13: "The Claims report lists a date's claims in the order they were served: within one run the order the run filled them, and an earlier run before a later one.",
   W2: 'Every manager is scored on their whole portfolio, never on part of it.',
   W3: "A week's closing prices are saved by the first week-end run that can read them, and the week is scored at the first scoring run after that. Never a week late.",
   W5: "A stock bought mid-week counts once in that week's score.",
@@ -67,6 +70,7 @@ export const RULES: Record<string, string> = {
   ACT: 'Every bot action ends as the scenario expects (a scenario expectation, not a RUBRIC.md rule).',
   GATE: 'The simulator could answer every request as production would (a simulator expectation, not a RUBRIC.md rule).',
   CLOSE: "A stock held at the week's close has a closing price on its snapshot row (a simulator expectation, not a RUBRIC.md rule).",
+  READ: 'The app trusts every price answer for many stocks that is as the supplier sends it (a simulator expectation, not a RUBRIC.md rule).',
 };
 export const STAGE1_RULES = ['W1', 'W4', 'J1', 'O7', 'O1'];
 
@@ -438,6 +442,18 @@ export function checkGateway(r: Rubric, rest: { calls: string[]; gaps: string[] 
   for (const [gap, n] of times) {
     r.fail({ rule: 'GATE', what: 'The simulator could not answer a request as production would.', expected: 'every request is answered', found: `${gap} (${n} time${n === 1 ? '' : 's'})` });
   }
+}
+
+// ── READ ──────────────────────────────────────────────────────────────────────────────────────
+/**
+ * READ (a simulator expectation, not a RUBRIC.md rule): the week jobs of the 23-hour day read many stocks at once, and one by
+ * one when they do not trust the answer. The prices come out the same, so only the run's own count shows it. No play sends a
+ * spoiled answer, so there is no excuse for one.
+ */
+export function checkReadsTrusted(r: Rubric, run: { job: string; fn?: string; at: number; distrusted?: number }) {
+  if (run.distrusted === undefined) return;
+  r.examined('READ');
+  if (run.distrusted) r.fail({ rule: 'READ', at: run.at, what: `Job ${run.job} (${run.fn}) did not trust a price answer for many stocks and read them one by one.`, expected: 'every answer trusted', found: `${run.distrusted} not trusted` });
 }
 
 // ── J6 ────────────────────────────────────────────────────────────────────────────────────────

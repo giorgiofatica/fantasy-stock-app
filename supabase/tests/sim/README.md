@@ -28,26 +28,33 @@ is in (postponed, never started). `access` (also nightly): one league from befor
 at seven moments someone signed out, two outsiders, a manager and the commissioner try every table, database
 function and edge function there is (about 11,000 tries), for P1 to P4. `faults` (also nightly): one season where
 something breaks every week (prices, or one kind of database request), played beside the same season with nothing broken,
-for J2 to J4; the list of breaks is at the top of `scenario_faults.ts`. Every scenario checks the draft rules D1 to D9 on every league it has, the
+for J2 to J4; the list of breaks is at the top of `scenario_faults.ts`. `switch`, `switch-playoffs`
+and `switch-caught` (not nightly) change the hours in force over a weekend with a season running, from today's hours to the 23-hour day,
+or back with `--hours extended` (`switch` and `switch-playoffs`); what happens on that weekend is at the top of `scenario_switch.ts`. `night` (not nightly; only with `--hours extended`) is
+two weeks of evenings on which the prices fail or the claims job stops; the list is at the top of `scenario_night.ts`. `evening` (the same) is three weeks of one league at the minutes that day shuts and
+opens: 7:59:58, 8:30, 8:59:30 and 9:00:03 PM; its list is at the top of `scenario_evening.ts`. `outage` breaks the prices from the opening of the
+hours in force: 9:30 AM today, 9:00 PM the evening before on the 23-hour day. Every scenario checks the draft rules D1 to D9 on every league it has, the
 trading rules O2 to O6 and O8, the claim rules C1 to C8 on whatever claims it makes, and the scoring and
 season rules W2, W3, W5 to W10, S1 and S3 to S5 on whatever it scored. The report names every rule of the rubric that was not checked.
 
 A bot action that does not end as the scenario expects is reported as `ACT`. That is an expectation
-of the scenario, not a rule of the rubric. `GATE` and `CLOSE` are the same
+of the scenario, not a rule of the rubric. `GATE`, `CLOSE` and `READ` are the same
 kind of thing. `GATE`: a request the stand-in could not answer as production would (an unknown shape or
 address, or a column, table or function that is not there; `Rest.gaps` in `harness.ts`, with one named
-exception). `CLOSE`: a stock held at the week's close has a closing price on its snapshot row.
+exception). `CLOSE`: a stock held at the week's close has a closing price on its snapshot row. `READ`: on the
+23-hour day a week job never gives up on an answer for many stocks and reads them one by one (the prices come out the same,
+so nothing else would show it).
 
 | File | What |
 |---|---|
 | `boot.ts` | Import FIRST. Installs the one clock (deterministic), the fake env, and `seedRandom`. |
 | `sim_clock.ts` | Swaps `globalThis.Date` (`new Date()` and `Date.now()`); PGlite's `now()` follows it. |
-| `price_world.ts` | The price supplier: every stock's trades and quotes from the seed, served as Alpaca's replies. Faults (`timeout` answers at once, never sleeps); `unpriced` stocks have no price at all for a while. |
+| `price_world.ts` | The price supplier: every stock's trades and quotes from the seed, served as Alpaca's replies. Faults (`timeout` answers at once, never sleeps); `unpriced` stocks have no price at all for a while, and a name that is not one of the world's stocks never has one. |
 | `harness.ts` | The gateway: PostgREST over PGlite (as `anon` / `authenticated` with the caller's claims / `service_role`), GoTrue's user lookup, password proof and admin delete, `/functions/v1/<name>` served in-process by the real handler. |
 | `world.ts` | One world: database, clock, price world, gateway, scheduler. |
 | `scheduler.ts` | Reads `cron.job` (retry jobs created at run time included) and fires it. The 2-second sweep runs on its real cadence while a draft is open, and once at every other step otherwise; the every-minute claim jobs likewise, on their real minute only while a claim is waiting at or near an open. |
 | `scenario_one_league.ts`, `scenario_season.ts`, `scenario_trading.ts`, `scenario_claims.ts`, `scenario_scoring.ts`, `scenario_draft.ts`, `scenario_access.ts`, `scenario_faults.ts` | The one week; the whole season; the trading week; the claims week; the two seasons with level weeks; the six drafts; who can do what; the season where something breaks every week. |
-| `rubric_checks.ts`, `trading_checks.ts`, `claim_checks.ts`, `score_checks.ts`, `draft_checks.ts` | The checks, worded as the rubric words them; the trading rules (O2 to O6, O8) are in the second, the claim rules (C1 to C8) in the third, the scoring and season rules in the fourth, the draft rules (D1 to D9) in the fifth. |
+| `rubric_checks.ts`, `trading_checks.ts`, `claim_checks.ts`, `score_checks.ts`, `draft_checks.ts`, `report_checks.ts` | The checks, worded as the rubric words them; the trading rules (O2 to O6, O8) are in the second, the claim rules (C1 to C8) in the third, the scoring and season rules in the fourth, the draft rules (D1 to D9) in the fifth, the Claims report (C11 to C13, and P2 for its two reads) in the sixth: read as every seat and as a stranger after each claims run that ended a claim, and at the end. |
 | `access_rules.ts`, `access_checks.ts` | Who can do what (P1 to P4): how a try is judged and what to send; the doors, read from the database, and the trying. |
 | `job_checks.ts` | J2 to J4: what each job had to do and left undone, worked out from the data and never from the job's own reply. |
 | `report.ts`, `run.ts`, `run_season.ts` | The report folder and the command line. |
@@ -104,7 +111,17 @@ The same seed and the same code give the same season, line for line (`SIM_DETERM
 - While a break keeps the standings from being saved, W7 to W9 allow a manager's row to be as it was before that run,
   and nothing else. The next run that is not broken must have it right. No playoffs may start and no season may
   finish meanwhile (W8). The season plays the first; only the hand-made test has a season finishing on old standings.
-- `missed_run` is not played or judged: no claim in `faults` waits past its day.
+- Every moment, day and week is answered by the hours in force then (`PriceWorld.hoursAt`), never by the hours a run began with. A week that
+  began under other hours than those in force now is caught (`PriceWorld.caught`): J3 does not count its job's firings and W3 passes over
+  its runs until the hours are put back, a closing price saved meanwhile fails W2, and a week never put back ends as a week late (W3).
+- A claim whose day passed without a run (`missed_run` before 2026-12) is moved to the next opening. `night` plays it: no request reaches the claims
+  function for a whole day (`Scheduler.stops`). Moving it is right only when the job tried and every try was lost; with no try at all C2 fails.
+- On the 23-hour day the made-up supplier answers some things nobody has measured on the real one, or only on one night. Every such report says which. `--supplier
+  no-night-history` and `--supplier small-quotes` play two of them the other way. A whole season on that day also makes one held stock, and one
+  that is claimed, trade from 9:30 AM to 4:00 PM only (`AddedHours.shutFrom`).
+- With `claims_run` alone stopped nothing is moved: 15 minutes after the opening `claims_run_check` calls the claims function itself.
+- A stock the supplier leaves out of its answers (`left_out`) looks to the app like one with no price. Its claim may wait, and a run that leaves it
+  waiting may say `success`.
 - The price supplier fails twice in `order never saved`: once for everything, and once only for the requests for one
   stock at a time (`/stocks/snapshots` still answers), which is when an app that tests the supplier with a batch
   request can take a failing supplier for twenty dead stocks.
@@ -123,8 +140,8 @@ The same seed and the same code give the same season, line for line (`SIM_DETERM
 - Claims asked for at one instant have no "first": `scenario_claims.ts` lets three seconds go by between
   two claims, or an app that serves whoever asked first would pass C4.
 - C6 asks whether a failed claim's reason was TRUE when its turn came, not only whether the claim had to fail. A
-  claim that ended `missed_run`, or for a reason claim_checks.ts does not work out, is reported as "not judged" and
-  not counted. A reason no rule names does not excuse a claim that should have won: that is a finding.
+  claim that ended for a reason claim_checks.ts does not work out is reported as "not judged" and not counted; one
+  that ended `missed_run` is a finding. A reason no rule names does not excuse a claim that should have won: that is a finding.
 - The ranking rule is worked out once, `rank` in `score_checks.ts`; C4 and W8 both use it. A game's winner comes
   from its stored result: a week level on dollars and won on percent is a win, not a tie.
 - S3's order is made on the phone, so the check runs the phone's own code (`apps/mobile/lib/game/`) on what the
