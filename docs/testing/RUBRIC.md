@@ -351,6 +351,15 @@ League lifecycle, "League size").
   out is looked for only when nothing nearer fits, so that a turn never stalls. A larger
   company missed that way is not a D7 failure. Skipping the largest companies for
   minutes after a price outage is one: the rule has no exception for our own throttle.
+- **D7, a queued stock whose price did not answer** (2026-12-30). Raised by the Test
+  Lead. A stock whose price did not answer during an auto-pick's search does not count
+  as the first legal stock: the search goes on to the next stock in the queue and does
+  not ask the first again (Rules, Draft, "A queued stock whose price did not answer is
+  passed over"). So when the supplier hangs and comes back while the search is on its
+  second stock, picking the second is no D7 failure. The same holds with no queue for
+  the largest company. A stock whose price did answer and that is legal must still be
+  taken first, and a stock passed over because of an earlier search's failure, minutes
+  later, is still the throttle the note above rules out.
 - **D9, one price for both kinds of pick** (2026-12-23). Raised by the Orchestrator from
   the fix for D7 after an outage. When the supplier refuses one-stock price requests and
   still answers the many-stock one, the auto-pick was priced and a manager's own pick was
