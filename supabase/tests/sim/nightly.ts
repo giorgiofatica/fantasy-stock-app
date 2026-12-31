@@ -82,3 +82,12 @@ export function putTogether(files: Record<PartName, string | null>, commit: stri
 
 /** Every rule id in the rubric itself, not in anything the simulator says about it. */
 export const rulesIn = (rubric: string): string[] => [...rubric.matchAll(/^\|\s*([A-Z]\d+)\s*\|/gm)].map((m) => m[1]);
+
+/**
+ * A season is over: name what it broke, and only then keep it. Writing it down can still fail (a trace too long for one string), and a
+ * run must never end without saying why.
+ */
+export async function nameThenKeep(s: SeasonResult, print: (line: string) => void, keep: (s: SeasonResult) => void | Promise<void>) {
+  for (const v of s.violations) print(`season ${s.seed}: ${v.rule} ${v.what} Expected: ${v.expected}. Found: ${v.found}.`);
+  await keep(s);
+}

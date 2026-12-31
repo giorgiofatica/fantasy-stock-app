@@ -13,7 +13,7 @@
 import './boot.ts';
 import { runSeason, type Scenario } from './run_season.ts';
 import { type SeasonResult, writeRun } from './report.ts';
-import { handOver, type Part, partFile, type PartName, PARTS, type Play } from './nightly.ts';
+import { handOver, nameThenKeep, type Part, partFile, type PartName, PARTS, type Play } from './nightly.ts';
 import { ANSWERS, type Answers, type Hours } from './added_hours.ts';
 
 const arg = (k: string) => { const i = Deno.args.indexOf(`--${k}`); return i >= 0 ? Deno.args[i + 1] : undefined; };
@@ -25,8 +25,6 @@ const root = arg('out') ?? 'local/test-reports';
 const realNow = () => performance.timeOrigin + performance.now();
 const started = realNow();
 const seasons: SeasonResult[] = [];
-/** Name what a season broke as soon as it is over: writing it down can still fail (a trace too long for one string), and a run must never end without saying why. */
-const named = (s: SeasonResult) => { for (const v of s.violations) console.error(`season ${s.seed}: ${v.rule} ${v.what} Expected: ${v.expected}. Found: ${v.found}.`); return s; };
 const scenario = (arg('scenario') ?? 'week') as Scenario;
 const hours = (arg('hours') ?? 'regular') as Hours;
 if (!['regular', 'extended'].includes(hours)) throw new Error(`run.ts: no hours are called ${hours}`);
@@ -45,11 +43,11 @@ if (new Set(plays.map((p) => p.seed)).size !== plays.length) throw new Error('ru
 const jobs = Math.max(1, Number(arg('jobs') ?? navigator.hardwareConcurrency));
 const result = arg('result');
 if (result) { // a child process: one season, handed back as JSON
-  await Deno.writeTextFile(result, JSON.stringify(named(await runSeason(seeds[0], '', undefined, scenario, hours, answers))));
+  await nameThenKeep(await runSeason(seeds[0], '', undefined, scenario, hours, answers), console.error, (s) => Deno.writeTextFile(result, JSON.stringify(s)));
   Deno.exit(0);
 }
 if (plays.length === 1 || jobs === 1) {
-  for (const p of plays) seasons.push(named(await runSeason(p.seed, '', undefined, p.scenario, p.hours ?? hours, answers)));
+  for (const p of plays) await nameThenKeep(await runSeason(p.seed, '', undefined, p.scenario, p.hours ?? hours, answers), console.error, (s) => { seasons.push(s); });
 } else {
   // one process per seed, `jobs` at a time: each has its own clock, database and random stream
   const parts = `${root}/.parts-${Deno.pid}`;

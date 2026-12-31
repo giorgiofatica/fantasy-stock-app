@@ -1,6 +1,6 @@
 /** The nightly run's three parts: put together again, nothing that is missing may read as "nothing wrong". */
-import { assertEquals } from 'jsr:@std/assert';
-import { handOver, type Part, PART_NAMES, type PartName, PARTS, putTogether, rulesIn } from './nightly.ts';
+import { assertEquals, assertRejects } from 'jsr:@std/assert';
+import { handOver, nameThenKeep, type Part, PART_NAMES, type PartName, PARTS, putTogether, rulesIn } from './nightly.ts';
 import { reportMd, RUBRIC_IDS, type SeasonResult } from './report.ts';
 
 const COMMIT = 'a'.repeat(40);
@@ -84,10 +84,11 @@ Deno.test('nightly: the workflow plays each part in a job of its own, and always
   assertEquals(rulesIn(await at('docs/testing/RUBRIC.md')).sort(), [...RUBRIC_IDS].sort());
 });
 
-Deno.test('run.ts: what a season broke is named even when writing its result down fails', async () => {
-  // the night season cannot be played on today's hours: it breaks RUN at once. The result has nowhere to go.
-  const { success, stderr } = await new Deno.Command('deno', { stdout: 'null', stderr: 'piped',
-    args: ['run', '--frozen', '--allow-all', new URL('./run.ts', import.meta.url).pathname, '--seed', '7', '--scenario', 'night', '--result', '/no-such-folder/7.json'] }).output();
-  const said = new TextDecoder().decode(stderr);
-  assertEquals([success, /^season 7: RUN The season could not be played to its end/m.test(said), said.includes('No such file or directory')], [false, true, true]);
+Deno.test('what a season broke is named before it is kept, so also when keeping it fails', async () => {
+  const said: string[] = [], broken = { ...season(7, 'week'), violations: [{ rule: 'W3', what: 'late.', expected: 'Friday', found: 'Monday', at: 0 }, { rule: 'O7', what: 'lost.', expected: 'one', found: 'none', at: 0 }] } as SeasonResult;
+  const tooLong = () => { throw new RangeError('Invalid string length'); };
+  await assertRejects(() => nameThenKeep(broken, (x) => said.push(x), tooLong), RangeError);
+  assertEquals(said, ['season 7: W3 late. Expected: Friday. Found: Monday.', 'season 7: O7 lost. Expected: one. Found: none.']);
+  await assertRejects(() => nameThenKeep(season(8, 'week'), (x) => said.push(x), tooLong), RangeError); // nothing broke: the failure itself is still heard
+  assertEquals(said.length, 2);
 });
