@@ -10,7 +10,7 @@ still Giorgio's.
 round (A to G), then this.
 
 **Played and passed, 2026-12-30**, on main `98c4aebc` (pull request 823): section 8, as
-built. Still open there: the nightly's 23-hour part, and the Claims report rules.
+built. Still open there: the nightly's 23-hour part, chosen and not yet on main.
 
 Facts are from `origin/main` @ `98726e05`. The Planner read the files named and ran nothing.
 Times are Eastern, the market's clock.
@@ -172,8 +172,9 @@ Lead merges it with the checks, never as its own pull request). Three notes:
 - **A change of hours with a season running.** Each week is judged on the hours it was
   traded on; a week caught unsaved is refused and that is right; J3 judges the recovery.
 
-Owed later: a rule and a check for the day the Claims report lists a fill under (question
-5), once that server change is on main.
+Done 2026-12-30 (this line read "Owed later"): the rule and the check for the day the
+Claims report lists a fill under (question 5) are C11 and C12, with C13 for the order of
+its lines. On main as pull request 826 (`28a20f9c`).
 
 ## 3. What the made-up price supplier does at night
 
@@ -316,7 +317,8 @@ None went to Giorgio.
 4. **The hanging request is its own piece, after this season.** It does not hold the
    switch unless the season shows a reason.
 5. **The Claims report's day gets a rule and a check** once the server change is on main,
-   after the push of 2026-12-29, in its own pull request.
+   after the push of 2026-12-29, in its own pull request. Done 2026-12-30: C11 to C13,
+   pull request 826.
 
 ## 7. Not in this scope
 
@@ -372,9 +374,11 @@ Planner saw no report and ran nothing.
    - Six waiting-claim situations were missing from one kind of league in waits 19, 20
      or outage 21. Under `extended` each came up in that kind of league in another of
      the three. **On today's hours one did not:** "a second choice that waits, won by a
-     manager behind" came up in no budget league, only in the other kinds. Open, small,
-     and the Test Lead's to close with a seed or a planted case. It is a gap of the
-     plays on today's hours, not of this scope.
+     manager behind" came up in no budget league, only in the other kinds. A gap of
+     the plays on today's hours, not of this scope. Closed on the Test Lead's branch
+     the same day (its account; not on main yet): it now comes up in the budget league
+     in waits 19 and 20. The cause was the scenario, which stopped trying once another
+     league had it.
    - Jobs that keep no status row are not judged by J1 and J2. The report names each
      and the rule or test that holds it. For `draft_order_notify`, sending the phone
      notices is held by its own tests only.
@@ -420,13 +424,36 @@ play. The season's own plays found no fault in the app.
 
 **Still open.**
 
-- **The nightly holds no 23-hour play** (question 3 of section 6). Read by the Planner:
-  `nightly.ts` lists the 21 plays and `simulator-nightly.yml` passes no
-  `--hours extended`. The full set has now passed, so the small 23-hour part is due.
-  The Test Lead's.
-- **"Owed later" in section 2 stays.** The Claims report rules C11 to C13 are written
-  and built (`sim/claims-report-note` @ `39702a2e`) and not on main; main's rubric ends
-  at C10.
+- **The nightly holds no 23-hour play yet** (question 3 of section 6). Read by the
+  Planner on main `28a20f9c`: `nightly.ts` lists the 21 plays and
+  `simulator-nightly.yml` passes no `--hours extended`.
+  - **Chosen by the Test Lead, 2026-12-30, not on main:** ten seasons as a third job
+    with its own 45-minute limit. All ten passed on its branch at `ed3263a4` (its
+    account). Seconds for each on its Mac:
+
+    | Play | Seed | Seconds |
+    |---|---|---|
+    | waits | 24 | 317 |
+    | evening | 51 | 247 |
+    | faults | 27 | 70 |
+    | draft | 22 | 63 |
+    | night | 41 | 63 |
+    | switch | 31 | 61 |
+    | switch-playoffs | 32 | 61 |
+    | switch-caught | 33 | 52 |
+    | scoring | 26 | 21 |
+    | trading | 25 | 17 |
+
+    Together 5.5 minutes, three at a time. Its estimate for GitHub: about 10 minutes,
+    about 18 on the slowest night so far.
+  - Left out: a whole 23-hour season, because one alone could come close to the
+    45-minute limit. The whole seasons on the longer hours stay a run by hand.
+  - This part does not count toward "every rule is checked": every rule must still be
+    checked in the nightly's plays on today's hours.
+- **Closed 2026-12-30: the Claims report rules.** C11 to C13 are on main as pull request
+  826 (`28a20f9c`), with the note that the report's number needs no rule of its own.
+  They are not among the 53 rules of item 2, which was counted on `98c4aebc`; main's
+  rubric now has 56.
 - The price request that hangs: its own piece of work.
 
 **What this does not show.** That the real supplier behaves at night as the made-up one
