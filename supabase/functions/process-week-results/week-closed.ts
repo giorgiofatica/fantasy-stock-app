@@ -7,9 +7,8 @@
  * IS the close. But a stored window can be nominal (written at draft completion as
  * a fixed Friday 21:00Z; season-transition writes the same for playoffs) when the
  * week-start rewrite has not happened, and a fixed 21:00Z is BEFORE the week's
- * close under a schedule that closes Friday 20:00 ET (01:00Z in winter). A week-1
- * batch with no snapshots would then reach the snapshot-less fallback and score
- * early. So the scorer decides from the cut, not from the stored instant:
+ * close under a schedule that closes Friday 20:00 ET (01:00Z in winter). A week
+ * could then be scored before its close. So the scorer decides from the cut, not from the stored instant:
  *
  *   closed                 now >= the cut's close (weekCut over the windows
  *                          trading_window_bounds gives, anchored on week_start;

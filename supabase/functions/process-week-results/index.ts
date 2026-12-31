@@ -68,7 +68,6 @@ import { decideWeekClosed } from './week-closed.ts';
 
 function env(k: string) { return Deno.env.get(k) ?? ''; }
 
-
 // An ended week with NO week_snapshots row at all is refused whole, and named stale, once it is
 // older than this (decideBatchScoring). Younger, its managers are refused one by one.
 const FALLBACK_MAX_AGE_HOURS = 72;
@@ -736,11 +735,10 @@ Deno.serve(async (req) => {
         });
       }
 
-      // Fetch drafts for this league (needed for fallback if no snapshots, and for
-      // the all-cash ledger proof below)
+      // Fetch drafts for this league (the ledger proof and the start gate read them).
       const { data: drafts, error: draftsErr } = await supabase
         .from('drafts')
-        .select('user_id, symbol, entry_price, quantity')
+        .select('user_id, symbol, quantity')
         .eq('league_id', leagueId);
 
       // Fetch trades for this league (the ledger proof and the start gate read them).

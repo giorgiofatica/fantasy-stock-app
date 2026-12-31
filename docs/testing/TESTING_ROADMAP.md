@@ -11,7 +11,7 @@ functions — no DB, no secrets. Run from the repo root with `deno test supabase
 | Module | Covers |
 |---|---|
 | `process-week-results/grouping.ts` | Matchup batching per league-week |
-| `process-week-results/scoring-eligibility.ts` | Per-user scorer selection (snapshot vs fallback, partial-snapshot refusal) |
+| `process-week-results/scoring-eligibility.ts` | Per-user scorer selection (stored prices, all cash, or refused until the prices are in) |
 | `process-week-results/playoff-progression.ts` | Playoff advancement |
 | `snapshot-week-start/plan.ts` | Per-participant completeness + all-or-nothing write plan |
 | `snapshot-week-end/close.ts` | Week-end coverage gate (close existing rows + mid-week-buy inserts) |

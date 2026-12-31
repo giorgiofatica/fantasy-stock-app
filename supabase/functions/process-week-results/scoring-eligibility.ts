@@ -59,7 +59,7 @@
  *       same partial-state bug one step later.
  *   With both boundaries flat, every lot opened in the week also closed in it, so
  *   the score is fully determined by trade prices and nothing can be missing.
- *   Anything else stays 'unscoreable' (week>1) — the regression guard for a
+ *   Anything else stays 'unscoreable', in any week — the regression guard for a
  *   genuinely broken snapshot job. Every ambiguity FAILS CLOSED to "held": a null
  *   week bound, an unparseable created_at, a non-finite quantity, or no ledger
  *   supplied at all.
@@ -68,7 +68,7 @@
  * instant the matchups window now carries, so holdings and window agree. A user
  * whose baseline row is missing for any reason fails closed ('unscoreable').
  *
- * These functions decide ONLY. All logging, DB writes, price fetches, and the
+ * These functions decide ONLY. All logging, DB writes and the
  * skipped[] payload shaping stay in index.ts — this module has no side effects and
  * no runtime dependencies beyond the pure ../_shared/draft-validation.ts helpers,
  * so it is trivially and hermetically testable. Where the
@@ -305,7 +305,7 @@ export interface UserScorerInputs {
    * flag shared across every user in the batch.
    */
   hasWeekEndPrices: boolean;
-  /** For the caller's log. It never decides: week 1 waits for its prices like any other week. */
+  /** Not read: week 1 waits for its own prices like any other week. */
   weekNumber: number;
   /**
    * This user's ledger state (ledgerPositionState). ABSENT = unknown = NOT provably
@@ -350,12 +350,12 @@ export function decideUserScorer(i: UserScorerInputs): ScorerKind {
  *
  * PRECEDENCE, when BOTH participants are unscoreable for DIFFERENT reasons, is
  * by SEVERITY, not by team position (found in review of the S7 fix):
- * NO_SNAPSHOT (a backfill issue, does not self-heal) wins over NO_CLOSE_PRICE
- * (usually self-heals once snapshot-week-end finishes and a heal cron
- * re-runs). Reporting team1's reason regardless of which is worse — the
+ * NO_SNAPSHOT (needs a week-start run AND a week-end run, so usually next week)
+ * wins over NO_CLOSE_PRICE (usually heals the same weekend, once
+ * snapshot-week-end finishes and a heal cron re-runs). Reporting team1's reason regardless of which is worse — the
  * original approach — could report the self-healing-sounding NO_CLOSE_PRICE
- * for a matchup that will NOT actually heal on its own because the OTHER
- * participant's cause is the permanent one, silently masking it: the heal
+ * for a matchup that will NOT heal that weekend because the OTHER
+ * participant's cause is the slower one, silently masking it: the heal
  * crons would run, do nothing (the real cause is unrelated to a close), and
  * the matchup would sit refused with a reason that reads as "should have
  * fixed itself by now." Same "verdict scope must match evidence scope"
