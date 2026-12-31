@@ -173,6 +173,11 @@ The same seed and the same code give the same season, line for line (`SIM_DETERM
   stocks 10% inside a range). Who makes a planned move is whoever can, in the scenario's order of preference. A
   move nobody can make in one league is a "Not played" line in the report; a situation that came up in no league
   is a finding (`RUN`).
+- A `waits` season on a seed picked at random often ends in such a `RUN` finding, and that is meant: who can play a part depends on
+  what everyone holds, and a case nobody could play must not read as a pass. Seeds known to play every case: 19 and 20 on today's
+  hours, 24 on the 23-hour day (the nightly's). Known not to, on the 23-hour day: 1 and 3, two cases each. To tell chance from a fault, look the case up in
+  the season's log: `not played` means nobody could play it on this seed; `DID NOT COME UP` means it was played and ended another
+  way, which can be the app. A nightly seed that stops playing a case is a check lost: find out why, or choose another seed.
 - A refusal can hide a missing rule: a full roster with no cash is refused for the cash. To test one limit,
   the scenario has to make it the ONLY thing in the way (`scenario_trading.ts`, "buy a stock too many").
 - `week_snapshots` has one row per manager, week and stock. A stock sold and bought back in one week

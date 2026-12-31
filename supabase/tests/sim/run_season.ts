@@ -175,7 +175,7 @@ export async function runSeason(seed: number, outDir = '', keep?: (k: Kept) => v
     if ((hours === 'extended' || switches(scenario)) && rubric.counts.get('W3') && !rubric.counts.get('READ')) facts.missing = [...(facts.missing ?? []), 'a week job that said how it read its prices'];
     // last, so that a rule broken on the way there is named too: a situation nobody met is not a pass
     for (const m of facts.notPlayed ?? []) rubric.notes.push(`Not played: ${m}.`);
-    for (const m of facts.missing ?? []) rubric.fail({ rule: 'RUN', what: `The season never had ${m}, so that rule was not played.`, expected: m, found: 'none' });
+    for (const m of facts.missing ?? []) rubric.fail({ rule: 'RUN', what: `The season never had ${m}, so that rule was not played.`, expected: m, found: scenario === 'waits' ? 'none on this seed (README.md says how to tell chance from a fault)' : 'none' });
   } catch (e) {
     rubric.fail({ rule: 'RUN', what: `The season could not be played to its end: ${(e as Error).message}`, expected: 'a played season', found: String((e as Error).stack ?? e).slice(0, 400) });
     // what was played is still judged: the rule that broke may be why it stopped
