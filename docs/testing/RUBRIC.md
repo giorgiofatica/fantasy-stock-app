@@ -124,6 +124,18 @@ League lifecycle, "League size").
   scored a week late. No ruling says how soon after the close a week must be scored, and
   no screen promises a time. On the regular hours a half-day Friday already closes at 1:00
   PM Eastern and is scored at 4:15 PM. The Planner's reading; his to overrule.
+- **W3, a week that waited for its opening prices** (2026-12-30). Raised by the Test
+  Lead. A game with a manager whose opening prices are not saved is not scored; it waits
+  (Rules, Trading, "A game is never scored from the draft price; it waits"). "Never a
+  week late" holds for that game too. When the supplier could be read again before the
+  week's close and the game is still scored with the next week, W3 fails: the wait is
+  the app's job times, not the supplier. Seen on today's hours after a supplier that
+  hangs from Monday's open to Tuesday's last retry: opening prices saved on Sunday
+  evening, the games scored the next Friday. It stays a failure until the app asks again
+  mid-week, and is listed as a known one, not excused. Not a W3 failure: a week whose
+  opening prices the supplier could not give before the week's last repair try, on
+  Friday morning (about 15:20Z; nothing asks for opening prices between then and that
+  Friday's week-end run). The Planner's reading; his to overrule.
 - **W4, why half a cent** (2026-12-21). The app stores a week's gain in cents. Measured on
   eight seasons, the largest gap between the stored figure and the unrounded separate
   calculation was $0.0046, and zero once that calculation was rounded to cents. So the
@@ -351,6 +363,15 @@ League lifecycle, "League size").
   out is looked for only when nothing nearer fits, so that a turn never stalls. A larger
   company missed that way is not a D7 failure. Skipping the largest companies for
   minutes after a price outage is one: the rule has no exception for our own throttle.
+- **D7, a queued stock whose price did not answer** (2026-12-30). Raised by the Test
+  Lead. A stock whose price did not answer during an auto-pick's search does not count
+  as the first legal stock: the search goes on to the next stock in the queue and does
+  not ask the first again (Rules, Draft, "A queued stock whose price did not answer is
+  passed over"). So when the supplier hangs and comes back while the search is on its
+  second stock, picking the second is no D7 failure. The same holds with no queue for
+  the largest company. A stock whose price did answer and that is legal must still be
+  taken first, and a stock passed over because of an earlier search's failure, minutes
+  later, is still the throttle the note above rules out.
 - **D9, one price for both kinds of pick** (2026-12-23). Raised by the Orchestrator from
   the fix for D7 after an outage. When the supplier refuses one-stock price requests and
   still answers the many-stock one, the auto-pick was priced and a manager's own pick was
