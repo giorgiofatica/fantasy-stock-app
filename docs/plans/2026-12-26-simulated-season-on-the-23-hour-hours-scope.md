@@ -492,6 +492,11 @@ play. The season's own plays found no fault in the app.
     day: no rule broken (its account). Not done on that commit: the whole set of 40
     seasons, which passed on `98c4aebc`. From now the ten 23-hour seasons run every
     night.
+    - The Test Lead's own play on that commit, the same day: `hanging-opens` seeds 1
+      and 2 on today's hours and on the 23-hour day, 4 of 4 with no rule broken, and
+      all 32 first-week games scored on time in each (its account). Not played: an
+      outage that lasts past Friday's last repair try; the check has no allowance for
+      it, and gets one only with such a play.
 
 **What this does not show.** That the real supplier behaves at night as the made-up one
 does. Every report says what is measured, what is assumed and what is invented, and the
