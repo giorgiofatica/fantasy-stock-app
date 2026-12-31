@@ -5,6 +5,7 @@
  *
  * Import order matters: `./boot.ts` first (installs the sim clock before any handler loads).
  */
+import { namedIn } from './price_world.ts';
 import { Hanging, type HangingRun } from './hanging.ts';
 import { clock, seedRandom } from './boot.ts';
 import { PGlite } from 'npm:@electric-sql/pglite@0.2';
@@ -191,6 +192,7 @@ export class World {
         const hung = w.hanging?.request(url, signal);
         if (hung) return w.hanging!.asleep(hung);
         const run = w.hanging?.current();
+        if (run) for (const s of namedIn(url)) run.answered.add(s);
         if (run) w.prices.during({ no: run.no, fn: run.fn }); // runs overlap: each request is its own run's
         try { return w.prices.alpaca(url); } finally { if (run) w.prices.during(null); }
       },
@@ -207,6 +209,9 @@ export class World {
       log: (e) => {
         w.log.request({ method: e.method, url: e.url, status: e.status, reqBody: e.reqBody, resBody: e.resBody });
         const [, kind, fn] = /\/(functions\/v1|rest\/v1\/rpc|rest\/v1)\/([\w-]+)/.exec(e.url) ?? [];
+        if (w.hanging && kind === 'rest/v1' && fn === 'drafts' && e.method === 'POST' && e.status === 201) {
+          for (const x of [e.reqBody].flat() as Array<{ league_id: string; pick_number: number }>) w.hanging.current()?.picks.push(`${x.league_id}#${x.pick_number}`);
+        }
         if (!fn || !e.user) return;
         w.replies.push({ at: clock.now(), user: e.user, what: fn, body: e.resBody ?? '' });
         if (kind === 'rest/v1') return;

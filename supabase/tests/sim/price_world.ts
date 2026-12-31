@@ -80,7 +80,7 @@ interface Pass { at: number; asked: Ask[]; before?: Pass }
 /** Did the supplier fail the request, rather than answer it? */
 const failed = (f?: Fault) => f?.kind === 'refuse' || f?.kind === 'timeout' || f?.kind === 'hangs' || f?.kind === 'bad';
 /** The stocks a request names. */
-const namedIn = (url: URL): string[] => {
+export const namedIn = (url: URL): string[] => {
   const one = /\/stocks\/([^/]+)\/(?:trades|quotes|bars|snapshot)/.exec(url.pathname)?.[1];
   return (url.searchParams.get('symbols')?.split(',') ?? (one ? [decodeURIComponent(one)] : [])).map((s) => s.trim().toUpperCase()).filter(Boolean);
 };

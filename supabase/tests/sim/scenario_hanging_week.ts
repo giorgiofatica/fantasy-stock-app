@@ -62,7 +62,7 @@ export async function hangingDraft(w: World, league: string, { say, act, need, a
 
 /** `noOpens`: prices hang from Monday's open until 40 seconds into the last retry of Tuesday morning, so some leagues never get opening prices. */
 export async function playHanging(w: World, noOpens = false): Promise<HangingFacts> {
-  const facts: HangingFacts = { leagueId: '', leagueIds: [], weeks: [1], steps: [], surprises: [], actions: new Map(), missing: [] };
+  const facts: HangingFacts = { leagueId: '', leagueIds: [], weeks: noOpens ? [1, 2] : [1], steps: [], surprises: [], actions: new Map(), missing: [] };
   const say = (t: string) => { w.log.say(t); facts.steps.push(t); };
   const act = makeAct(facts, say, () => (w.phase === 'draft' ? 0 : 1));
   const one = async (sql: string, p: unknown[] = []) => (await w.sqlOwner.query<{ n: number }>(sql, p)).rows[0].n;
@@ -123,6 +123,13 @@ export async function playHanging(w: World, noOpens = false): Promise<HangingFac
     if (!noOpens) need('no closing price before the evening', await saved() === 0);
     await until(close + 12 * 60 * MIN);
     say(`${await saved()} closing prices are saved, and ${await one('select count(*)::int n from matchups where week_number = 1 and team1_gain is not null')} games scored, by midnight`);
+  }
+  if (noOpens) { // two weeks more: is a game that waits for its opening prices ever scored, and do the weeks after it go on?
+    for (const day of ['2027-01-12T05:00:00Z', '2027-01-16T05:00:00Z', '2027-01-19T05:00:00Z', '2027-01-23T05:00:00Z']) {
+      await until(Date.parse(day));
+      const { rows } = await w.sqlOwner.query<{ week_number: number; done: number; n: number }>(`select week_number, count(team1_gain)::int done, count(*)::int n from matchups where week_number <= 3 group by 1 order by 1`);
+      say(`by ${day}: ${rows.map((r) => `week ${r.week_number}: ${r.done} of ${r.n} games scored`).join(', ')}`);
+    }
   }
   for (const fn of new Set(h.runs.map((r) => r.fn))) {
     const xs = h.runs.filter((r) => r.fn === fn);

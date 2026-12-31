@@ -189,6 +189,15 @@ Deno.test('D7: the queue comes first, in its order, and a stock that may not be 
   assertEquals(eighth('S10', [queue(['S8']), queue(['S10'], AT + S)]), []); // the last list saved counts
   assertEquals(eighth('S9', [queue(['S8'], AT, 'u2'), queue(['S8'], AT + 200 * S)]), []); // not another manager's, not a later one
 });
+Deno.test('D7: a stock whose price did not answer in that very search is passed over, and only that one', () => {
+  const eighth = (symbol: string, queued: string[], silent: Map<number, string[]>) =>
+    found(draft(undefined, { stocks: sized(['S9', 'S10']), queues: queued.length ? [queue(queued)] : [], silent }, (_, i) => (i === 7 ? { ...stock(symbol), ...LATE } : {}))).length;
+  const quiet = (n: number, ...s: string[]) => new Map([[n, s]]);
+  assertEquals([eighth('S8', ['S10', 'S8'], quiet(8, 'S10')), eighth('S10', [], quiet(8, 'S9'))], [0, 0]); // the next in the queue; the next largest
+  assertEquals([eighth('S8', ['S10', 'S8'], quiet(7, 'S10')), eighth('S10', [], quiet(7, 'S9'))], [1, 1]); // an earlier search excuses nothing
+  assertEquals([eighth('S8', ['S10', 'S9', 'S8'], quiet(8, 'S10')), eighth('S8', [], quiet(8, 'S9'))], [1, 1]); // S9 in the queue, S10 by size: it answered
+  assertEquals(eighth('S10', ['S10', 'S8'], quiet(8)), 0);
+});
 Deno.test('D7: a budget rules out what is too dear and what leaves too little', () => {
   // u4 picks fourth and fifth, the others have three more to buy and take S1 to S3: u4 must keep $40 for S4
   const fourth = (symbol: string, budget: number, big: string[]) => found(draft(['S5', 'S6', 'S7', symbol, 'S1', 'S2', 'S3', 'S4'], { stake: 'budget_cap', notional: null, budget, stocks: sized(big) },
