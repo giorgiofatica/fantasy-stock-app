@@ -2743,6 +2743,25 @@ building anything, and don't reopen a rule without him.
             change after the first-week fix. It checks first that a Wednesday to Friday
             run writes nothing for a complete league and lands on no scoring or
             week-end job. The migration is his to push.
+        - **Built the same evening, not on main and not pushed:**
+          `feat/week-start-midweek-repair` @ `10dc1dfb`, local. A migration only
+          (`20270105000000_week_start_midweek_repair.sql`), no function change. Read
+          there by the Planner: one new job, `snapshot-week-start-heal`, at 15:05Z on
+          Wednesday, Thursday and Friday (10:05 AM Eastern in winter, before the close
+          on a half day too); it posts to the week-start job with the key read from the
+          vault and the 180-second limit; no existing job is named, moved or changed,
+          and the file stops before changing anything if the jobs are not as expected.
+          Its header says the push has no rule on timing.
+          - A league with all its opening prices is left alone: no price is asked for
+            and nothing is written (the Orchestrator's reading of
+            `classifyPositionCoverage`, confirming the Planner's).
+          - With it on top of `0969cd89`, the Test Lead's season with the hanging
+            opening (seed 1) passes with no rule broken on today's hours and on the
+            23-hour day; without it the same season scored games a week late (the
+            Orchestrator's account). Its full checks and an independent review were
+            still running.
+          - The migration's own note, and the one accepted wait: a week whose opening
+            prices the supplier cannot give before the week's close is still late.
         - As the simulator lists it (`sim/hanging-prices` @ `0969cd89`; the Test
           Lead's account): the season fails and the report names the game as known. The
           entry matches only a game whose opening prices were saved after its week was
