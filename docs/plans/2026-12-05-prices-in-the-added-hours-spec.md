@@ -503,6 +503,21 @@ by the Orchestrator; the readings are the Planner's, none is a question for him)
     it. Otherwise a week's score depends on which path ran.
   - A run stops starting leagues before the platform would cut it off, so it always
     writes its own ending status.
+    - **Since 2026-12-30: this holds under every schedule, `regular` too** (on main
+      as pull request 828, `eaf8f464`; not deployed, the Orchestrator's account). As
+      first built the limit and the rotation of the league order applied only off
+      `regular`. The league simulator's rule J1 found why that was not enough: on
+      today's hours each league also waits for its own price request, so with a
+      supplier that hangs the week-start and week-end jobs were stopped by the platform
+      with no ending status and no retry (in the simulator: 16 leagues at the close,
+      scores 3.5 hours late; not seen in production). Read by the Planner on main:
+      `snapshot-week-start` and `snapshot-week-end` start no new league once a run is
+      90 seconds old, under any schedule (`EDGE_RUN_START_BY_MS`,
+      `edgeRunMayStartLeague`); a league left out is reported as `run_time_budget`
+      and the next firing starts from another league. `process-week-results` asks for
+      no latest price once its run is 90 seconds old (`LATEST_PRICE_READ_BY_MS`); that
+      last part goes away with the first-week change (pull request 829, open), after
+      which the scoring job asks the supplier for nothing.
   - A run says when it stopped at the cap and when it distrusted a many-stock reply.
   - **Known limit, to settle before there are many leagues:** a league left unread at
     the week's end is scored late. The run's report names how many were left.
