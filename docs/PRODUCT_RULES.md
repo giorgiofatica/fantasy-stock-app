@@ -799,7 +799,10 @@ building anything, and don't reopen a rule without him.
         keep where its price came from. It cannot: `week_snapshots` has no such column,
         and `prev_close` lives only in the run's result and log (the Orchestrator's
         correction; the Planner had not checked the table). The saved status line is
-        the record. A column would be a migration and is not asked for.
+        the record, and not a lasting one: the table keeps one row per job per day, so
+        a later run the same day can replace it. The run's log keeps it (the
+        independent review, by the Orchestrator's account). A column would be a
+        migration and is not asked for.
     - What it costs, accepted: that one stock's gain for the week is measured from a
       close that can be weeks old, so it takes in moves from before the week. One stock
       of one portfolio, at a real sale price, against a league that never moves again.
@@ -827,6 +830,16 @@ building anything, and don't reopen a rule without him.
       (`snapshot-week-start/plan.ts`): `OLDER_CLOSE_MAX_SESSIONS = 60`, used only when
       today's date is after the opening day's. Its checks and an independent review
       were still running (the Orchestrator's account).
+      - The review found no blocker, and in its 400 random price histories no stock
+        that had a price before got a different one (the Orchestrator's account).
+      - **Accepted, late and not stuck: a week that opens on a Tuesday.** After a
+        holiday Monday (the next is 2027-01-18) Tuesday is the opening day, and the
+        week-start job runs on Mondays and Tuesdays only. So the first run allowed to
+        look further back is the following Monday, and the week is scored the Friday
+        after, about a week late (the Orchestrator's reading of the job times; not
+        seen in a run). On today's hours the whole league waits that week; on the
+        longer hours only that manager's games. It takes a holiday Monday and such a
+        stock together, so the longer look-back is not opened on Tuesday's last try.
   - **A stock held on Monday, sold in the week, with no trade on Friday: its league's week
     closes a few minutes after the others, and that is accepted** (the Planner's reading,
     2026-12-26; raised by the Orchestrator as STATUS item 88, with the recommendation to
