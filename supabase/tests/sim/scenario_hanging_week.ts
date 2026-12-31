@@ -60,7 +60,10 @@ export async function hangingDraft(w: World, league: string, { say, act, need, a
   need('a sweep that hung while others came by', sweeps.some((a) => a.hung > 0 && sweeps.some((x) => x !== a && x.at > a.at && x.at < (a.ended ?? Infinity))));
 }
 
-/** `noOpens`: prices hang from Monday's open until 40 seconds into the last retry of Tuesday morning, so some leagues never get opening prices. */
+/**
+ * `noOpens`: prices hang from the week's open until Tuesday's last retry, so leagues are left without opening prices. With an even seed they
+ * hang past Wednesday's repair run too, and two managers trade before Thursday's saves what everybody held at the open.
+ */
 export async function playHanging(w: World, noOpens = false): Promise<HangingFacts> {
   const facts: HangingFacts = { leagueId: '', leagueIds: [], weeks: noOpens ? [1, 2] : [1], steps: [], surprises: [], actions: new Map(), missing: [] };
   const say = (t: string) => { w.log.say(t); facts.steps.push(t); };
@@ -89,7 +92,7 @@ export async function playHanging(w: World, noOpens = false): Promise<HangingFac
     const open = w.prices.regular(MON).open, from = h.runs.length;
     // on the 23-hour day the week opens the evening before, and one run asks for all the leagues at once: there prices hang past the last retry
     const long = w.prices.hours === 'extended';
-    w.hangs((long ? Date.parse('2027-01-04T02:00:00Z') : open) - MIN, open + (noOpens ? 24 * 60 * MIN + (long ? 52 * MIN : 47 * MIN + 40_000) : 12 * MIN));
+    w.hangs((long ? Date.parse('2027-01-04T02:00:00Z') : open) - MIN, open + (!noOpens ? 12 * MIN : w.opts.seed % 2 === 0 ? 49 * 60 * MIN : 24 * 60 * MIN + (long ? 52 * MIN : 47 * MIN + 40_000)));
     await until(open + (noOpens ? 26 * 60 * MIN : 40 * MIN));
     const starts = runs('snapshot-week-start', from);
     need('two week-start runs that hung', starts.filter((r) => r.hung > 0).length >= 2);
@@ -100,6 +103,7 @@ export async function playHanging(w: World, noOpens = false): Promise<HangingFac
 
   // ── Wednesday 11:00 AM ET: two managers trade while prices hang, and once more after ────────
   await until(Date.parse(WED));
+  if (noOpens && w.opts.seed % 2 === 0) need('no repair before the trades', await one('select count(distinct league_id)::int n from week_snapshots where week_number = 1') === 0);
   {
     const [a, b] = TRADERS, x = await bookOf(w, ids[0]);
     const swap = { league_id: ids[0], action: 'swap', symbol: x.free[w.opts.seed % x.free.length], sell_symbol: x.of(a.id).stocks[0] };
@@ -126,7 +130,7 @@ export async function playHanging(w: World, noOpens = false): Promise<HangingFac
     await until(close + (long ? 18 : 12) * 60 * MIN);
     say(`${await saved()} closing prices are saved, and ${await one('select count(*)::int n from matchups where week_number = 1 and team1_gain is not null')} games scored, by ${new Date(clock.now()).toISOString()}`);
   }
-  if (noOpens) { // two weeks more: is a game that waits for its opening prices ever scored, and do the weeks after it go on?
+  if (noOpens) { // two weeks more: do the weeks after it go on?
     for (const day of ['2027-01-12T05:00:00Z', '2027-01-16T05:00:00Z', '2027-01-19T05:00:00Z', '2027-01-23T05:00:00Z']) {
       await until(Date.parse(day));
       const { rows } = await w.sqlOwner.query<{ week_number: number; done: number; n: number }>(`select week_number, count(team1_gain)::int done, count(*)::int n from matchups where week_number <= 3 group by 1 order by 1`);

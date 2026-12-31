@@ -1,4 +1,4 @@
-/** The known list names those failures and nothing near them; the simulated calendar's odd days. */
+/** The known list of the 23-hour day names those failures and nothing near them; the simulated calendar's odd days. */
 import { assertEquals } from 'jsr:@std/assert';
 import { type Known, KNOWN, markKnown } from './known_failures.ts';
 import type { Violation } from './rubric_checks.ts';
@@ -10,16 +10,8 @@ const tape = { sessionAt: (t: number) => (t >= OPEN && t < OPEN + 23 * 60 * MIN 
 const v = (rule: string, found: string, at?: number, what = 'x', expected = 'y'): Violation => ({ rule, what, expected, found, at });
 const marks = (list: Known[], ...vs: Violation[]) => { markKnown(vs, tape, list); return vs.map((x) => x.known); };
 
-Deno.test('known failures: a game that waited for its opening prices and was scored with the next week, and nothing near it', () => {
-  const end = Date.parse('2027-01-08T21:00:00Z'), late = "Week 1's matchup was scored a week late.";
-  const one = (over: Partial<Violation> = {}): Violation => ({ ...v('W3', 'scored at 2027-01-15T21:15:00.000Z', end, late), league: 'L', week: 1, ...over });
-  const is = (x: Violation, openedLate = true) => { markKnown([x], { ...tape, openedLate: (l, w) => openedLate && l === 'L' && w === 1 }); return x.known; };
-  assertEquals(is(one()), 'W3-opening-prices');
-  assertEquals([is(one(), false), is(one({ week: 2 })), is(one({ league: 'M' })), is(one({ found: 'never scored' })), is(one({ found: 'scored at 2027-01-22T21:15:00.000Z' })),
-    is(one({ what: "Week 1's closing prices were not saved by the first week-end run that could read them." })), is(one({ rule: 'W1' }))], Array(7).fill(undefined));
-});
-
-Deno.test('known failures: a claim that ends for want of a price would be news again', () => {
+Deno.test('known failures: none today, so a claim that ends for want of a price would be news again', () => {
+  assertEquals(KNOWN, []);
   assertEquals(marks(KNOWN, v('C6', 'failed: no_price', OPEN + 3 * MIN), v('O4', 'refused: claims_processing', OPEN + 5 * MIN)), [undefined, undefined]);
 });
 

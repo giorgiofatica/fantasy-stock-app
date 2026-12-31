@@ -191,10 +191,7 @@ export async function runSeason(seed: number, outDir = '', keep?: (k: Kept) => v
   await jobs.finish(clock.now());
   checkGateway(rubric, w.rest);
   load.jobRuns = w.scheduler.runs.length;
-  const late = new Set((await w.sqlOwner.query<{ k: string }>(`select distinct s.league_id || '#' || s.week_number k from (
-      select league_id, user_id, week_number, min(created_at) at from week_snapshots where not entered_mid_week group by 1, 2, 3) s
-    join matchups m on m.league_id = s.league_id and m.week_number = s.week_number and s.at > m.week_end`)).rows.map((x) => x.k));
-  markKnown(rubric.violations, { sessionAt: (t) => w.prices.sessionAt(t), openedLate: (league, week) => late.has(`${league}#${week}`) });
+  if (hours === 'extended') markKnown(rubric.violations, { sessionAt: (t) => w.prices.sessionAt(t) });
   // each violation carries the steps just before it
   for (const v of rubric.violations) v.before = (facts?.steps ?? w.log.lines).slice(-12);
   const res: SeasonResult = {
