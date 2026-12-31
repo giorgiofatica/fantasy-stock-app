@@ -8,6 +8,7 @@
  * out here, never asked of the app.
  */
 import type { World } from './world.ts';
+import type { HangingRun } from './hanging.ts';
 import type { Rubric } from './rubric_checks.ts';
 import { instant } from './price_world.ts';
 
@@ -43,7 +44,17 @@ export interface DraftBook {
   anyStock: boolean;
   /** Queues the managers' own clients saved and the app accepted, whole lists in the order they were saved. */
   queues: Array<{ at: number; user: string; symbols: string[] }>;
+  /** By pick: the stocks the search that made it asked for and never got an answer about (hanging.ts). */
+  silent?: Map<number, string[]>;
 }
+/**
+ * `silent` of one league. A price request does not say which league it is for, and one sweep can search for several leagues side by
+ * side. So a run that took up the turns of more than one league excuses nothing: D7 then fails a pick it might have to allow, never
+ * the other way round. No scenario drafts two leagues while prices hang; one that does has to tell the searches apart first.
+ */
+export const silentIn = (runs: Array<Pick<HangingRun, 'quiet' | 'answered' | 'picks' | 'turns'>>, leagueId: string): Map<number, string[]> =>
+  new Map(runs.filter((x) => x.turns.size < 2).flatMap((x) => x.picks.filter((k) => k.startsWith(`${leagueId}#`))
+    .map((k) => [Number(k.split('#')[1]), [...x.quiet].filter((s) => !x.answered.has(s))] as [number, string[]])));
 export interface DraftTape {
   priceAt(symbol: string, ms: number): number;
   hasPrice(symbol: string, ms: number): boolean;
@@ -273,7 +284,14 @@ export function checkDraft(r: Rubric, b: DraftBook, tape: DraftTape, o: DraftOpt
       if (b.stake === 'budget_cap' && cents(cost) > cents((b.budget ?? 0) - spent)) bad('costs more than the budget left', usd((b.budget ?? 0) - spent), usd(cost));
 
       // ── D7: which stock ─────────────────────────────────────────────────────────────────────
-      const choice = choiceAt({ ...b, picks }, tape, order, p.n, p.at);
+      // A stock whose price never answered in the very search that made this pick is no first legal stock (RUBRIC.md, "D7, a queued
+      // stock whose price did not answer"). One that did answer, or failed in an earlier search, still is.
+      const silent = b.silent?.get(p.n) ?? [];
+      const choice = choiceAt({ ...b, picks }, silent.length ? { ...asTape(tape), hasPrice: (s, at) => !silent.includes(s) && tape.hasPrice(s, at) } : tape, order, p.n, p.at);
+      if (silent.length && choice.take.includes(p.symbol)) {
+        const usual = choiceAt({ ...b, picks }, tape, order, p.n, p.at).take;
+        if (!usual.includes(p.symbol)) r.notes.push(`D7: the auto-pick (pick ${p.n}) of ${b.name} took ${p.symbol} and passed over ${usual.join(' or ')}, whose price did not answer during that search (allowed).`);
+      }
       if (b.stake === 'budget_cap' && b.slots.length) r.notes.push(`D7 was not judged for pick ${p.n} of ${b.name}: a budget league with slots is not worked out here.`);
       else if (r.violations.length === clean) { // a pick another rule already refuses has no right choice to compare with
         r.examined('D7');
@@ -359,6 +377,9 @@ export function checkDraft(r: Rubric, b: DraftBook, tape: DraftTape, o: DraftOpt
 const num = (v: unknown) => Number(v);
 const orNull = (v: unknown) => (v == null ? null : Number(v));
 
+/** The tape's questions as plain functions, so that one of them can be answered otherwise. */
+const asTape = (t: DraftTape): DraftTape => ({ hasPrice: (s, at) => t.hasPrice(s, at), canPrice: (s, at) => t.canPrice(s, at), priceAt: (s, at) => t.priceAt(s, at), downUntil: (a, b) => t.downUntil(a, b) });
+
 export async function readDraft(w: World, leagueId: string): Promise<DraftBook> {
   const q = async <T = Record<string, string>>(sql: string, p: unknown[] = [leagueId]) => (await w.sqlOwner.query<T>(sql, p)).rows;
   const l = (await q(`select name, stake_mode, num_rounds, budget_amount, notional_per_slot, pick_seconds, draft_order_mode, draft_status, draft_started_at, allow_undraftable from leagues where id = $1`))[0];
@@ -392,6 +413,7 @@ export async function readDraft(w: World, leagueId: string): Promise<DraftBook> 
         ? [{ at: c.at, user: c.user, symbol: String(x.symbol), ok: a.ok === true, reason: a.reason }] : [];
     }),
     stocks: new Map(stocks.map((s) => [s.symbol, { draftable: s.is_draftable, categories: s.cats ?? [], cap: orNull(s.cap) }])),
+    silent: silentIn(w.hanging?.runs ?? [], leagueId),
     anyStock: l.allow_undraftable as unknown as boolean,
     queues: w.rpcCalls.filter((c) => c.fn === 'set_draft_queue' && c.req.p_league_id === leagueId && (c.res as { ok?: boolean } | undefined)?.ok === true).map((c) => ({ at: c.at, user: c.user, symbols: c.req.p_symbols as string[] })),
   };

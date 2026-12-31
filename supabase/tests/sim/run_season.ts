@@ -22,6 +22,7 @@ import { playAccess } from './scenario_access.ts';
 import { playSwitch, type Way } from './scenario_switch.ts';
 import { playNight } from './scenario_night.ts';
 import { playEvening } from './scenario_evening.ts';
+import { playHanging } from './scenario_hanging_week.ts';
 import { Doors } from './access_checks.ts';
 import { untriedFor } from './claim_checks.ts';
 import type { Answers, Hours } from './added_hours.ts';
@@ -36,10 +37,10 @@ import type { SeasonResult } from './report.ts';
 import { markKnown } from './known_failures.ts';
 import { useRealCalendar } from './market_days.ts';
 
-export type Scenario = 'week' | 'season' | 'trading' | 'claims' | 'waits' | 'outage' | 'scoring' | 'draft' | 'access' | 'faults' | 'winter' | 'spring' | 'autumn' | 'night' | 'evening' | keyof typeof SWITCH;
+export type Scenario = 'week' | 'season' | 'trading' | 'claims' | 'waits' | 'outage' | 'scoring' | 'draft' | 'access' | 'faults' | 'winter' | 'spring' | 'autumn' | 'night' | 'evening' | 'hanging' | 'hanging-opens' | keyof typeof SWITCH;
 const SWITCH = { switch: 'clean', 'switch-playoffs': 'playoffs', 'switch-caught': 'caught' } as const satisfies Record<string, Way>;
 const switches = (s: Scenario): s is keyof typeof SWITCH => s in SWITCH;
-const PLAYS: Record<Scenario, string> = { week: 'one league, one scored week', season: 'a whole season to a champion', trading: 'one week of trading in three kinds of league', claims: 'one week of claims in three kinds of league', waits: 'one week of claims that wait for a price', outage: 'the same week while the price supplier fails', scoring: 'two whole seasons with level weeks and byes', draft: 'six drafts, from a saved order to one that cannot start', access: 'who can do what in one league', faults: 'a whole season with something broken every week', winter: 'a whole season with two Monday holidays', spring: 'a whole season from a Monday holiday to Good Friday, over the March clock change', autumn: 'a whole season over the November clock change and Thanksgiving, with a half day', evening: 'three weeks of trades, claims and a draft at the minutes the 23-hour day opens and closes', night: 'two weeks of evenings on which prices fail or the claims job stops', switch: 'three seasons, the hours changed over a weekend', 'switch-playoffs': 'a whole season, the hours changed before a late-scored semifinal was in', 'switch-caught': 'a whole season, the hours changed with a week not closed yet' };
+const PLAYS: Record<Scenario, string> = { hanging: 'one week in which prices hang', 'hanging-opens': 'one week that begins with no opening prices', week: 'one league, one scored week', season: 'a whole season to a champion', trading: 'one week of trading in three kinds of league', claims: 'one week of claims in three kinds of league', waits: 'one week of claims that wait for a price', outage: 'the same week while the price supplier fails', scoring: 'two whole seasons with level weeks and byes', draft: 'six drafts, from a saved order to one that cannot start', access: 'who can do what in one league', faults: 'a whole season with something broken every week', winter: 'a whole season with two Monday holidays', spring: 'a whole season from a Monday holiday to Good Friday, over the March clock change', autumn: 'a whole season over the November clock change and Thanksgiving, with a half day', evening: 'three weeks of trades, claims and a draft at the minutes the 23-hour day opens and closes', night: 'two weeks of evenings on which prices fail or the claims job stops', switch: 'three seasons, the hours changed over a weekend', 'switch-playoffs': 'a whole season, the hours changed before a late-scored semifinal was in', 'switch-caught': 'a whole season, the hours changed with a week not closed yet' };
 /** A whole season played by playSeason(): on ordinary weeks, or from a real date on the real calendar. */
 const wholeSeason = (s: Scenario): s is 'season' | keyof typeof FROM => s === 'season' || s in FROM;
 export interface Played { leagueId: string; /** every league played, when there is more than one */ leagueIds?: string[]; weeks: number[]; steps: string[]; surprises: Array<{ what: string; expected: string; found: string; at: number; week?: number }>; actions: Map<string, { ok: number; refused: number }>; /** what a manager could read before and after someone else's claim (C3) */ looks?: Blind[]; /** situations the scenario was meant to bring about and did not */ missing?: string[]; /** planned moves nobody could make in one league (the report names them) */ notPlayed?: string[]; /** the weeks each league played, when they differ */ weeksOf?: Record<string, number[]>; /** scoring situations this scenario must bring about */ mustMeet?: Met[]; /** drafts as they stood at a moment that later passes (a postponement that is put right) */ drafts?: Array<{ book: DraftBook; now: number }> }
@@ -49,6 +50,7 @@ async function play(w: World, scenario: Scenario, rubric: Rubric): Promise<Playe
   if (wholeSeason(scenario)) return await playSeason(w, scenario === 'season' ? undefined : FROM[scenario]);
   if (scenario === 'night') return await playNight(w);
   if (scenario === 'evening') return await playEvening(w);
+  if (scenario === 'hanging' || scenario === 'hanging-opens') return await playHanging(w, scenario === 'hanging-opens');
   if (switches(scenario)) return await playSwitch(w, SWITCH[scenario]);
   if (scenario === 'trading') return await playTrading(w);
   if (scenario === 'claims') return await playClaims(w);
@@ -173,7 +175,7 @@ export async function runSeason(seed: number, outDir = '', keep?: (k: Kept) => v
     if ((hours === 'extended' || switches(scenario)) && rubric.counts.get('W3') && !rubric.counts.get('READ')) facts.missing = [...(facts.missing ?? []), 'a week job that said how it read its prices'];
     // last, so that a rule broken on the way there is named too: a situation nobody met is not a pass
     for (const m of facts.notPlayed ?? []) rubric.notes.push(`Not played: ${m}.`);
-    for (const m of facts.missing ?? []) rubric.fail({ rule: 'RUN', what: `The season never had ${m}, so that rule was not played.`, expected: m, found: 'none' });
+    for (const m of facts.missing ?? []) rubric.fail({ rule: 'RUN', what: `The season never had ${m}, so that rule was not played.`, expected: m, found: scenario === 'waits' ? 'none on this seed (README.md says how to tell chance from a fault)' : 'none' });
   } catch (e) {
     rubric.fail({ rule: 'RUN', what: `The season could not be played to its end: ${(e as Error).message}`, expected: 'a played season', found: String((e as Error).stack ?? e).slice(0, 400) });
     // what was played is still judged: the rule that broke may be why it stopped

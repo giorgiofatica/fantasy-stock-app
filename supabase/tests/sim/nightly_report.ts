@@ -1,8 +1,8 @@
 /**
- * The nightly's last job (not a test): puts the two parts together into the one report, and fails when either is missing,
- * a planned season was not played or a rule was checked in neither (nightly.ts).
+ * The nightly's last job (not a test): puts the parts together into the one report, and fails when one is missing,
+ * a planned season was not played or a rule was checked in no season on today's hours (nightly.ts).
  *   deno run --frozen --allow-read --allow-env --allow-write=local/test-reports --allow-run=git supabase/tests/sim/nightly_report.ts --parts DIR [--out DIR]
- * Looks for part-seasons.json and part-rest.json anywhere under --parts.
+ * Looks for part-seasons.json, part-rest.json and part-longer.json anywhere under --parts.
  */
 import { PART_NAMES, partFile, type PartName, putTogether, rulesIn, TITLES } from './nightly.ts';
 import { writeRun } from './report.ts';

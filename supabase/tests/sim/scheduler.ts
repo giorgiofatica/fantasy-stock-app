@@ -72,10 +72,13 @@ export const SWEEP = 'draft_autopick_sweep';
  */
 export const CLAIM_JOBS = new Set(['claims_run', 'claims_run_check', 'claims_move_unrun']);
 
-export interface JobRun { /** Its place in the list of runs. */ no?: number; /** Claims job: the last change to a claim before it, and the last once it was over (sim_audit_claims.id). */ wrote?: [number, number]; at: number; job: string; kind: 'sql' | 'handler' | 'skipped' | /** Its request never reached the function (Scheduler.stops). */ 'lost'; fn?: string; status?: number; note?: string; /** An injected fault broke a request this run made. */ faulted?: boolean; /** Week jobs on the 23-hour day: how many many-stock price answers the run would not trust (its reply's edgeReadBudget). */ distrusted?: number }
+export interface JobRun { /** Its place in the list of runs. */ no?: number; /** Claims job: the last change to a claim before it, and the last once it was over (sim_audit_claims.id). */ wrote?: [number, number]; at: number; job: string; kind: 'sql' | 'handler' | 'skipped' | /** Its request never reached the function (Scheduler.stops). */ 'lost'; fn?: string; status?: number; /** The server stopped it before it ended (hanging.ts). */ cut?: boolean; note?: string; /** An injected fault broke a request this run made. */ faulted?: boolean; /** Week jobs on the 23-hour day: how many many-stock price answers the run would not trust (its reply's edgeReadBudget). */ distrusted?: number }
 export interface SchedulerHooks {
   /** Deliver one outbox post (url, headers, body) to the gateway. `no`: the place its run will have in the list of runs. */
-  deliver: (url: string, headers: Record<string, string>, body: unknown, no: number) => Promise<{ status: number; body: unknown; faulted?: boolean; wrote?: [number, number]; distrusted?: number }>;
+  deliver: (url: string, headers: Record<string, string>, body: unknown, no: number) => Promise<{ status: number; body: unknown; faulted?: boolean; wrote?: [number, number]; distrusted?: number; /** It waits for a request that hangs (hanging.ts): how it ends, once it has. */ later?: Promise<{ status?: number; cut?: boolean }> }>;
+  /** The next moment such a request ends, or the server stops a run; and: the clock is there. */
+  wakesAt?: () => number;
+  wake?: () => Promise<void>;
   /** True while any draft is open (in_progress), so the 2-second sweep runs on its real cadence. */
   draftOpen: () => Promise<boolean>;
   /** The instant the next draft window opens (ms), or null when none is pending. */
@@ -136,8 +139,18 @@ export class Scheduler {
       }
       if (this.stopped({ fn }, at)) { this.record({ at, job: job.jobname, kind: 'lost', fn }); continue; }
       const res = await this.hooks.deliver(p.url, p.headers ?? {}, p.body, this.runs.length);
+      if (res.later) { // listed now, in its place; its end is filled in when it comes
+        const r: JobRun = { at, job: job.jobname, kind: 'handler', fn, no: this.runs.length };
+        this.runs.push(r);
+        void res.later.then((x) => { Object.assign(r, x); this.hooks.onRun?.(r); this.pending.push(r); });
+        continue;
+      }
       this.record({ at, job: job.jobname, kind: 'handler', fn, status: res.status, faulted: res.faulted, wrote: res.wrote, distrusted: res.distrusted });
     }
+    await this.flush();
+  }
+  /** The checks after each run that has ended, before anything else happens. */
+  private async flush() {
     for (const r of this.pending.splice(0)) await this.hooks.after?.(r);
   }
   /** One firing outside its schedule, at this very moment: a job that starts late in its minute. */
@@ -148,6 +161,8 @@ export class Scheduler {
   }
   private record(r: JobRun) { r.no = this.runs.length; this.runs.push(r); this.hooks.onRun?.(r); this.pending.push(r); }
   private pending: JobRun[] = [];
+  /** While a draft is open: when the interval job last fired (or the draft was first seen open). It keeps its pace however small the steps are in which the clock is moved. */
+  private beat: number | null = null;
 
   /** Advance the sim clock to `endMs`, firing every job at its real times. Returns the number of firings. */
   async runUntil(endMs: number): Promise<number> {
@@ -157,18 +172,24 @@ export class Scheduler {
       const jobs = await this.jobs();
       const open = await this.hooks.draftOpen();
       const busy = (await this.hooks.claimsBusy?.()) ?? false;
+      if (!open) this.beat = null;
+      else if (this.beat === null) this.beat = now;
       // The next instant any job fires.
       let next = Infinity;
       for (const j of jobs) {
         const iv = intervalMs(j.schedule);
-        if (iv !== null) { if (open) next = Math.min(next, now + iv); continue; }
+        if (iv !== null) { if (open) next = Math.min(next, Math.max(this.beat! + iv, now + 1)); continue; }
         if (CLAIM_JOBS.has(j.jobname) && !busy) continue;
         next = Math.min(next, nextFiring(j.schedule, now));
       }
       if (!open) { const t = await this.hooks.draftOpensAt(); if (t !== null && t > now) next = Math.min(next, t); }
       if (!busy && this.hooks.claimsOpensAt) { const t = await this.hooks.claimsOpensAt(); if (t !== null && t > now) next = Math.min(next, t); }
+      const wakes = this.hooks.wakesAt?.() ?? Infinity;
+      // at one instant the jobs go first: once the clock is there, their firing is no longer ahead
+      if (wakes < next && wakes <= endMs) { this.clock.set(Math.max(now, wakes)); await this.hooks.wake!(); await this.flush(); continue; }
       if (next > endMs) { this.clock.set(endMs); return fired; }
       this.clock.set(next);
+      if (open) this.beat = next; // it takes part in every step
       for (const j of jobs) {
         const iv = intervalMs(j.schedule);
         // The interval job: every step it takes part in (a step is 2 s while a draft is open, else the

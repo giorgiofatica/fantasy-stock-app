@@ -29,10 +29,15 @@ at seven moments someone signed out, two outsiders, a manager and the commission
 function and edge function there is (about 11,000 tries), for P1 to P4. `faults` (also nightly): one season where
 something breaks every week (prices, or one kind of database request), played beside the same season with nothing broken,
 for J2 to J4; the list of breaks is at the top of `scenario_faults.ts`. `switch`, `switch-playoffs`
-and `switch-caught` (not nightly) change the hours in force over a weekend with a season running, from today's hours to the 23-hour day,
-or back with `--hours extended` (`switch` and `switch-playoffs`); what happens on that weekend is at the top of `scenario_switch.ts`. `night` (not nightly; only with `--hours extended`) is
+and `switch-caught` (each also nightly, once) change the hours in force over a weekend with a season running, from today's hours to the 23-hour day,
+or back with `--hours extended` (`switch` and `switch-playoffs`); what happens on that weekend is at the top of `scenario_switch.ts`. `night` (also nightly; only with `--hours extended`) is
 two weeks of evenings on which the prices fail or the claims job stops; the list is at the top of `scenario_night.ts`. `evening` (the same) is three weeks of one league at the minutes that day shuts and
-opens: 7:59:58, 8:30, 8:59:30 and 9:00:03 PM; its list is at the top of `scenario_evening.ts`. `outage` breaks the prices from the opening of the
+opens: 7:59:58, 8:30, 8:59:30 and 9:00:03 PM; its list is at the top of `scenario_evening.ts`. `hanging` is one week in which the supplier takes a
+request and never answers: over a draft's first two turns, Monday's open, two managers' trades and Friday's close with all its retries; the list is at the top of
+`scenario_hanging_week.ts`. A run the server would stop is stopped after `SERVER_CUT_MS` (`hanging.ts`), an assumption nobody has measured. `hanging-opens` is the same week
+with prices gone from Monday's open until Tuesday's last retry, and two weeks more: some leagues have no opening prices until
+`snapshot-week-start-heal` saves them midweek. With an even seed they stay gone until after that job's first run on Wednesday, and two managers trade before
+Thursday's run saves what everybody held at the open. Neither is in the nightly run. `outage` breaks the prices from the opening of the
 hours in force: 9:30 AM today, 9:00 PM the evening before on the 23-hour day. Every scenario checks the draft rules D1 to D9 on every league it has, the
 trading rules O2 to O6 and O8, the claim rules C1 to C8 on whatever claims it makes, and the scoring and
 season rules W2, W3, W5 to W10, S1 and S3 to S5 on whatever it scored. The report names every rule of the rubric that was not checked.
@@ -73,6 +78,10 @@ SIM_RUN=1 deno test --frozen --allow-read --allow-env --allow-write=local/test-r
 
 `--out DIR` puts the report folder somewhere else (allow writing there). A report folder that is
 already there is never written over: the new run takes the next free name.
+
+**The nightly** plays three parts side by side (`nightly.ts` lists them): `seasons` and `rest` on today's hours, and `longer`, ten
+seasons on the 23-hour day or over a change of hours. `run.ts --part longer` plays that one alone. Every rule must still be checked on
+today's hours; the third part does not count for that. It has no whole `season`: on GitHub one can take over five times a laptop's time.
 
 **Replay a failure.** Every failure page ends with `deno run --frozen --allow-all supabase/tests/sim/run.ts --seed N`
 (plus `--scenario season`, `trading`, `claims`, `scoring`, `draft`, `access` or `faults`).
@@ -164,6 +173,11 @@ The same seed and the same code give the same season, line for line (`SIM_DETERM
   stocks 10% inside a range). Who makes a planned move is whoever can, in the scenario's order of preference. A
   move nobody can make in one league is a "Not played" line in the report; a situation that came up in no league
   is a finding (`RUN`).
+- A `waits` season on a seed picked at random often ends in such a `RUN` finding, and that is meant: who can play a part depends on
+  what everyone holds, and a case nobody could play must not read as a pass. Seeds known to play every case: 19 and 20 on today's
+  hours, 24 on the 23-hour day (the nightly's). Known not to, on the 23-hour day: 1 and 3, two cases each. To tell chance from a fault, look the case up in
+  the season's log: `not played` means nobody could play it on this seed; `DID NOT COME UP` means it was played and ended another
+  way, which can be the app. A nightly seed that stops playing a case is a check lost: find out why, or choose another seed.
 - A refusal can hide a missing rule: a full roster with no cash is refused for the cash. To test one limit,
   the scenario has to make it the ONLY thing in the way (`scenario_trading.ts`, "buy a stock too many").
 - `week_snapshots` has one row per manager, week and stock. A stock sold and bought back in one week
