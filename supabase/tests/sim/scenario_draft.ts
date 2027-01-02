@@ -199,10 +199,10 @@ export async function playDrafts(w: World): Promise<DraftFacts> {
     if (taken.size !== n - 1) throw new Error(`"${saved.name}": pick ${n} was made before the late pick could be tried`);
     await act('pick too late', `${m.name} picks two and a half seconds late`, 'refused', () => pick(saved, m, free.find((s) => !taken.has(s))!));
     met.add('a pick after the grace');
-    await until(again + 2_000); // held no longer: the sweep has to fire by now, and that run takes the turn
+    await until(again + 2_000); // held no longer: the sweep has to fire by now, and that run, not a later one, takes the turn
     const fired = w.scheduler.runs.find((r) => r.job === SWEEP && r.kind === 'handler' && r.at >= again);
     const made = (await readDraft(w, saved.id)).picks.find((p) => p.n === n);
-    if (!fired || !made?.source.startsWith('auto_') || made.at < fired.at) throw new Error(`"${saved.name}": the sweep ${fired ? 'fired again and did not make' : 'did not fire again to make'} pick ${n}`);
+    if (!fired || !made?.source.startsWith('auto_') || made.at !== fired.at) throw new Error(`"${saved.name}": the sweep ${fired ? 'fired again and did not make' : 'did not fire again to make'} pick ${n}`);
     return true;
   });
   const done = await readDraft(w, saved.id), fifth = done.picks.find((p) => p.n === 5)!;
