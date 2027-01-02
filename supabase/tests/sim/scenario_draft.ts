@@ -188,7 +188,9 @@ export async function playDrafts(w: World): Promise<DraftFacts> {
       return false;
     }
     if (n !== 5 && n !== 7) return false;
-    // no sweep falls between here and the pick: the manager is late, and nobody has taken the turn yet
+    // pick 5 is made before the sweep may take the turn. For pick 7 the sweep is held back, as if its run came late:
+    // it fires every 2 seconds and would take the turn before a manager two and a half seconds late could try
+    if (n === 7) w.scheduler.stops.push({ job: SWEEP, from: clock.now(), to: end + GRACE_MS + 1_000, hits: 0 });
     for (const at of [end - 500, end + GRACE_MS / 2, ...(n === 5 ? [] : [end + GRACE_MS + 500])]) await until(at);
     if (n === 5) { met.add('a pick inside the two seconds of grace'); return false; }
     const free = liking(m, SYMBOLS.filter((s) => !barred.includes(s)));
@@ -196,11 +198,7 @@ export async function playDrafts(w: World): Promise<DraftFacts> {
     if (taken.size !== n - 1) throw new Error(`"${saved.name}": pick ${n} was made before the late pick could be tried`);
     await act('pick too late', `${m.name} picks two and a half seconds late`, 'refused', () => pick(saved, m, free.find((s) => !taken.has(s))!));
     met.add('a pick after the grace');
-    // the scenario held the sweep back to get here (it fires every 2 seconds): let it run now
-    await until(end + GRACE_MS + 1_000);
-    await w.scheduler.runJob((await sql<{ jobname: string; command: string }>(`select jobname, command from cron.job where jobname = $1`, [SWEEP]))[0]);
-    const had = (await readDraft(w, saved.id)).picks.length;
-    for (let i = 0; i < 30 && (await readDraft(w, saved.id)).picks.length === had; i++) await until(clock.now() + 2_000);
+    await until(end + GRACE_MS + 3_000); // held no longer: within 2 seconds the sweep fires and takes the turn
     return true;
   });
 
