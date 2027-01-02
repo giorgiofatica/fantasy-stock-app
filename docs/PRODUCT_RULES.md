@@ -833,6 +833,8 @@ building anything, and don't reopen a rule without him.
       - Since (2026-12-31, 9:32 AM Pacific): on main with the first-week change, as
         pull request 829 (`81924ca5`; read by the Planner: `OLDER_CLOSE_MAX_SESSIONS =
         60` in `snapshot-week-start/plan.ts`). Not deployed.
+      - Since (2027-01-01, about 4:48 PM Pacific): deployed, with the first-week
+        change. No real week has needed an older close yet.
       - The review found no blocker, and in its 400 random price histories no stock
         that had a price before got a different one (the Orchestrator's account).
       - **Accepted, late and not stuck: a week that opens on a Tuesday.** After a
@@ -2706,6 +2708,19 @@ building anything, and don't reopen a rule without him.
           scored as all cash, and the scoring job asks the price supplier for nothing.
           `snapshot-week-start`, `snapshot-week-end` and `process-week-results` deploy
           together once Friday's scoring has been checked (the Orchestrator's account).
+        - Since (2027-01-01, about 4:47 to 4:49 PM Pacific): live. He deployed the
+          three functions from main `080d8cbd` after Friday's scoring had been read
+          and was right. The Orchestrator compared the live files with main: 21, 19
+          and 25 files, none different and none missing, and each function answers
+          our own refusal to a request with no key (its account; the Planner saw
+          neither). The run limit of pull request 828 went live in the same deploy.
+          No real run that does work has used the new code yet: the first are Monday
+          2027-01-04's opening and Friday 2027-01-08's scoring.
+          - The scoring read before the deploy, on the old code (the Orchestrator's
+            account of two read-only queries he pasted): the holiday week closed on
+            Thursday 12-31 and was scored on Friday 2027-01-01 at 21:15Z, "processed 5
+            matchups; 0 refused"; no ended game was left unscored, the standings were
+            right in all three leagues, and no held stock was left out of a score.
       - **A game that waited is still not to be scored a week late** (2026-12-30, the
         same evening; the Planner's reading, asked by the Test Lead as a question on
         rubric rule W3; not his words, not put to him, and he can overrule it).
@@ -2812,6 +2827,13 @@ building anything, and don't reopen a rule without him.
             read the empty list and the rubric's W3 note there). So the simulator no
             longer knows of a week scored late for our own job times. What is still
             not shown: the job repairing a week in production.
+          - Since (2027-01-01): its first firing went as expected for a holiday. The
+            cron run at 15:05:00Z succeeded, and the function's own status row says
+            success at 15:05:05Z with no work: four league-weeks not yet due and
+            three already complete (the Orchestrator's account of his query). So the
+            job fires, reaches the function and ends with a status. It had nothing to
+            repair, and a real repair is still not shown. Its next firing, and the
+            first in an open week, is Wednesday 2027-01-06, now on the new code.
         - As the simulator lists it (`sim/hanging-prices` @ `0969cd89`; the Test
           Lead's account): the season fails and the report names the game as known. The
           entry matches only a game whose opening prices were saved after its week was

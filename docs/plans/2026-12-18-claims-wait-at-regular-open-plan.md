@@ -1553,6 +1553,10 @@ pair; in its real opening read, IX had no bar in the first minute of 12-29.
   2026-12-30 at 6:30 AM Pacific, had no claims due (the Orchestrator's account), so
   nothing went wrong and nothing is proven. It stays "not yet proven at a real open"
   until an opening with a claim due has been read.
+  - 2027-01-01: two claims are placed in one production league for the opening of
+    Monday 2027-01-04 (the Orchestrator's account of his screenshot of 12-31). That
+    opening is the first that can prove it; it is read after 6:35 AM Pacific that
+    day, not at the open.
 - It ran in the evening, not in the 1 to 5 PM window first planned. The Planner ruled
   that evening that the 5:00 PM limit had no reason under `regular` (section 8).
 
