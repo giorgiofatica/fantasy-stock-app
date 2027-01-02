@@ -23,6 +23,10 @@ verified by query, build number with its commit).
 
 Entries begin with the Recorder's first pass.
 
+## 2027-01-01
+
+- **The first nightly with the 23-hour job FAILED: 3 of 31 seasons** (read on GitHub; it started at 10:03 AM PT, about 8 hours late). All three are draft seasons. The Test Lead's account: a mistake in the simulator since #832, not in the app. The fix is not written yet, so tomorrow's nightly is expected to fail the same way unless it is merged first.
+
 ## 2026-12-31
 
 - **Merged, not deployed (read on GitHub):** #829 at 9:32 AM PT: a first week waits for its opening prices and is never scored from the draft price. Held with #828 until Friday's scoring is checked; the live functions still behave as before.
