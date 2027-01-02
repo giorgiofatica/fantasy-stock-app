@@ -188,19 +188,25 @@ export async function playDrafts(w: World): Promise<DraftFacts> {
       return false;
     }
     if (n !== 5 && n !== 7) return false;
-    // pick 5 is made before the sweep may take the turn. For pick 7 the sweep is held back, as if its run came late:
-    // it fires every 2 seconds and would take the turn before a manager two and a half seconds late could try
-    if (n === 7) w.scheduler.stops.push({ job: SWEEP, from: clock.now(), to: end + GRACE_MS + 1_000, hits: 0 });
+    // The sweep takes a turn from the moment its clock runs out, and fires every 2 seconds. To let a manager who is late
+    // try first it is held back from that moment, as if its run came late: for pick 5 while the grace lasts, for pick 7 a second longer
+    const again = end + GRACE_MS + (n === 5 ? 0 : 1_000);
+    w.scheduler.stops.push({ job: SWEEP, from: end, to: again, hits: 0 });
     for (const at of [end - 500, end + GRACE_MS / 2, ...(n === 5 ? [] : [end + GRACE_MS + 500])]) await until(at);
-    if (n === 5) { met.add('a pick inside the two seconds of grace'); return false; }
+    if (n === 5) return false;
     const free = liking(m, SYMBOLS.filter((s) => !barred.includes(s)));
     const taken = new Set((await readDraft(w, saved.id)).picks.map((p) => p.symbol));
     if (taken.size !== n - 1) throw new Error(`"${saved.name}": pick ${n} was made before the late pick could be tried`);
     await act('pick too late', `${m.name} picks two and a half seconds late`, 'refused', () => pick(saved, m, free.find((s) => !taken.has(s))!));
     met.add('a pick after the grace');
-    await until(end + GRACE_MS + 3_000); // held no longer: within 2 seconds the sweep fires and takes the turn
+    await until(again + 2_000); // held no longer: the sweep has to fire by now, and that run takes the turn
+    const fired = w.scheduler.runs.find((r) => r.job === SWEEP && r.kind === 'handler' && r.at >= again);
+    const made = (await readDraft(w, saved.id)).picks.find((p) => p.n === n);
+    if (!fired || !made?.source.startsWith('auto_') || made.at < fired.at) throw new Error(`"${saved.name}": the sweep ${fired ? 'fired again and did not make' : 'did not fire again to make'} pick ${n}`);
     return true;
   });
+  const done = await readDraft(w, saved.id), fifth = done.picks.find((p) => p.n === 5)!;
+  if (!fifth.source.startsWith('auto_') && fifth.at > deadlineOf(done, 5)) met.add('a pick inside the two seconds of grace'); // D3 judges that it was no later
 
   // ── 2. the budget with no room to spare ─────────────────────────────────────────────────────
   // a stock they can't afford, then two small and cheap ones
