@@ -23,12 +23,20 @@ verified by query, build number with its commit).
 
 Entries begin with the Recorder's first pass.
 
+## 2027-01-01
+
+- **Friday's scoring of the holiday week is good** (the Orchestrator's verified note from Giorgio's queries; I ran none): all 5 games scored, 0 refused, and one test league's season completed with its champion saved.
+- **Giorgio deployed the three weekly functions** about 4:48 PM PT from `080d8cbd`, byte-checked by the Orchestrator. #828 (the jobs end by themselves if the price supplier hangs) and #829 (a first week waits for opening prices) are live; no run with real work has used them yet.
+- The mid-week repair job ran for the first time (7:05 AM PT) with nothing to repair, so a real repair is still unproven. Two claims are placed for Monday 1-4's open, the first real test of the claims wait.
+- **The first nightly with the 23-hour job FAILED: 3 of 31 seasons** (read on GitHub; it started at 10:03 AM PT, about 8 hours late). All three are draft seasons. The Test Lead's account: a mistake in the simulator since #832, not in the app. Fixed the same day: #833, test code only, merged at 5:10 PM PT (read on GitHub). No nightly has run with the fix yet.
+
 ## 2026-12-31
 
 - **Merged, not deployed (read on GitHub):** #829 at 9:32 AM PT: a first week waits for its opening prices and is never scored from the draft price. Held with #828 until Friday's scoring is checked; the live functions still behave as before.
 - **This morning's 6:30 AM PT open had no claims** (the Orchestrator's account of Giorgio's query): nothing went wrong and nothing was proven. Next open: Monday 1-4.
 - **The nightly PASSED on `81924ca5`**, 9:47 to 10:15 AM PT (the Test Lead's note; I read the run and report): 21 of 21 seasons, no rule broken, and the Claims report checked in a scheduled nightly for the first time. Today's hours only.
 - **The mid-week repair of opening prices is in production** (#830 merged at 10:25 AM PT, read by me; Giorgio pushed its migration and its checks passed, the Orchestrator's account). A new job looks again Wednesday to Friday; its first run is Friday 7:05 AM PT, so it is not proven.
+- #832 merged at 10:57 AM PT (test code and the nightly workflow; nothing to deploy): the nightly gets a 23-hour job, first run Friday, not yet seen; new seasons where the price supplier never answers are not in the nightly.
 
 ## 2026-12-30
 
