@@ -27,7 +27,7 @@ Entries begin with the Recorder's first pass.
 
 - **Friday's scoring of the holiday week is good** (the Orchestrator's verified note from Giorgio's queries; I ran none): all 5 games scored, 0 refused, and one test league's season completed with its champion saved.
 - **Giorgio deployed the three weekly functions** about 4:48 PM PT from `080d8cbd`, byte-checked by the Orchestrator. #828 (the jobs end by themselves if the price supplier hangs) and #829 (a first week waits for opening prices) are live; no run with real work has used them yet.
-- The mid-week repair job ran for the first time (8:05 AM PT) with nothing to repair, so a real repair is still unproven. Two claims are placed for Monday 1-4's open, the first real test of the claims wait.
+- The mid-week repair job ran for the first time (7:05 AM PT) with nothing to repair, so a real repair is still unproven. Two claims are placed for Monday 1-4's open, the first real test of the claims wait.
 - **The first nightly with the 23-hour job FAILED: 3 of 31 seasons** (read on GitHub; it started at 10:03 AM PT, about 8 hours late). All three are draft seasons. The Test Lead's account: a mistake in the simulator since #832, not in the app. The fix is not written yet, so tomorrow's nightly is expected to fail the same way unless it is merged first.
 
 ## 2026-12-31
