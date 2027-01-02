@@ -492,6 +492,11 @@ by the Orchestrator; the readings are the Planner's, none is a question for him)
   held anything is unscoreable in any week on any schedule, and the scoring job reads no
   price from the supplier. The rule and why: PRODUCT_RULES, Trading, "A game is never
   scored from the draft price; it waits".
+  **Since 2027-01-01: live.** `snapshot-week-start`, `snapshot-week-end` and
+  `process-week-results` were deployed from main `080d8cbd` at about 4:48 PM Pacific,
+  and the live files match main (the Orchestrator's account). That covers this
+  change, the older close and the run limit of pull request 828 below. No real run
+  that does work has used the new code yet.
 - **Also before `price_ready`: the edge reads must fit one run** (found in review of the
   week-edges pull request, 2026-12-20; relayed by the Orchestrator, not verified by the
   Planner). An edge is read with one supplier request per stock, where the daily path
@@ -525,6 +530,9 @@ by the Orchestrator; the readings are the Planner's, none is a question for him)
       own 90-second rule for one day, for the latest price the first-week stand-in
       read; pull request 829 (`81924ca5`, 2026-12-31) removed that read and the rule
       with it, and the scoring job now asks the supplier for nothing.
+    - **Since 2027-01-01: live under `regular`** (deployed with pull request 829;
+      see the fall-back passage above). Not yet met by a real run: production has
+      three leagues, far below what one run can start in 90 seconds.
   - A run says when it stopped at the cap and when it distrusted a many-stock reply.
   - **Known limit, to settle before there are many leagues:** a league left unread at
     the week's end is scored late. The run's report names how many were left.
@@ -663,6 +671,7 @@ by the Orchestrator; the readings are the Planner's, none is a question for him)
       the name is in no file under `supabase` on main). A first-week manager with no
       saved opening prices is refused as in any other week
       (`unscoreable_participant_no_snapshot`) and waits for them.
+      Live since 2027-01-01 (the fall-back passage above).
     - **And a stock with no opening price no longer waits for ever.** Once the opening
       day is past, the week-start job takes its most recent real close from up to 60
       trading days back (`OLDER_CLOSE_MAX_SESSIONS`, `snapshot-week-start/plan.ts`; the

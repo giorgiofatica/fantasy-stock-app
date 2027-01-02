@@ -10,8 +10,9 @@ still Giorgio's.
 round (A to G), then this.
 
 **Played and passed, 2026-12-30**, on main `98c4aebc` (pull request 823): section 8, as
-built. Still open there: the nightly's 23-hour part, chosen and not yet on main, and
-one known failure found the same evening (a week that waited is scored a week late).
+built. Closed since, 2026-12-31 (pull request 832): the nightly's 23-hour part is on
+main, and the one known failure found that evening (a week that waited was scored a
+week late) is fixed and off the list.
 
 Facts are from `origin/main` @ `98726e05`. The Planner read the files named and ran nothing.
 Times are Eastern, the market's clock.
@@ -451,11 +452,23 @@ play. The season's own plays found no fault in the app.
     45-minute limit. The whole seasons on the longer hours stay a run by hand.
   - This part does not count toward "every rule is checked": every rule must still be
     checked in the nightly's plays on today's hours.
+  - **On main since 2026-12-31** (pull request 832, `080d8cbd`). Read by the Planner
+    there: `nightly.ts` has a third part, `longer`, with those ten seasons, and
+    `simulator-nightly.yml` a third job, "Play the 23-hour day", with its own
+    45-minute limit. Its first scheduled run is Friday 2027-01-01 at 10:00Z (the
+    Orchestrator's account).
 - **Closed 2026-12-30: the Claims report rules.** C11 to C13 are on main as pull request
   826 (`28a20f9c`), with the note that the report's number needs no rule of its own.
   They are not among the 53 rules of item 2, which was counted on `98c4aebc`; main's
   rubric now has 56.
 - The price request that hangs: its own piece of work.
+  - Done 2026-12-31 (pull request 832): the plays `hanging` and `hanging-opens` are on
+    main. A request that never answers is played over a draft's first turns, Monday's
+    open, trades and Friday's close; a run the server would stop is stopped after a
+    set time, which the simulator's own notes call an assumption nobody has measured.
+    It found the three app faults of 2026-12-30 (the run limit, the first week scored
+    from the draft price, the week scored a week late). Neither play is in the nightly
+    yet (the Orchestrator's account).
 - **Added the same evening: one known failure, so item 3 is open again.** Not on
   `98c4aebc`'s plays, which stand. On the first-week fix (`079e66be`, not on main) the
   Test Lead played a supplier that hangs across the week's opening for about a day:
@@ -468,6 +481,22 @@ play. The season's own plays found no fault in the app.
   - 2026-12-31: the first-week fix is on main (pull request 829, `81924ca5`). The
     repair run is built and reviewed on a local branch
     (`feat/week-start-midweek-repair`), not on main and not pushed.
+  - 2026-12-31, later: the repair run is on main (pull request 830, `e1875962`) and
+    its migration is pushed (the Orchestrator's account). Item 3 stays open until the
+    play of the hanging opening is on main and passes there with the list of known
+    failures empty.
+  - **Closed 2026-12-31: item 3 holds again.** The play is on main with pull request
+    832 (`080d8cbd`) and the list of known failures is empty (read by the Planner:
+    `known_failures.ts`, `KNOWN = []`). On that commit the Orchestrator played
+    `hanging` 1 on today's hours, and `hanging-opens` 2 and `waits` 24 on the 23-hour
+    day: no rule broken (its account). Not done on that commit: the whole set of 40
+    seasons, which passed on `98c4aebc`. From now the ten 23-hour seasons run every
+    night.
+    - The Test Lead's own play on that commit, the same day: `hanging-opens` seeds 1
+      and 2 on today's hours and on the 23-hour day, 4 of 4 with no rule broken, and
+      all 32 first-week games scored on time in each (its account). Not played: an
+      outage that lasts past Friday's last repair try; the check has no allowance for
+      it, and gets one only with such a play.
 
 **What this does not show.** That the real supplier behaves at night as the made-up one
 does. Every report says what is measured, what is assumed and what is invented, and the
